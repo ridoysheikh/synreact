@@ -8,6 +8,8 @@ type Mounted = { app: AppManifest; root?: Root }
 // The server's HTML stays on screen until its code is here.
 async function mount(mounted: Mounted) {
   const element = document.getElementById('root')!
+  const { entry } = mounted.app
+  if (entry && location.pathname === '/') history.replaceState(null, '', entry + location.search + location.hash)
   const initial = await serverView(mounted.app)
   if (initial) mounted.root = hydrateRoot(element, <Router app={mounted.app} initial={initial} />)
   else (mounted.root = createRoot(element)).render(<Router app={mounted.app} />)

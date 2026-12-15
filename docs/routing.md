@@ -20,6 +20,22 @@ A catch-all `[...slug]` must be the last segment, and gives `params.slug` as a l
 A `layout.tsx` wraps its folder's pages and everything below. It keeps its
 state, such as a count in a menu, while you move between the pages inside it.
 
+## Platforms
+
+A page or layout can say which platforms have it. A layout's list covers everything under it. Without
+a list, all of them have it. The names are `web`, `android`, `ios` and `windows`.
+
+```tsx title="app/landing/page.tsx"
+// Only these platforms have this page. An app leaves it out.
+export const platforms = ['web']
+
+export default function Landing() {
+  return <h1>Welcome to the shop</h1>
+}
+```
+
+An app that has no `/` page opens on `app.entry` from the config. See [Apps](apps.md).
+
 ## Loading, errors and not found
 
 These files apply to their folder and below. A deeper one wins.

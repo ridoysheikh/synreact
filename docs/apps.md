@@ -31,6 +31,12 @@ The result is a debug app, which can be installed as it is. For Android:
 `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`.
 `--release` makes a release app, which is not signed: signing is up to you.
 
+## Pages for an app
+
+A page or layout can say which platforms have it, with `export const platforms = ['web']`, so that a
+landing page stays on the web. An app that has no `/` page opens on `app.entry` in the config, such as
+`/home`. See [Routing](routing.md#platforms).
+
 ## On a device while you work
 
 ```sh

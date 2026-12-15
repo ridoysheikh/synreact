@@ -103,3 +103,10 @@ test('an export has no server, so a server page is left to the browser', () => {
   assert.match(exported, /pattern: "\/a", page: \(\) => Promise\.resolve\(\{ default: \(\) => null \}\).*mode: "browser"/)
   assert.match(exported, /pattern: "\/b", page: \(\) => import.*mode: "static"/)
 })
+
+test('an app opens on its entry page', () => {
+  const root = tree(['app/page.tsx'])
+  const scan = scanRoutes(path.join(root, 'app'))
+  assert.match(generateEntry(scan, path.join(root, '.synjs'), { entry: '/home' }), /\n  entry: "\/home",/)
+  assert.doesNotMatch(generateEntry(scan, path.join(root, '.synjs')), /entry:/)
+})

@@ -94,3 +94,24 @@ test('a page or layout less dynamic than a layout above it is an error', () => {
 test('a render that is not a mode is an error', () => {
   assert.throws(() => modes({ 'app/page.tsx': "export const render = 'later'\n" }), /render must be 'static', 'server' or 'browser', not 'later'/)
 })
+
+test('a page or layout for some platforms is left out of the others', () => {
+  const root = tree({
+    'app/page.tsx': "export const platforms = ['web']\n",
+    'app/home/page.tsx': '',
+    'app/phone/layout.tsx': "export const platforms: string[] = ['android', 'ios']\n",
+    'app/phone/page.tsx': '',
+    'app/phone/deep/page.tsx': '',
+  })
+  const patterns = (platform?: 'web' | 'android') =>
+    scanRoutes(path.join(root, 'app'), platform).routes.map((r) => r.pattern)
+  assert.deepEqual(patterns(), ['/', '/home', '/phone', '/phone/deep'])
+  assert.deepEqual(patterns('web'), ['/', '/home'])
+  assert.deepEqual(patterns('android'), ['/home', '/phone', '/phone/deep'])
+})
+
+test('platforms names the platforms it knows', () => {
+  const read = (source: string) => scanRoutes(path.join(tree({ 'app/page.tsx': source }), 'app'))
+  assert.throws(() => read("export const platforms = ['web', 'tv']\n"), /not 'tv'/)
+  assert.throws(() => read('export const platforms = []\n'), /platforms must list/)
+})

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Platform } from '../config.ts'
 
 export type Mode = 'static' | 'server' | 'browser'
 export const modes: Mode[] = ['static', 'server', 'browser']
@@ -21,7 +22,8 @@ export type Scan = {
   proxy?: string
 }
 
-type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'mode'> & { mode: Mode }
+// `hidden`: a layout above is not for the platform being built.
+type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'mode'> & { mode: Mode; hidden?: true }
 
 // Read from the source, as importing the page may already need a browser.
 const declaration = /^export const render\b(?:\s*:[^=\n]+)?\s*=\s*(['"])(\w*)\1/m
@@ -38,7 +40,22 @@ function modeOf(file: string, root: string): { declared?: Mode; implied: Mode } 
 
 const more = (a: Mode, b: Mode) => (modes.indexOf(a) >= modes.indexOf(b) ? a : b)
 
-export function scanRoutes(appDir: string): Scan {
+const platformsOf = /^export const platforms\b(?:\s*:[^=\n]+)?\s*=\s*\[([^\]]*)\]/m
+const platformNames = ['web', 'android', 'ios', 'windows']
+
+// Whether the file is for `platform`. Without a `platforms` line it is for all.
+function isFor(file: string, root: string, platform?: Platform) {
+  const list = platformsOf.exec(fs.readFileSync(file, 'utf8'))?.[1]
+  if (list === undefined) return true
+  const names = [...list.matchAll(/(['"])(\w+)\1/g)].map((m) => m[2]!)
+  const unknown = names.find((name) => !platformNames.includes(name))
+  if (unknown || !names.length)
+    throw new Error(`${path.relative(root, file)}: platforms must list 'web', 'android', 'ios' or 'windows'${unknown ? `, not '${unknown}'` : ''}`)
+  return platform === undefined || names.includes(platform)
+}
+
+// For a `platform`, the routes that are for it. Without one, all of them.
+export function scanRoutes(appDir: string, platform?: Platform): Scan {
   const routes: RouteFiles[] = []
   const seen = new Map<string, string>()
   let root: Inherited = { layouts: [], mode: 'static' }
@@ -62,6 +79,7 @@ export function scanRoutes(appDir: string): Scan {
       layouts: layout ? [...above.layouts, layout] : above.layouts,
       loading: file('loading') ?? above.loading,
       error: file('error') ?? above.error,
+      ...((above.hidden || (layout && !isFor(layout, appDir, platform))) && { hidden: true as const }),
       notFound: file('not-found') ?? above.notFound,
     }
     if (dir === appDir) root = here
@@ -79,7 +97,9 @@ export function scanRoutes(appDir: string): Scan {
       const { declared, implied } = modeOf(page, appDir)
       if (declared && modes.indexOf(declared) < modes.indexOf(here.mode))
         throw new Error(lessDynamic(appDir, page, declared, here))
-      routes.push({ pattern, page, ...here, mode: declared ?? more(here.mode, implied) })
+      const { hidden, ...inherited } = here
+      if (!hidden && isFor(page, appDir, platform))
+        routes.push({ pattern, page, ...inherited, mode: declared ?? more(here.mode, implied) })
     }
 
     for (const entry of entries) {

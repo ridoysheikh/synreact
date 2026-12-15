@@ -1,9 +1,17 @@
 import path from 'node:path'
+import type { Platform } from '../config.ts'
 import type { Scan } from './scan.ts'
 
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
 // An export has no server: what a server would render is left to the browser.
-export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server'; exported?: boolean }
+export type EntryOptions = {
+  seen?: ReadonlySet<string>
+  side?: 'browser' | 'server'
+  exported?: boolean
+  // For a build for one platform, and the page an app opens on.
+  platform?: Platform
+  entry?: string
+}
 
 export function specifierFor(entryDir: string, file: string) {
   const relative = path.relative(entryDir, file).split(path.sep).join('/')
@@ -12,7 +20,7 @@ export function specifierFor(entryDir: string, file: string) {
 
 const browserStub = "() => Promise.resolve({ default: () => null })"
 
-export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', exported }: EntryOptions = {}) {
+export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', exported, entry }: EntryOptions = {}) {
   const imports = new Map<string, string>()
   const compiled = new Set<string>()
   // `stub` stands in for a file the bundle must not import.
@@ -46,7 +54,7 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
   routes: [
 ${routes.join('\n')}
   ],
-  layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},${proxies}
+  layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},${entry ? `\n  entry: ${JSON.stringify(entry)},` : ''}${proxies}
 }`
   // Dev says which files the server bundle has, so it is known when a page can be rendered.
   const has = seen && side === 'server' ? `, [${[...compiled].join(', ')}]` : ''

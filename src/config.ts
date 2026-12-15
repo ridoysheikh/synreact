@@ -8,7 +8,8 @@ export type AppPlatform = Exclude<Platform, 'web'>
 export type Config = {
   apiBase?: string
   // Needed for apps. The id is a reverse domain, such as com.example.shop.
-  app?: { id: string; name?: string }
+  // `entry` is the page an app opens on, for when `/` is not one of its pages.
+  app?: { id: string; name?: string; entry?: string }
   images?: {
     // Hosts whose images a server may resize.
     remoteHosts?: string[]

@@ -49,12 +49,13 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   const entryDir = path.dirname(path.join(projectDir, entryFile(true)))
   // Files that have been asked for. Only these are compiled.
   const seen = new Set<string>()
+  const config = await loadConfig(projectDir)
+  const entry = platform === 'web' ? undefined : config.app?.entry
   function writeEntries() {
-    writeEntry(projectDir, { seen, side: 'server' })
-    return writeEntry(projectDir, { seen })
+    writeEntry(projectDir, { seen, side: 'server', platform, entry })
+    return writeEntry(projectDir, { seen, platform, entry })
   }
   let scan = writeEntries()
-  const config = await loadConfig(projectDir)
   const images = imageSettings(config, 'server')
   const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, serverDir })
 

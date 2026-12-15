@@ -57,7 +57,7 @@ export function writeEntry(projectDir: string, options: EntryOptions = {}) {
   if (!fs.existsSync(appDir)) throw new Error(`No app/ folder in ${projectDir}`)
   const file = path.join(projectDir, entryFile(options.seen !== undefined, options.side))
   const proxies = { proxy: proxyFile(projectDir) }
-  const scan = { ...scanRoutes(appDir), ...proxies }
+  const scan = { ...scanRoutes(appDir, options.platform), ...proxies }
   const source = generateEntry(scan, path.dirname(file), options)
   // Writing unchanged text would trigger a needless rebuild.
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) {
@@ -142,12 +142,14 @@ export async function buildSite(projectDir: string, target: Target) {
     )
   fs.rmSync(out, { recursive: true, force: true })
   const exported = kind !== 'server'
-  const scan = writeEntry(projectDir, { exported })
+  const platform = 'app' in target ? target.app : 'web'
+  const entry = platform === 'web' ? undefined : config.app?.entry
+  const scan = writeEntry(projectDir, { exported, platform, entry })
   // A static build needs the server bundle only to prerender with it.
   const scratch = path.join(projectDir, '.synjs/prerender')
   const serverDir = kind === 'server' ? out : kind === 'static' ? scratch : undefined
   if (serverDir) {
-    writeEntry(projectDir, { side: 'server', exported })
+    writeEntry(projectDir, { side: 'server', exported, platform, entry })
     fs.rmSync(scratch, { recursive: true, force: true })
   }
   const { apiBase } = config
@@ -155,7 +157,6 @@ export async function buildSite(projectDir: string, target: Target) {
   // With no server to ask, the pages must know which images there will be.
   if (kind !== 'server') images.files = await publicImages(publicDir)
   if (exported) console.log(exportReport(scan, kind))
-  const platform = 'app' in target ? target.app : 'web'
   const rootDir = findRoot(projectDir)
   await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, images, serverDir })
   if (fs.existsSync(publicDir)) fs.cpSync(publicDir, site, { recursive: true })

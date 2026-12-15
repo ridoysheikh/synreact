@@ -57,5 +57,7 @@ export type AppManifest = {
   routes: RouteManifest[]
   layouts: Loader[]
   notFound?: Loader
+  // An app opens here, when it is asked for `/`.
+  entry?: string
   proxy?: () => Promise<ProxyModule>
 }

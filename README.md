@@ -11,6 +11,8 @@ to plain static files, or to the web files of a native app.
 - Static builds handle dynamic routes with ids that are not known when you build.
 - Very little to configure. Written in TypeScript.
 
+Built with SynJS: [synlor.com](https://synlor.com).
+
 ## Start
 
 ```sh

@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { test } from 'node:test'
+import { loadConfig } from '../src/config.ts'
+import { generateEntry } from '../src/routes/generate.ts'
+import { scanRoutes } from '../src/routes/scan.ts'
+import { tree } from './helpers/files.ts'
+
+const generate = (files: string[]) => {
+  const root = tree(files)
+  return generateEntry(scanRoutes(path.join(root, 'app')), path.join(root, '.synjs'))
+}
+
+test('imports every page lazily, by a path relative to the entry', () => {
+  const source = generate(['app/page.tsx', 'app/layout.tsx', 'app/a/page.tsx', 'app/not-found.tsx'])
+  assert.match(source, /^import \{ start \} from 'synjs'/)
+  assert.equal(source.match(/\bpage: \(\) => import\("\.\.\/app\//g)?.length, 2)
+  assert.match(source, /layouts: \[\(\) => import\("\.\.\/app\/layout\.tsx"\)\]/)
+  assert.match(source, /notFound: \(\) => import\("\.\.\/app\/not-found\.tsx"\)/)
+  assert.equal(source.match(/^import /gm)?.length, 1)
+})
+
+test('stays valid source when a path has a quote', () => {
+  const source = generate([`app/it's/page.tsx`])
+  assert.doesNotThrow(() => new Function(source.replace(/^import.*$/m, '')))
+})
+
+test('reads synjs.config.ts, or nothing', async () => {
+  assert.deepEqual(await loadConfig(tree([])), {})
+  const root = tree({ 'synjs.config.ts': `export default { apiBase: 'https://api.test' }\n` })
+  assert.deepEqual(await loadConfig(root), { apiBase: 'https://api.test' })
+})

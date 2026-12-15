@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.synjs/
+.turbopack/
+.superpowers/
+CLAUDE.md
+plan/
+examples/

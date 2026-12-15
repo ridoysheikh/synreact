@@ -1,0 +1,15 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+export const publicPath = '/_synjs/'
+export type Platform = 'web' | 'android' | 'ios' | 'windows'
+export type Config = { apiBase?: string }
+
+export const defineConfig = (config: Config) => config
+
+export async function loadConfig(projectDir: string): Promise<Config> {
+  const file = path.join(projectDir, 'synjs.config.ts')
+  if (!fs.existsSync(file)) return {}
+  return (await import(pathToFileURL(file).href)).default
+}

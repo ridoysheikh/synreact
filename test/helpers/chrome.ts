@@ -1,0 +1,67 @@
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+type Message = { id?: number; method?: string; params: any; result: any; sessionId?: string }
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+export async function until(test: () => Promise<boolean> | boolean, ms = 10000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await test()) return true
+  return false
+}
+
+export async function startChrome() {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-chrome-'))
+  const chrome = spawn('google-chrome', [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
+  ])
+  const portFile = path.join(profile, 'DevToolsActivePort')
+  await until(() => fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').includes('\n'))
+  const [port, wsPath] = fs.readFileSync(portFile, 'utf8').split('\n')
+
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${wsPath}`)
+  await new Promise((r) => socket.addEventListener('open', r))
+  let id = 0
+  const pending = new Map<number, (result: any) => void>()
+  const listeners = new Map<string, (m: Message) => void>()
+  socket.addEventListener('message', (event) => {
+    const m: Message = JSON.parse(String(event.data))
+    if (m.id) pending.get(m.id)?.(m.result)
+    else listeners.get(m.sessionId ?? '')?.(m)
+  })
+  const send = (method: string, params: object = {}, sessionId?: string) =>
+    new Promise<any>((resolve) => {
+      pending.set(++id, resolve)
+      socket.send(JSON.stringify({ id, method, params, sessionId }))
+    })
+
+  async function open(url: string, { scripts = true } = {}) {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    const requests: string[] = []
+    const errors: string[] = []
+    listeners.set(sessionId, ({ method, params }) => {
+      if (method === 'Network.requestWillBeSent') requests.push(params.request.url)
+      if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description)
+      if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type))
+        errors.push(params.args.map((a: any) => a.value ?? a.description).join(' '))
+    })
+    for (const domain of ['Runtime', 'Network', 'Page']) await send(`${domain}.enable`, {}, sessionId)
+    await send('Emulation.setScriptExecutionDisabled', { value: !scripts }, sessionId)
+    await send('Page.navigate', { url }, sessionId)
+    const run = async (expression: string) =>
+      (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result?.value
+    await until(async () => (await run('document.readyState')) === 'complete')
+    return { run, requests, errors, close: () => send('Target.closeTarget', { targetId }) }
+  }
+
+  const close = async () => {
+    const exited = new Promise((r) => chrome.once('exit', r))
+    chrome.kill()
+    await exited
+    fs.rmSync(profile, { recursive: true, force: true })
+  }
+  return { open, close }
+}

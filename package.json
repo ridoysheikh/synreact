@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
+    "./env": "./src/env.d.ts",
     "./compile": "./src/runtime/compile.ts",
     "./server": "./src/render/register.ts",
     "./start": "./src/runtime/start.tsx"

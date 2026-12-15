@@ -1,5 +1,7 @@
+import { fileURLToPath } from 'node:url'
 import { build, serve } from '@utoo/pack'
 import { publicPath, type Platform } from './config.ts'
+import type { ImageSettings } from './images/url.ts'
 
 export type BundleOptions = {
   projectDir: string
@@ -7,6 +9,7 @@ export type BundleOptions = {
   outDir: string
   platform?: Platform
   apiBase?: string
+  images: ImageSettings
   dev?: boolean
   // Where to write the server bundle, if there is to be one.
   serverDir?: string
@@ -19,7 +22,16 @@ export const entryFile = (dev = false, side: 'browser' | 'server' = 'browser') =
 // In dev Node loads React itself, once, so it is not built and loaded again at every change.
 const nodeModules = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/server']
 
-function options({ outDir, platform = 'web', apiBase = '', dev = false, serverDir }: BundleOptions) {
+// Importing an image gives its address and size. Packages, and `url()` in CSS, keep the address.
+const imageRules = {
+  '*.{png,jpg,jpeg,gif,webp,avif,svg}': {
+    loaders: [fileURLToPath(new URL('./images/loader.ts', import.meta.url))],
+    as: '*.js',
+    condition: { all: [{ not: 'foreign' as const }, { not: { query: /synjs-asset/ } }] },
+  },
+}
+
+function options({ outDir, platform = 'web', apiBase = '', images, dev = false, serverDir }: BundleOptions) {
   return {
     dev,
     config: {
@@ -33,9 +45,14 @@ function options({ outDir, platform = 'web', apiBase = '', dev = false, serverDi
         },
       }),
       output: { path: outDir, publicPath, clean: true },
+      module: { rules: imageRules },
       define: {
         'process.env.SYNJS_PLATFORM': JSON.stringify(platform),
         'process.env.SYNJS_API_BASE': JSON.stringify(apiBase),
+        'process.env.SYNJS_IMAGE_MODE': JSON.stringify(images.mode),
+        'process.env.SYNJS_IMAGE_HOSTS': JSON.stringify(JSON.stringify(images.hosts)),
+        'process.env.SYNJS_IMAGES': JSON.stringify(JSON.stringify(images.files)),
+        'process.env.SYNJS_IMAGE_QUALITY': JSON.stringify(String(images.quality ?? '')),
       },
       sourceMaps: dev,
       stats: true,

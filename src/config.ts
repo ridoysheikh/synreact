@@ -6,6 +6,11 @@ export { publicPath } from './paths.ts'
 export type Platform = 'web' | 'android' | 'ios' | 'windows'
 export type Config = {
   apiBase?: string
+  images?: {
+    // Hosts whose images a server may resize.
+    remoteHosts?: string[]
+    quality?: number
+  }
   // Builds without a server although proxy.server.ts, which they drop, exists.
   static?: { ignoreServerProxy?: boolean }
 }

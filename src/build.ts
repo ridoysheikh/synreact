@@ -2,9 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { routeAssets, type Assets, type Stats } from './assets.ts'
 import { buildBundle, entryFile } from './bundler.ts'
-import { loadConfig, publicPath, type Platform } from './config.ts'
+import { loadConfig, publicPath, type Config, type Platform } from './config.ts'
 import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
+import type { ImageSettings } from './images/url.ts'
 import { loadServer } from './load-server.ts'
 import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
@@ -24,6 +25,13 @@ const proxyNames = (name: 'proxy' | 'proxy.server') => [`${name}.ts`, `${name}.t
 const proxyFile = (projectDir: string, name: 'proxy' | 'proxy.server') =>
   proxyNames(name).map((file) => path.join(projectDir, file)).find((f) => fs.existsSync(f))
 export const isProxyFile = (name: string) => [...proxyNames('proxy'), ...proxyNames('proxy.server')].includes(name)
+
+export const imageSettings = ({ images }: Config, mode: ImageSettings['mode']): ImageSettings => ({
+  mode,
+  hosts: images?.remoteHosts ?? [],
+  files: {},
+  quality: images?.quality,
+})
 
 export function writeEntry(projectDir: string, options: EntryOptions = {}) {
   const appDir = path.join(projectDir, 'app')
@@ -102,9 +110,10 @@ export async function buildSite(projectDir: string, target: Target) {
     fs.rmSync(scratch, { recursive: true, force: true })
   }
   const { apiBase } = config
+  const images = imageSettings(config, kind === 'server' ? 'server' : 'static')
   const platform = 'app' in target ? target.app : 'web'
   const rootDir = findRoot(projectDir)
-  await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, serverDir })
+  await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, images, serverDir })
   if (fs.existsSync(publicDir)) fs.cpSync(publicDir, site, { recursive: true })
   const files = readStats(assets).entrypoints.client.chunks
   const rendered = serverDir ? readAssets(assets, scan, rootDir) : undefined

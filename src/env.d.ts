@@ -1,0 +1,33 @@
+// What importing an image gives. Add `/// <reference types="synjs/env" />` to a .d.ts of the project.
+declare module '*.png' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.jpg' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.jpeg' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.gif' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.webp' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.avif' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.svg' {
+  const image: import('./images/url.ts').StaticImage
+  export default image
+}
+declare module '*.css' {
+  const classes: Record<string, string>
+  export default classes
+}

@@ -1,0 +1,2 @@
+.backdrop { height: 40px; background-image: url(./photo.png); }
+.frame { position: relative; width: 320px; height: 180px; }

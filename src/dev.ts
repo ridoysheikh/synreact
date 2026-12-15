@@ -4,7 +4,7 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import v8 from 'node:v8'
 import { moduleName } from './assets.ts'
-import { findRoot, isProxyFile, readStats, writeEntry } from './build.ts'
+import { findRoot, imageSettings, isProxyFile, readStats, writeEntry } from './build.ts'
 import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath } from './config.ts'
 import { htmlPage } from './html.ts'
@@ -53,8 +53,9 @@ export async function startDev(projectDir: string, port = 0) {
     return writeEntry(projectDir, { seen })
   }
   let scan = writeEntries()
-  const { apiBase } = await loadConfig(projectDir)
-  const bundler = await serveBundle({ projectDir, rootDir, outDir, apiBase, serverDir })
+  const config = await loadConfig(projectDir)
+  const images = imageSettings(config, 'server')
+  const bundler = await serveBundle({ projectDir, rootDir, outDir, apiBase: config.apiBase, images, serverDir })
 
   const client = latest(path.join(outDir, 'stats.json'), () => {
     const stats = readStats(outDir)

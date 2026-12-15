@@ -32,6 +32,9 @@ test('the package has no source that Node refuses to run, and a command', () => 
   assert.deepEqual(files.filter((f) => /(?<!\.d)\.tsx?$/.test(f) && !f.startsWith('templates/')), [])
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
   assert.equal(info.bin.synjs, './cli.js')
+  // One copy of React, the app's: a second one under synjs would break hooks.
+  assert.deepEqual(Object.keys(info.peerDependencies).sort(), ['react', 'react-dom'])
+  assert.ok(!('react' in info.dependencies) && !('react-dom' in info.dependencies))
   assert.deepEqual(info.exports['./start'], { types: './runtime/start.d.ts', default: './runtime/start.js' })
   assert.ok(fs.readFileSync(path.join(dir, 'cli.js'), 'utf8').startsWith('#!/usr/bin/env node\n'))
   assert.ok(!/\.ts'/.test(fs.readFileSync(path.join(dir, 'env.d.ts'), 'utf8')))

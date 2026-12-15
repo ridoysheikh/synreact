@@ -65,7 +65,8 @@ export default function Shop({ data }: PageProps<string[]>) {
 }
 ```
 
-The server sends the layout and the browser does the rest. The line has to be written
+The server sends an empty page and the browser renders everything, layouts included,
+so crawlers see none of it. The line has to be written
 exactly as above, as it is read from the file.
 
 ## `meta`

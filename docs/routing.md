@@ -47,7 +47,8 @@ export default function ErrorPage({ error, retry }: ErrorProps) {
 ```
 
 Shown when a page or its `load` throws. On a server, the visitor gets
-status 500 and a message that does not name the cause; the error is in the server log.
+status 500 and an empty page. The browser then runs the page again, so `error.tsx`
+shows if that fails too, with the real message. The error is also in the server log.
 
 ```tsx title="app/not-found.tsx"
 export default function NotFound() {
@@ -60,4 +61,4 @@ Shown for an address with no page, and when `load` calls `notFound()`. The statu
 ## Reading the address
 
 `useParams()` gives the `[name]` parts, `usePathname()` the path, `useSearchParams()` the
-query, and `useRouter()` has `push`, `replace`, `back` and `forward`.
+query, and `useRouter()` has `push`, `replace`, `back` and `refresh`.

@@ -29,7 +29,7 @@ Open <http://localhost:3000>. Edit `app/page.tsx` and save.
 | `synjs build --app android\|ios\|windows` | The web files for an app, in `dist/app`. |
 | `synjs preview [--port 4000]` | Serves `dist/static` to look at it. |
 
-It needs Node 22.18 or newer.
+It needs Node 22.18 or newer (not 23.0 to 23.5).
 
 ## Guide
 

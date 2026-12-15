@@ -56,7 +56,8 @@ a CSS file with `@import 'tailwindcss';`.
 
 `synjs dev` compiles a page when it is first visited, so a big app starts fast
 and stays small in memory. A mistake in a file shows over the page, with the
-file and line, and goes away when you fix it. Other pages keep working.
+file and line, and goes away when you fix it. It covers every page until then,
+as the build is the same for all of them.
 
 ## Hooks
 

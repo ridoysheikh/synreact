@@ -11,7 +11,7 @@ function packageRoot(from = import.meta.dirname): string {
 export function createApp(dir: string) {
   if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error(`${dir} is not empty`)
   const root = packageRoot()
-  const { version, dependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  const { version, dependencies, peerDependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
   fs.mkdirSync(dir, { recursive: true })
   fs.cpSync(path.join(root, 'templates/app'), dir, { recursive: true })
   // npm leaves a file called .gitignore out of a package.
@@ -22,7 +22,7 @@ export function createApp(dir: string) {
     private: true,
     type: 'module',
     scripts: { dev: 'synjs dev', build: 'synjs build', 'build:static': 'synjs build --static', start: 'synjs start' },
-    dependencies: { synjs: `^${version}`, ...pick(dependencies, ['react', 'react-dom']) },
+    dependencies: { synjs: `^${version}`, ...pick({ ...dependencies, ...peerDependencies }, ['react', 'react-dom']) },
     devDependencies: pick(devDependencies, ['typescript', '@types/node', '@types/react', '@types/react-dom']),
   }
   fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify(info, null, 2)}\n`)

@@ -23,7 +23,10 @@ export function buildPackage(out = path.join(root, 'dist')) {
   // Types that are only declarations are not compiled, so they are copied, as `.js` imports.
   fs.writeFileSync(path.join(out, 'env.d.ts'), fs.readFileSync(path.join(root, 'src/env.d.ts'), 'utf8').replaceAll(".ts'", ".js'"))
   const { name, version, type, exports, engines, dependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-  const info = { name, version, type, bin: { synjs: './cli.js' }, exports: exportsOf(exports), engines, dependencies, devDependencies }
+  // React belongs to the app, so that the app and SynJS share one copy.
+  const { react, 'react-dom': reactDom, ...own } = dependencies
+  const peerDependencies = { react, 'react-dom': reactDom }
+  const info = { name, version, type, bin: { synjs: './cli.js' }, exports: exportsOf(exports), engines, dependencies: own, peerDependencies, devDependencies }
   fs.writeFileSync(path.join(out, 'package.json'), `${JSON.stringify(info, null, 2)}\n`)
   return out
 }

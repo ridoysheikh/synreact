@@ -51,6 +51,15 @@ test('renders the page, its title and its data', async () => {
   assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data","proxied":true\}<\/script>/)
 })
 
+test('a static page is rendered once, and a query or a server page is not kept', async () => {
+  const first = await get('/once')
+  const second = await get('/once')
+  assert.match(first.body, /Rendered (<!-- -->)?1/)
+  assert.match(second.body, /Rendered (<!-- -->)?1/)
+  assert.match((await get('/once?x=1')).body, /Rendered (<!-- -->)?2/)
+  assert.match((await get('/products/7')).body, /PRODUCT_PAGE/)
+})
+
 test('a load the server cannot resolve is left to the browser, and the log says what to set', async () => {
   const page = await get('/relative')
   assert.equal(page.status, 200)

@@ -4,9 +4,9 @@ import { routeAssets } from '../src/assets.ts'
 
 const scan = {
   routes: [
-    { pattern: '/', page: '/p/app/page.tsx', layouts: ['/p/app/layout.tsx'] },
-    { pattern: '/a', page: '/p/app/a/page.tsx', layouts: ['/p/app/layout.tsx'] },
-    { pattern: '/lost', page: '/p/app/lost/page.tsx', layouts: [] },
+    { pattern: '/', page: '/p/app/page.tsx', layouts: ['/p/app/layout.tsx'], mode: 'static' as const },
+    { pattern: '/a', page: '/p/app/a/page.tsx', layouts: ['/p/app/layout.tsx'], mode: 'static' as const },
+    { pattern: '/lost', page: '/p/app/lost/page.tsx', layouts: [], mode: 'static' as const },
   ],
   layouts: ['/p/app/layout.tsx'],
   notFound: '/p/app/not-found.tsx',

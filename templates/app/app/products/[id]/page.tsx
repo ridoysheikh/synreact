@@ -7,7 +7,10 @@ const products: Product[] = [
   { id: '2', name: 'Coffee' },
 ]
 
-// The static build writes a page for each of these. Any other id is loaded in the browser.
+// A page with a `load` is rendered by a server. `static` renders it in a build, too.
+export const render = 'static'
+
+// The export writes a page for each of these. Any other id is loaded in the browser.
 export const staticParams = () => products.map(({ id }) => ({ id }))
 
 // Runs on the server or the build machine first, and in the browser after that.

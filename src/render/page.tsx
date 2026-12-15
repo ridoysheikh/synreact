@@ -15,7 +15,7 @@ export type Rendered = (
       // Says which styles to link: the route's pattern, or '' for not-found.
       pattern: string
       head: string
-      body: ReadableStream<Uint8Array> & { allReady: Promise<void> }
+      body: ReadableStream<Uint8Array>
       payload: Payload
     }
   | { kind: 'redirect'; location: string }
@@ -23,8 +23,12 @@ export type Rendered = (
   | { kind: 'shell'; status: 200 | 500; error?: unknown; needs?: string }
 ) & { headers?: Headers }
 
+// What a static page rendered as. Kept by URL, for a server to send again.
+export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'head' | 'payload'> & { html: string }
+const cacheLimit = 200
+
 // `headers` are the request's. A prerender has none.
-type Context = { apiBase?: string; signal: AbortSignal; headers?: Headers }
+type Context = { apiBase?: string; signal: AbortSignal; headers?: Headers; cache?: Map<string, Cached> }
 
 const failed = (error: unknown): Rendered => ({ kind: 'shell', status: 500, error })
 
@@ -38,11 +42,15 @@ async function renderProxied(
   app: AppManifest,
   url: URL,
   { target, thrown: stopped }: Proxied,
-  { apiBase, signal, headers }: Context,
+  { apiBase, signal, headers, cache }: Context,
 ): Promise<Rendered> {
   try {
     const route = await resolve(app, target)
-    if (route.page?.render === 'browser' && stopped === undefined) return { kind: 'shell', status: 200 }
+    if (route.mode === 'browser' && stopped === undefined) return { kind: 'shell', status: 200 }
+    // A static page is the same for everyone: not rewritten, no query, and not yet failed.
+    const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href
+    const hit = kept ? cache?.get(url.pathname) : undefined
+    if (hit) return { kind: 'page', status: 200, ...hit, body: new Response(hit.html).body! }
     let needs: string | undefined
     const fetch = createFetch(apiBase, (address) => (needs = address))
     let { data, thrown } =
@@ -71,6 +79,12 @@ async function renderProxied(
           ...(target.href !== url.href && { rewrite: target.pathname + target.search }),
         }
         const pattern = route.pattern ?? ''
+        if (kept && cache && !notFound) {
+          const html = await new Response(body).text()
+          if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!)
+          cache.set(url.pathname, { pattern, head, payload, html })
+          return { kind: 'page', status: 200, pattern, head, payload, body: new Response(html).body! }
+        }
         return { kind: 'page', status: notFound ? 404 : 200, pattern, head, body, payload }
       } catch (error) {
         if (pass || !(error instanceof Redirect || error instanceof NotFoundSignal)) return failed(error)

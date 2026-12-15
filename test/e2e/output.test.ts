@@ -58,7 +58,7 @@ test('Nginx answers 404 for unknown URLs and a real file before a route', async 
 test('on Nginx a prerendered page arrives rendered, and works with any query', async () => {
   for (const url of ['/products/1', '/products/1/', '/products/1?tab=info'])
     assert.match(await (await fetch(origin + url)).text(), /PRODUCT_PAGE (<!-- -->)?1/, url)
-  assert.match(await (await fetch(`${origin}/server/`)).text(), /server data/)
+  assert.match(await (await fetch(`${origin}/once/`)).text(), /Rendered <!-- -->1/)
   assert.match(await (await fetch(`${origin}/products/999`)).text(), /<div id="root"><\/div>/)
   const page = await chrome.open(`${origin}/products/1?tab=info`)
   await see(page, text('#tab'), 'info')

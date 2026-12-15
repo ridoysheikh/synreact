@@ -1,6 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+export type Mode = 'static' | 'server' | 'browser'
+export const modes: Mode[] = ['static', 'server', 'browser']
+
 export type RouteFiles = {
   pattern: string
   page: string
@@ -8,8 +11,7 @@ export type RouteFiles = {
   loading?: string
   error?: string
   notFound?: string
-  // The page sets `render = 'browser'`.
-  browser?: true
+  mode: Mode
 }
 export type Scan = {
   routes: RouteFiles[]
@@ -20,15 +22,27 @@ export type Scan = {
   serverProxy?: string
 }
 
-type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'browser'>
+type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'mode'> & { mode: Mode }
 
 // Read from the source, as importing the page may already need a browser.
-const browserOnly = /^export const render(\s*:[^=\n]+)?\s*=\s*['"]browser['"]/m
+const declaration = /^export const render\b(?:\s*:[^=\n]+)?\s*=\s*(['"])(\w*)\1/m
+const hasLoad = /^export\s+(?:(?:async\s+)?function\s+load\b|(?:const|let)\s+load\b)/m
+
+// What a file says, and else what its `load` implies.
+function modeOf(file: string, root: string): { declared?: Mode; implied: Mode } {
+  const source = fs.readFileSync(file, 'utf8')
+  const value = declaration.exec(source)?.[2]
+  if (value !== undefined && !modes.includes(value as Mode))
+    throw new Error(`${path.relative(root, file)}: render must be 'static', 'server' or 'browser', not '${value}'`)
+  return { declared: value as Mode | undefined, implied: hasLoad.test(source) ? 'server' : 'static' }
+}
+
+const more = (a: Mode, b: Mode) => (modes.indexOf(a) >= modes.indexOf(b) ? a : b)
 
 export function scanRoutes(appDir: string): Scan {
   const routes: RouteFiles[] = []
   const seen = new Map<string, string>()
-  let root: Inherited = { layouts: [] }
+  let root: Inherited = { layouts: [], mode: 'static' }
 
   function walk(dir: string, segments: string[], above: Inherited) {
     const entries = fs.readdirSync(dir, { withFileTypes: true })
@@ -37,7 +51,15 @@ export function scanRoutes(appDir: string): Scan {
       return found && path.join(dir, found.name)
     }
     const layout = file('layout')
+    let mode = above.mode
+    if (layout) {
+      const { declared, implied } = modeOf(layout, appDir)
+      if (declared && modes.indexOf(declared) < modes.indexOf(mode))
+        throw new Error(lessDynamic(appDir, layout, declared, above))
+      mode = declared ?? more(mode, implied)
+    }
     const here: Inherited = {
+      mode,
       layouts: layout ? [...above.layouts, layout] : above.layouts,
       loading: file('loading') ?? above.loading,
       error: file('error') ?? above.error,
@@ -55,8 +77,10 @@ export function scanRoutes(appDir: string): Scan {
       const rest = segments.findIndex((s) => s.includes('...'))
       if (rest >= 0 && rest < segments.length - 1) throw new Error(`A catch-all segment must be last: ${pattern}`)
       seen.set(shape, page)
-      const browser = browserOnly.test(fs.readFileSync(page, 'utf8'))
-      routes.push({ pattern, page, ...here, ...(browser && { browser }) })
+      const { declared, implied } = modeOf(page, appDir)
+      if (declared && modes.indexOf(declared) < modes.indexOf(here.mode))
+        throw new Error(lessDynamic(appDir, page, declared, here))
+      routes.push({ pattern, page, ...here, mode: declared ?? more(here.mode, implied) })
     }
 
     for (const entry of entries) {
@@ -66,9 +90,18 @@ export function scanRoutes(appDir: string): Scan {
     }
   }
 
-  walk(appDir, [], { layouts: [] })
+  walk(appDir, [], { layouts: [], mode: 'static' })
   routes.sort((a, b) => compare(a.pattern, b.pattern))
   return { routes, layouts: root.layouts, notFound: root.notFound }
+}
+
+// `above` holds the layouts, the last of which sets the mode.
+function lessDynamic(root: string, file: string, declared: Mode, { layouts, mode }: Inherited) {
+  const rel = (f: string) => path.relative(root, f)
+  return (
+    `${rel(file)}: render = '${declared}' is less dynamic than its layouts (${rel(layouts.at(-1)!)}: '${mode}'). ` +
+    'A page or layout can only be as dynamic as what is above it, or more.'
+  )
 }
 
 function compare(a: string, b: string) {

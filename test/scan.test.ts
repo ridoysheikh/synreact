@@ -48,3 +48,49 @@ test('two pages for one URL is an error', () => {
 test('a catch-all must be the last segment', () => {
   assert.throws(() => scan(['[...a]/b/page.tsx']), /must be last/)
 })
+
+const modes = (files: Record<string, string>) =>
+  Object.fromEntries(scanRoutes(path.join(tree(files), 'app')).routes.map((r) => [r.pattern, r.mode]))
+const load = 'export async function load() { return 1 }\n'
+
+test('a page is static, or server when it has a load', () => {
+  assert.deepEqual(
+    modes({
+      'app/page.tsx': '',
+      'app/a/page.tsx': load,
+      'app/b/page.tsx': `export const load = () => 1\n`,
+      'app/c/page.tsx': `// export async function load() {}\n`,
+      'app/d/page.tsx': load + "export const render = 'static'\n",
+      'app/e/page.tsx': "export const render: string = 'browser'\n",
+    }),
+    { '/': 'static', '/a': 'server', '/b': 'server', '/c': 'static', '/d': 'static', '/e': 'browser' },
+  )
+})
+
+test('a layout raises what is under it, down to nested layouts', () => {
+  assert.deepEqual(
+    modes({
+      'app/layout.tsx': load,
+      'app/page.tsx': '',
+      'app/x/layout.tsx': "export const render = 'browser'\n",
+      'app/x/page.tsx': '',
+      'app/x/y/page.tsx': "export const render = 'browser'\n",
+    }),
+    { '/': 'server', '/x': 'browser', '/x/y': 'browser' },
+  )
+})
+
+test('a page or layout less dynamic than a layout above it is an error', () => {
+  assert.throws(
+    () => modes({ 'app/layout.tsx': load, 'app/a/page.tsx': "export const render = 'static'\n" }),
+    /a\/page\.tsx: render = 'static' is less dynamic than its layouts \(layout\.tsx: 'server'\)/,
+  )
+  assert.throws(
+    () => modes({ 'app/layout.tsx': load, 'app/a/layout.tsx': "export const render = 'static'\n", 'app/a/page.tsx': '' }),
+    /a\/layout\.tsx/,
+  )
+})
+
+test('a render that is not a mode is an error', () => {
+  assert.throws(() => modes({ 'app/page.tsx': "export const render = 'later'\n" }), /render must be 'static', 'server' or 'browser', not 'later'/)
+})

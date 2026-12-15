@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { matchRoute, type Params } from '../routes/match.ts'
+import type { Mode } from '../routes/scan.ts'
 import { orBroken } from './broken.ts'
 import type { AppManifest, Loader, PageModule } from './manifest.ts'
 import { NotFoundSignal } from './signals.ts'
@@ -7,6 +8,7 @@ import { NotFoundSignal } from './signals.ts'
 export type Route = {
   // Of the matched route; not-found has none.
   pattern?: string
+  mode?: Mode
   params: Params
   layouts: ComponentType<any>[]
   page?: PageModule
@@ -42,7 +44,7 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
         component(route.notFound),
       ]),
     )
-    return { pattern: route.pattern, params, page, layouts, Loading, ErrorPage, NotFound }
+    return { pattern: route.pattern, mode: route.mode, params, page, layouts, Loading, ErrorPage, NotFound }
   } catch (thrown) {
     const [layouts, ErrorPage] = await Promise.all([
       orBroken(components(route.layouts)).catch(() => []),

@@ -102,6 +102,17 @@ function writeServerFiles(out: string, assets: Assets) {
   fs.writeFileSync(path.join(out, 'index.js'), "require('./server.js')\nglobalThis.__synjs.listen(__dirname)\n")
 }
 
+// Each route and the mode it has in this build: an export has no server.
+export function exportReport({ routes }: Scan, kind: 'static' | 'app') {
+  const width = Math.max(...routes.map((r) => r.pattern.length))
+  return routes
+    .map(({ pattern, mode }) => {
+      const now = kind === 'app' || mode === 'server' ? 'browser' : mode
+      return `  ${pattern.padEnd(width)}  ${now === mode ? mode : `${mode} -> ${now}`}`
+    })
+    .join('\n')
+}
+
 export async function buildSite(projectDir: string, target: Target) {
   const kind = 'app' in target ? 'app' : 'server' in target ? 'server' : 'static'
   const out = path.join(projectDir, 'dist', kind)
@@ -120,18 +131,20 @@ export async function buildSite(projectDir: string, target: Target) {
         'Remove it, or set static: { ignoreServerProxy: true } in synjs.config.ts.',
     )
   fs.rmSync(out, { recursive: true, force: true })
-  const scan = writeEntry(projectDir, { server: kind === 'server' })
+  const exported = kind !== 'server'
+  const scan = writeEntry(projectDir, { server: !exported, exported })
   // A static build needs the server bundle only to prerender with it.
   const scratch = path.join(projectDir, '.synjs/prerender')
   const serverDir = kind === 'server' ? out : kind === 'static' ? scratch : undefined
   if (serverDir) {
-    writeEntry(projectDir, { side: 'server' })
+    writeEntry(projectDir, { side: 'server', exported })
     fs.rmSync(scratch, { recursive: true, force: true })
   }
   const { apiBase } = config
   const images = imageSettings(config, kind === 'server' ? 'server' : 'static')
   // With no server to ask, the pages must know which images there will be.
   if (kind !== 'server') images.files = await publicImages(publicDir)
+  if (exported) console.log(exportReport(scan, kind))
   const platform = 'app' in target ? target.app : 'web'
   const rootDir = findRoot(projectDir)
   await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, images, serverDir })

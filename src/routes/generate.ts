@@ -2,17 +2,18 @@ import path from 'node:path'
 import type { Scan } from './scan.ts'
 
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
-// `server` says that one will answer the browser. Dev has one.
-export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server'; server?: boolean }
+// `server` says that one will answer the browser. Dev has one. An export has none: what a
+// server would render is left to the browser.
+export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server'; server?: boolean; exported?: boolean }
 
 export function specifierFor(entryDir: string, file: string) {
   const relative = path.relative(entryDir, file).split(path.sep).join('/')
   return relative.startsWith('.') ? relative : `./${relative}`
 }
 
-const browserStub = "() => Promise.resolve({ render: 'browser' })"
+const browserStub = "() => Promise.resolve({ default: () => null })"
 
-export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', server }: EntryOptions = {}) {
+export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', server, exported }: EntryOptions = {}) {
   const imports = new Map<string, string>()
   const compiled = new Set<string>()
   // `stub` stands in for a file the bundle must not import.
@@ -31,11 +32,13 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
   }
   const field = (name: string, file?: string) => (file ? `, ${name}: ${load(file)}` : '')
   const list = (files: string[]) => `[${files.map((file) => load(file)).join(', ')}]`
-  const routes = scan.routes.map(
-    (r) =>
-      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && r.browser ? browserStub : undefined)}, layouts: ${list(r.layouts)}` +
-      `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)} },`,
-  )
+  const routes = scan.routes.map((r) => {
+    const mode = exported && r.mode === 'server' ? 'browser' : r.mode
+    return (
+      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && mode === 'browser' ? browserStub : undefined)}, layouts: ${list(r.layouts)}` +
+      `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)}, mode: ${JSON.stringify(mode)} },`
+    )
+  })
   const register = side === 'server' ? 'register' : 'start'
   // Every page needs the proxy, so dev does not wait for it to be asked for.
   const proxy = (name: string, file?: string) => (file ? `\n  ${name}: ${load(file, undefined, true)},` : '')

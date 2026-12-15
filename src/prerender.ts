@@ -48,7 +48,8 @@ export async function prerender(bundle: ServerBundle, out: string, assets: Asset
     const result = await renderWithin(bundle.render, url, loadTimeout())
     if (result.kind === 'redirect') return console.log(`${url.pathname}: redirects, left to the browser`)
     if (result.kind === 'shell') {
-      if (result.needs !== undefined) console.log(`${url.pathname}: ${needsOrigin(result.needs)}`)
+      if (result.needs !== undefined)
+        throw new Error(`${url.pathname}: ${needsOrigin(result.needs)} Or leave it to the browser: \`export const render = 'browser'\`.`)
       if (!result.error) return
       const error = result.error as Error
       const why = error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message

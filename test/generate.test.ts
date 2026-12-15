@@ -55,7 +55,9 @@ test('the server never imports a page that renders only in the browser', () => {
   })
   const scan = scanRoutes(path.join(root, 'app'))
   const server = generateEntry(scan, path.join(root, '.synjs'), { side: 'server' })
-  assert.match(server, /pattern: "\/a", page: \(\) => Promise\.resolve\(\{ render: 'browser' \}\)/)
+  assert.match(server, /pattern: "\/a", page: \(\) => Promise\.resolve\(\{ default: \(\) => null \}\)/)
+  assert.match(server, /pattern: "\/a",.*mode: "browser"/)
+  assert.match(server, /pattern: "\/",.*mode: "static"/)
   assert.doesNotMatch(server, /app\/a\/page/)
   assert.match(server, /app\/page\.tsx/)
   assert.match(generateEntry(scan, path.join(root, '.synjs')), /import\("\.\.\/app\/a\/page\.tsx"\)/)
@@ -99,4 +101,18 @@ test('has the browser ask the server, where there is one and it has a server pro
   assert.doesNotMatch(source({}), /remoteProxy/)
   assert.doesNotMatch(source({ server: true, side: 'server' }), /remoteProxy/)
   assert.doesNotMatch(source({ server: true }, { ...scan, serverProxy: undefined as never }), /remoteProxy/)
+})
+
+test('an export has no server, so a server page is left to the browser', () => {
+  const root = tree({
+    'app/a/page.tsx': 'export const load = () => 1\n',
+    'app/b/page.tsx': "export const render = 'static'\nexport const load = () => 1\n",
+  })
+  const scan = scanRoutes(path.join(root, 'app'))
+  const entry = path.join(root, '.synjs')
+  const standalone = generateEntry(scan, entry, { side: 'server' })
+  assert.match(standalone, /pattern: "\/a",.*mode: "server"/)
+  const exported = generateEntry(scan, entry, { side: 'server', exported: true })
+  assert.match(exported, /pattern: "\/a", page: \(\) => Promise\.resolve\(\{ default: \(\) => null \}\).*mode: "browser"/)
+  assert.match(exported, /pattern: "\/b", page: \(\) => import.*mode: "static"/)
 })

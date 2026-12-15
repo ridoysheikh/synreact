@@ -11,7 +11,10 @@ test('writes a small app, named after its folder', () => {
   const dir = path.join(tree([]), 'my-app')
   createApp(dir)
   const files = list(dir)
-  for (const file of ['.gitignore', 'README.md', 'env.d.ts', 'tsconfig.json', 'app/layout.tsx', 'app/page.tsx', 'app/products/[id]/page.tsx'])
+  for (const file of [
+    '.gitignore', 'README.md', 'env.d.ts', 'tsconfig.json', 'public/hero.jpg', 'app/layout.tsx', 'app/page.tsx', 'app/error.tsx', 'app/not-found.tsx',
+    'app/products/[id]/page.tsx', 'app/products/[id]/loading.tsx', 'app/gallery/page.tsx', 'app/gallery/photo.png',
+  ])
     assert.ok(files.includes(file), file)
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
   assert.equal(info.name, 'my-app')
@@ -27,4 +30,15 @@ test('goes into an empty folder, and refuses one that has files', () => {
   const used = tree(['notes.txt'])
   assert.throws(() => createApp(used), /not empty/)
   assert.deepEqual(list(used), ['notes.txt'])
+})
+
+test('what the starter shares with the guide\'s test app is the same file', () => {
+  const root = path.resolve(import.meta.dirname, '..')
+  const files = fs.readdirSync(path.join(root, 'templates/app'), { recursive: true, encoding: 'utf8' })
+  const shared = files.filter((file) => fs.existsSync(path.join(root, 'test/docs-app', file)) && fs.statSync(path.join(root, 'templates/app', file)).isFile())
+  // The pages that tell a new user what to do are the starter's own.
+  const own = ['app/page.tsx', 'README.md', 'env.d.ts']
+  assert.ok(shared.length >= 8, shared.join())
+  for (const file of shared.filter((f) => !own.includes(f)))
+    assert.ok(fs.readFileSync(path.join(root, 'templates/app', file)).equals(fs.readFileSync(path.join(root, 'test/docs-app', file))), file)
 })

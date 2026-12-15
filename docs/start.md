@@ -12,12 +12,17 @@ makes a folder with a working app. Then `npm install` and `npx synjs dev`.
 my-app/
   app/                 pages and layouts
     layout.tsx
+    globals.css
     page.tsx
-    products/[id]/page.tsx
-  public/              files served as they are (add it when you need it)
+    error.tsx
+    not-found.tsx
+    products/[id]/     a dynamic route, with load and a loading page
+    gallery/           pictures with Image
+  public/              files served as they are
   proxy.ts             optional, see Proxy
   synjs.config.ts      optional, see Config
   env.d.ts             types for images and CSS
+  package.json, tsconfig.json, .gitignore, README.md
 ```
 
 Every folder under `app/` is an address, and a `page.tsx` in it is the page.

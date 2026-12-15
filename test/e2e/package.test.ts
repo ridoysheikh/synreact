@@ -81,4 +81,8 @@ test('a created app builds with it', () => {
   execFileSync(process.execPath, [cli, 'build', '--static', made], { stdio: 'pipe' })
   assert.match(fs.readFileSync(path.join(made, 'dist/static/index.html'), 'utf8'), /<h1>/)
   assert.ok(fs.existsSync(path.join(made, 'dist/static/products/1.html')))
+  // The starter's gallery has its pictures resized, from a file it imports and one in public/.
+  const gallery = fs.readFileSync(path.join(made, 'dist/static/gallery.html'), 'utf8')
+  assert.match(gallery, /<h1>Gallery<\/h1>/)
+  assert.equal([...gallery.matchAll(/<img /g)].length, 2)
 })

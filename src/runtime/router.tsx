@@ -7,7 +7,7 @@ import type { Params } from '../routes/match.ts'
 import { MetaSink, SinkContext } from './head.ts'
 import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
-import { preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
+import { hasLoad, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
 import { NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
@@ -16,6 +16,7 @@ export type View = Route & {
   url: URL
   id: number
   data?: unknown
+  layoutData?: unknown[]
   pending?: boolean
 }
 type Scroll = { y: number; hash: string }
@@ -111,8 +112,8 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     if (chunkFailed && reloadOnce(url)) return
     if (route.page && stored(reloadMark) === url.href) store(reloadMark, null)
 
-    if (route.page?.load && route.Loading) setView({ ...route, url, id, pending: true })
-    let { data, thrown } = await runLoad(route, url, { fetch: apiFetch, signal })
+    if (hasLoad(route) && route.Loading) setView({ ...route, url, id, pending: true })
+    let { data, layoutData, thrown } = await runLoad(route, url, { fetch: apiFetch, signal })
     if (signal.aborted) return
     if (thrown instanceof Redirect) {
       if (++redirects.current <= maxRedirects) return navigateRef.current(thrown.href, { replace: true })
@@ -121,7 +122,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     redirects.current = 0
     scroll.current = position ?? null
     wanted.current = undefined
-    setView({ ...route, url, id, data, thrown })
+    setView({ ...route, url, id, data, layoutData, thrown })
   }, [])
 
   const navigate = useCallback(
@@ -221,7 +222,11 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
   return (
     <Context value={state}>
       <SinkContext value={meta}>
-        {view.layouts.reduceRight<ReactNode>((child, Layout, depth) => <Layout key={depth}>{child}</Layout>, content)}
+        {view.layouts.reduceRight<ReactNode>((child, Layout, depth) => (
+            <Layout key={depth} data={view.layoutData?.[depth]}>
+              {child}
+            </Layout>
+          ), content)}
       </SinkContext>
     </Context>
   )
@@ -231,14 +236,14 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 export async function serverView(app: AppManifest): Promise<View | undefined> {
   const written = document.getElementById(payloadId)?.textContent
   if (!written) return
-  const { path, search, data, notFound, rewrite } = JSON.parse(written) as Payload
+  const { path, search, data, layoutData, notFound, rewrite } = JSON.parse(written) as Payload
   const url = new URL(location.origin + path + search)
   const target = rewrite ? new URL(rewrite, url) : url
   const route = await resolve(app, target)
   // Its code did not load: rendering afresh reports that, or reloads.
   if (!route.page && !notFound) return
   const thrown = notFound ? new NotFoundSignal() : undefined
-  return { ...route, url, data, thrown, id: 0 }
+  return { ...route, url, data, layoutData, thrown, id: 0 }
 }
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

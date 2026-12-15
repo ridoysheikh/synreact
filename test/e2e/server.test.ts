@@ -72,6 +72,24 @@ test('the head is merged from layouts, the page and its components', async () =>
   await browser.close()
 })
 
+test('a layout loads data for itself, and can send the visitor elsewhere', async () => {
+  const page = await get('/guarded')
+  assert.match(page.body, /LAYOUT_DATA.*Guarded page/)
+  assert.match(page.body, /"layoutData":\[null,"LAYOUT_DATA"\]/)
+  const denied = await get('/guarded?deny')
+  assert.equal(denied.status, 307)
+  assert.equal(denied.headers.get('location'), '/server')
+  const browser = await chrome.open(`${origin}/server`)
+  await until(async () => !!(await browser.run('!!document.querySelector("h1")')))
+  await until(async () => !!(await browser.run(hydrated)), 5000)
+  await browser.run("history.pushState(null, '', '/guarded'); dispatchEvent(new PopStateEvent('popstate'))")
+  await until(async () => (await browser.run(text('#guard'))) === 'LAYOUT_DATA: Guarded page', 5000)
+  await browser.run("history.pushState(null, '', '/guarded?deny'); dispatchEvent(new PopStateEvent('popstate'))")
+  await until(async () => (await browser.run('location.pathname')) === '/server', 5000)
+  assert.deepEqual(browser.errors, [])
+  await browser.close()
+})
+
 test('a static page is rendered once, and a query or a server page is not kept', async () => {
   const first = await get('/once')
   const second = await get('/once')

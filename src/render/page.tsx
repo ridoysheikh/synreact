@@ -62,13 +62,13 @@ async function renderProxied(
     if (hit) return { kind: 'page', status: 200, ...hit, body: new Response(hit.html).body! }
     let needs: string | undefined
     const fetch = createFetch(apiBase, (address) => (needs = address))
-    let { data, thrown } =
-      stopped === undefined ? await runLoad(route, target, { fetch, signal }) : { data: undefined, thrown: stopped }
+    let { data, layoutData, thrown } =
+      stopped === undefined ? await runLoad(route, target, { fetch, signal }) : { data: undefined, layoutData: undefined, thrown: stopped }
     // Whatever `load` made of that failure, the browser would not see it.
     if (needs !== undefined) return { kind: 'shell', status: 200, needs }
     // Rendering sees what the browser will read back, so that both render the same.
-    const json = JSON.stringify(data)
-    data = json === undefined ? undefined : JSON.parse(json)
+    const json = JSON.stringify({ data, layoutData })
+    ;({ data, layoutData } = JSON.parse(json))
 
     // Twice, as rendering may itself call notFound().
     for (let pass = 0; ; pass++) {
@@ -76,7 +76,7 @@ async function renderProxied(
       const notFound = thrown instanceof NotFoundSignal
       if (thrown !== undefined && !notFound) return failed(thrown)
       try {
-        const initial = { ...route, url, data, thrown, id: 0 }
+        const initial = { ...route, url, data, layoutData, thrown, id: 0 }
         const sink = new MetaSink()
         const body = await renderToReadableStream(<Router app={app} initial={initial} sink={sink} />, { signal, onError: () => {} })
         // Components say what they want in the head as they render.
@@ -87,6 +87,7 @@ async function renderProxied(
           path: url.pathname,
           search: url.search,
           data,
+          ...(layoutData && { layoutData }),
           ...(notFound && { notFound }),
           ...(target.href !== url.href && { rewrite: target.pathname + target.search }),
         }

@@ -42,6 +42,36 @@ export default function ProductPage({ data }: PageProps<Product>) {
 - Call `notFound()` or `redirect('/somewhere')` to stop with a 404 or send the visitor on.
 - Whatever else it throws shows `error.tsx`.
 
+## Layouts load too
+
+A layout can export `load` as well. It gets the same context, and its data is the `data` prop of the layout.
+All the loads of a page and its layouts run together. If more than one stops, the outermost wins.
+A layout's `load` is the place to guard a part of the app, as it runs for a first load on the server and for
+each move in the browser:
+
+```tsx title="app/members/layout.tsx"
+import { redirect, type LoadContext } from 'synjs'
+import type { ReactNode } from 'react'
+
+type Member = { name: string }
+
+// A layout can load too. A redirect here guards every page under it, on the server and in the browser.
+export async function load({ fetch, signal }: LoadContext) {
+  const response = await fetch('/me', { signal })
+  if (!response.ok) redirect('/')
+  return (await response.json()) as Member
+}
+
+export default function Members({ children, data }: { children: ReactNode; data: Member }) {
+  return (
+    <>
+      <p>Signed in as {data.name}</p>
+      {children}
+    </>
+  )
+}
+```
+
 ## Render modes
 
 `export const render = 'static' | 'server' | 'browser'` says where a page is rendered.

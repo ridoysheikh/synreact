@@ -3,6 +3,8 @@ export type Payload = {
   path: string
   search: string
   data?: unknown
+  // Of the layouts that have a `load`, root first.
+  layoutData?: unknown[]
   notFound?: boolean
   // Where the proxy rewrote to.
   rewrite?: string

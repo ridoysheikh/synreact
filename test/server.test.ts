@@ -55,3 +55,14 @@ test('a missing asset is a 404, even when a route would match it', async () => {
     other.close()
   }
 })
+
+test('a page handler that fails answers 500, and the server stays up', async () => {
+  const failing = await startServer({ dir: tree({}), page: async () => Promise.reject(new Error('boom')) })
+  const get = () => fetch(`http://localhost:${failing.port}/x`, { signal: AbortSignal.timeout(3000) })
+  try {
+    assert.equal((await get()).status, 500)
+    assert.equal((await get()).status, 500)
+  } finally {
+    failing.close()
+  }
+})

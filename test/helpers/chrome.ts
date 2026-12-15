@@ -62,7 +62,8 @@ export async function startChrome() {
     const exited = new Promise((r) => chrome.once('exit', r))
     chrome.kill()
     await exited
-    fs.rmSync(profile, { recursive: true, force: true })
+    // Chrome's child processes may still be writing. A failure here would skip the rest of the cleanup.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
   return { open, close }
 }

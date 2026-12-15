@@ -49,13 +49,17 @@ export function renderedPage(render: Render, assets: Assets, timeout: number) {
     const controller = new AbortController()
     res.on('close', () => res.writableEnded || controller.abort())
     const url = new URL(`http://localhost${req.url}`)
-    const result = await renderWithin(render, url, timeout, controller)
+    let result = await renderWithin(render, url, timeout, controller)
     if (res.destroyed) return
 
     if (result.kind === 'redirect') {
-      const to = new URL(result.location, url)
-      const location = to.origin === url.origin ? to.pathname + to.search + to.hash : to.href
-      return res.writeHead(307, { location }).end()
+      // The target may come from the request, and need not be a URL at all.
+      const to = URL.parse(result.location, url)
+      if (to) {
+        const location = to.origin === url.origin ? to.pathname + to.search + to.hash : to.href
+        return res.writeHead(307, { location }).end()
+      }
+      result = { kind: 'shell', status: 500, error: new Error(`Cannot redirect to ${result.location}`) }
     }
     if (result.kind === 'shell') {
       if (result.error) {

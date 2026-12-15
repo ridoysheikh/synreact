@@ -6,10 +6,29 @@ import { test } from 'node:test'
 import v8 from 'node:v8'
 import { serve } from '../src/serve.ts'
 
-test('a running server does not let V8 grow its young space for a burst of requests', async () => {
+const site = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-serve-'))
   fs.writeFileSync(path.join(dir, 'assets.json'), '{"scripts":[],"styles":{}}')
   process.env.PORT = '0'
+  process.env.HOST = '127.0.0.1'
+  return dir
+}
+
+test('a redirect the server cannot read does not take it down', async () => {
+  const dir = site()
+  const server = await serve(dir, async () => ({ kind: 'redirect', location: 'http://[' }))
+  const get = () => fetch(`http://127.0.0.1:${server.port}/`, { signal: AbortSignal.timeout(3000) })
+  try {
+    assert.equal((await get()).status, 500)
+    assert.equal((await get()).status, 500)
+  } finally {
+    server.close()
+    fs.rmSync(dir, { recursive: true })
+  }
+})
+
+test('a running server does not let V8 grow its young space for a burst of requests', async () => {
+  const dir = site()
   const server = await serve(dir, async () => ({ kind: 'shell', status: 200 }))
   // Short-lived objects in number, some still alive when collected, as under many requests.
   let kept: object[] = []

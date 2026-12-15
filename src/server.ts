@@ -71,7 +71,14 @@ export async function startServer(options: ServerOptions) {
     }
     // A missing asset must not be answered by a route, or an old tab runs a page as a script.
     if (pathname.startsWith(publicPath)) return send(res, 404, path.join(root, '404.html'))
-    if (page) return page(req, res)
+    if (page) {
+      // Unhandled, a failure here would end the process.
+      return void (async () => page(req, res))().catch((error) => {
+        console.error(`${req.url}:`, error)
+        if (res.headersSent) return res.destroy()
+        res.writeHead(500).end()
+      })
+    }
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
     if (!known) return send(res, 404, path.join(root, '404.html'))
     // As on a static host: the prerendered page, or else the shell.

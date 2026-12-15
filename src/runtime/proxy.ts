@@ -1,4 +1,5 @@
 import { pathParts } from '../routes/match.ts'
+import { cookiesOf } from './cookies.ts'
 import type { AppManifest } from './manifest.ts'
 import { Rewrite } from './signals.ts'
 
@@ -9,23 +10,6 @@ export type Proxied = {
   thrown?: unknown
   // To answer with.
   headers: Headers
-}
-
-export function cookiesOf(header: string | null) {
-  const decode = (text: string) => {
-    try {
-      return decodeURIComponent(text)
-    } catch {
-      return text
-    }
-  }
-  const pairs = header?.split(';').filter((pair) => pair.includes('=')) ?? []
-  return Object.fromEntries(
-    pairs.map((pair) => {
-      const at = pair.indexOf('=')
-      return [pair.slice(0, at).trim(), decode(pair.slice(at + 1).trim())]
-    }),
-  )
 }
 
 // The path as routes match it, so that no spelling of it slips past a check.

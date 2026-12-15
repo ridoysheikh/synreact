@@ -1,17 +1,34 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
+import { cookiesOf, provideJar, type Jar } from '../runtime/cookies.ts'
 import { runProxy } from '../runtime/proxy.ts'
 import { serve } from '../serve.ts'
 import { renderPage, type Cached } from './page.tsx'
+
+const requests = new AsyncLocalStorage<Jar>()
+provideJar(() => requests.getStore())
+
+// `cookies()` sees the request's cookies while `work` runs, and what it sets goes back in the headers.
+function withCookies<T extends { headers?: Headers }>(request: Headers | undefined, work: () => Promise<T>) {
+  if (!request) return work()
+  const jar: Jar = { request: cookiesOf(request.get('cookie')), response: new Headers() }
+  return requests.run(jar, async () => {
+    const result = await work()
+    const headers = new Headers(result.headers)
+    for (const [name, value] of jar.response) headers.append(name, value)
+    return { ...result, headers }
+  })
+}
 
 // The server bundle cannot export, so it registers on the global.
 export function register(app: AppManifest, compiled: string[] = []) {
   const apiBase = process.env.SYNJS_API_BASE
   const render = (url: URL, signal: AbortSignal, headers?: Headers, cache?: Map<string, Cached>) =>
-    renderPage(app, url, { apiBase, signal, headers, cache })
+    withCookies(headers, () => renderPage(app, url, { apiBase, signal, headers, cache }))
   // Dev asks, so as to build the page a rewrite leads to.
-  const target = async (url: URL, headers: Headers) => (await runProxy(app, url, headers)).target
+  const target = async (url: URL, headers: Headers) => (await withCookies(headers, () => runProxy(app, url, headers))).target
   // Dev renders afresh, as its pages change.
   const kept = new Map<string, Cached>()
   const listen = (dir: string) =>

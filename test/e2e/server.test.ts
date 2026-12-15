@@ -90,6 +90,22 @@ test('a layout loads data for itself, and can send the visitor elsewhere', async
   await browser.close()
 })
 
+test('cookies() reads the request and sets the response, on the server and in the browser', async () => {
+  const page = await get('/cookie', { headers: { cookie: 'visits=2' } })
+  assert.match(page.body, /Visits <!-- -->3/)
+  assert.equal(page.headers.get('set-cookie'), 'visits=3; Path=/; Max-Age=3600')
+  const browser = await chrome.open(`${origin}/cookie`)
+  await until(async () => !!(await browser.run(hydrated)), 5000)
+  assert.equal(await browser.run(text('h1')), 'Visits 1')
+  const go = (path: string) => browser.run(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`)
+  await go('/server')
+  await until(async () => (await browser.run(text('h1'))) === 'Server: server data', 5000)
+  await go('/cookie')
+  await until(async () => (await browser.run(text('h1'))) === 'Visits 2', 5000)
+  assert.deepEqual(browser.errors, [])
+  await browser.close()
+})
+
 test('a static page is rendered once, and a query or a server page is not kept', async () => {
   const first = await get('/once')
   const second = await get('/once')

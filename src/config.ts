@@ -14,8 +14,8 @@ export type Config = {
     remoteHosts?: string[]
     quality?: number
   }
-  // Builds without a server although proxy.server.ts, which they drop, exists.
-  static?: { ignoreServerProxy?: boolean }
+  // Exports although proxy.ts, which they leave out, exists.
+  export?: { ignoreProxy?: boolean }
 }
 
 export const defineConfig = (config: Config) => config
@@ -23,5 +23,6 @@ export const defineConfig = (config: Config) => config
 export async function loadConfig(projectDir: string): Promise<Config> {
   const file = path.join(projectDir, 'synjs.config.ts')
   if (!fs.existsSync(file)) return {}
-  return (await import(pathToFileURL(file).href)).default
+  // The time is in the address, so that a changed file is read again.
+  return (await import(`${pathToFileURL(file).href}?${fs.statSync(file).mtimeMs}`)).default
 }

@@ -13,7 +13,7 @@ import { loadServer } from './load-server.ts'
 import { specifierFor } from './routes/generate.ts'
 import { matchRoute } from './routes/match.ts'
 import {
-  headers, isAsk, loadTimeout, proxyAnswer, renderedPage, requestHeaders, requestURL, within,
+  headers, loadTimeout, renderedPage, requestHeaders, requestURL, within,
 } from './serve.ts'
 import { startServer } from './server.ts'
 
@@ -97,11 +97,6 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   }
 
   async function page(req: http.IncomingMessage, res: http.ServerResponse) {
-    if (isAsk(req)) {
-      const bundle = server()
-      if (!bundle) return res.writeHead(503).end()
-      return proxyAnswer(bundle.answer, loadTimeout())(req, res)
-    }
     const url = requestURL(req)
     let { route } = routeAt(url.pathname)
 

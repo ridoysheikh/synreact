@@ -19,7 +19,6 @@ export type Scan = {
   notFound?: string
   // Beside app/, so the caller adds them.
   proxy?: string
-  serverProxy?: string
 }
 
 type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'mode'> & { mode: Mode }

@@ -33,20 +33,29 @@ type Context = { apiBase?: string; signal: AbortSignal; headers?: Headers; cache
 const failed = (error: unknown): Rendered => ({ kind: 'shell', status: 500, error })
 
 export async function renderPage(app: AppManifest, url: URL, context: Context): Promise<Rendered> {
-  // Static pages are made without the proxies, which run when someone asks.
-  const proxied: Proxied = context.headers ? await runProxy(app, url, context.headers) : { target: url }
+  // Static pages are made without the proxy, which runs when someone asks.
+  const proxied: Pick<Proxied, 'target' | 'thrown'> & { headers?: Headers } = context.headers
+    ? await runProxy(app, url, context.headers)
+    : { target: url }
   return { ...(await renderProxied(app, url, proxied, context)), headers: proxied.headers }
 }
 
 async function renderProxied(
   app: AppManifest,
   url: URL,
-  { target, thrown: stopped }: Proxied,
+  { target, thrown: stopped }: Pick<Proxied, 'target' | 'thrown'>,
   { apiBase, signal, headers, cache }: Context,
 ): Promise<Rendered> {
   try {
     const route = await resolve(app, target)
-    if (route.mode === 'browser' && stopped === undefined) return { kind: 'shell', status: 200 }
+    if (route.mode === 'browser' && stopped === undefined) {
+      if (target.href === url.href) return { kind: 'shell', status: 200 }
+      // The browser would not know where the server sent it.
+      throw new Error(
+        `proxy.ts rewrote ${url.pathname} to ${target.pathname}, a page that renders in the browser. ` +
+          'A rewrite needs a page the server renders. Redirect instead.',
+      )
+    }
     // A static page is the same for everyone: not rewritten, no query, and not yet failed.
     const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href
     const hit = kept ? cache?.get(url.pathname) : undefined
@@ -79,7 +88,6 @@ async function renderProxied(
           search: url.search,
           data,
           ...(notFound && { notFound }),
-          ...(headers && { proxied: true }),
           ...(target.href !== url.href && { rewrite: target.pathname + target.search }),
         }
         const pattern = route.pattern ?? ''

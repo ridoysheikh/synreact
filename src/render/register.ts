@@ -1,7 +1,7 @@
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
-import { answerProxy, runProxy } from '../runtime/proxy.ts'
+import { runProxy } from '../runtime/proxy.ts'
 import { serve } from '../serve.ts'
 import { renderPage, type Cached } from './page.tsx'
 
@@ -12,12 +12,11 @@ export function register(app: AppManifest, compiled: string[] = []) {
     renderPage(app, url, { apiBase, signal, headers, cache })
   // Dev asks, so as to build the page a rewrite leads to.
   const target = async (url: URL, headers: Headers) => (await runProxy(app, url, headers)).target
-  const answer = (url: URL, headers: Headers) => answerProxy(app, url, headers)
   // Dev renders afresh, as its pages change.
   const kept = new Map<string, Cached>()
   const listen = (dir: string) =>
-    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { answer, images: builtSettings() })
-  Object.assign(globalThis, { __synjs: { render, target, answer, listen, urls: () => knownUrls(app), compiled } })
+    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings() })
+  Object.assign(globalThis, { __synjs: { render, target, listen, urls: () => knownUrls(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.

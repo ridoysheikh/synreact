@@ -5,9 +5,10 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
-import { hydrated, openSite, project, text } from '../helpers/site.ts'
+import { hydrated, project, text } from '../helpers/site.ts'
 
-const serverProxy = path.join(project, 'proxy.server.ts')
+const proxyFile = path.join(project, 'proxy.ts')
+const original = fs.readFileSync(proxyFile, 'utf8')
 
 let server: ChildProcess
 let origin: string
@@ -16,11 +17,13 @@ let chrome: Awaited<ReturnType<typeof startChrome>>
 
 before(async () => {
   fs.writeFileSync(
-    serverProxy,
-    `import { redirect, rewrite, type ServerProxyContext } from 'synjs'
+    proxyFile,
+    `import { redirect, rewrite, type ProxyContext } from 'synjs'
 
-export default function proxy({ url, cookies, responseHeaders }: ServerProxyContext) {
+export default function proxy({ url, cookies, responseHeaders }: ProxyContext) {
   responseHeaders.set('x-proxy', 'ran')
+  if (url.pathname === '/moved') redirect('/server')
+  if (url.pathname === '/alias') rewrite('/products/5')
   responseHeaders.set('x-seen', url.protocol + '//' + url.host)
   if (url.pathname === '/door') rewrite('/local')
   if (url.pathname === '/products/9') throw new Error('the sign-in service is down')
@@ -40,7 +43,7 @@ export default function proxy({ url, cookies, responseHeaders }: ServerProxyCont
   chrome = await startChrome()
 })
 after(async () => {
-  fs.rmSync(serverProxy, { force: true })
+  fs.writeFileSync(proxyFile, original)
   await chrome?.close()
   server?.kill()
 })
@@ -76,55 +79,39 @@ test('no spelling of a path slips past, and the proxy sees the host asked for', 
 const visit = (page: { run(e: string): Promise<unknown> }, path: string) =>
   page.run(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`)
 
-test('navigating in the browser asks the server proxy too', async () => {
+test('moving between pages in the browser does not run the proxy', async () => {
   const page = await chrome.open(`${origin}/server`)
   await see(page, hydrated, true)
-  await visit(page, '/private')
-  await see(page, 'location.pathname', '/server')
-  await see(page, `document.cookie.includes('seen=1')`, true)
-  await page.run(`document.cookie = 'user=ann; path=/'`)
-  await visit(page, '/private')
-  await until(async () => !(await page.run(`document.querySelector('h1')?.textContent.startsWith('Server:')`)), 5000)
-  assert.equal(await page.run('location.pathname'), '/private')
-  await page.run(`document.cookie = 'user=; max-age=0; path=/'`)
-  assert.deepEqual(page.errors, [])
-})
-
-test('a server proxy that fails shows no page, and its rewrite holds in a browser-only page', async () => {
-  assert.equal((await get('/products/9')).status, 500)
-  const failing = await chrome.open(`${origin}/products/9`)
-  await see(failing, text('h1'), 'Failed: The server could not check /products/9')
-  assert.doesNotMatch(String(await failing.run(text('#root'))), /PRODUCT_PAGE/)
-  const door = await chrome.open(`${origin}/door`)
-  await see(door, text('h1'), 'Local: nobody')
-  await see(door, 'location.pathname', '/door')
-})
-
-test('a rewritten page hydrates as the server rendered it, and links redirect in the browser', async () => {
-  const page = await chrome.open(`${origin}/alias`)
-  await see(page, hydrated, true)
-  await see(page, text('h1'), 'PRODUCT_PAGE 5')
-  await see(page, 'location.pathname', '/alias')
-  await page.run(`history.pushState(null, '', '/moved'); dispatchEvent(new PopStateEvent('popstate'))`)
-  await see(page, 'location.pathname', '/server')
+  await visit(page, '/moved')
+  await see(page, 'location.pathname', '/moved')
+  assert.equal(await page.run(`document.cookie.includes('seen=1')`), false)
+  await visit(page, '/server')
   await see(page, text('h1'), 'Server: server data')
   assert.deepEqual(page.errors, [])
 })
 
-test('a static build refuses to drop proxy.server.ts, and runs proxy.ts in the browser', async () => {
-  await assert.rejects(buildSite(project, { static: true }), /proxy\.server\.ts.*ignoreServerProxy/s)
-  await assert.rejects(buildSite(project, { app: 'android' }), /proxy\.server\.ts/)
-  fs.rmSync(serverProxy)
-  const site = await openSite(await buildSite(project, { static: true }))
+test('a proxy that fails, or rewrites to a browser page, gives an error and not a wrong page', async () => {
+  assert.equal((await get('/products/9')).status, 500)
+  assert.equal((await get('/door')).status, 500)
+  assert.match(log, /rewrote \/door to \/local/)
+})
+
+test('a rewritten page hydrates as the server rendered it', async () => {
+  const page = await chrome.open(`${origin}/alias`)
+  await see(page, hydrated, true)
+  await see(page, text('h1'), 'PRODUCT_PAGE 5')
+  await see(page, 'location.pathname', '/alias')
+  assert.deepEqual(page.errors, [])
+})
+
+test('an export refuses to drop proxy.ts unless told to', async () => {
+  const config = path.join(project, 'synjs.config.ts')
+  const kept = fs.readFileSync(config, 'utf8')
+  fs.writeFileSync(config, "export default { apiBase: 'https://api.example.test' }\n")
   try {
-    const alias = await site.visit('/alias')
-    await alias.see(text('h1'), 'PRODUCT_PAGE 5')
-    // Prerendered, so the page is there before the proxy has been asked.
-    const away = await site.visit('/measure', { init: "localStorage.setItem('away', '1')" })
-    await away.see('location.pathname', '/server')
-    await away.see(text('h1'), 'Server: server data')
-    assert.deepEqual([...alias.errors, ...away.errors], [])
+    await assert.rejects(buildSite(project, { static: true }), /proxy\.ts.*ignoreProxy/s)
+    await assert.rejects(buildSite(project, { app: 'android' }), /proxy\.ts/)
   } finally {
-    await site.close()
+    fs.writeFileSync(config, kept)
   }
 })

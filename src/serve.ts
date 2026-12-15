@@ -11,16 +11,13 @@ import { readJson } from './json.ts'
 import type { Rendered } from './render/page.tsx'
 import type { Params } from './routes/match.ts'
 import { payloadTag } from './render/payload.ts'
-import { askHeader } from './runtime/proxy.ts'
 import { startServer } from './server.ts'
 
 export type Render = (url: URL, signal: AbortSignal, headers?: Headers) => Promise<Rendered>
 export type ServerBundle = {
   render: Render
-  // Where the proxies send a request.
+  // Where the proxy sends a request.
   target(url: URL, headers: Headers): Promise<URL>
-  // What the browser is told of the server proxy.
-  answer(url: URL, headers: Headers): Promise<{ answer: object; headers: Headers }>
   listen(dir: string): unknown
   // The URLs to prerender.
   urls(): Promise<{ pattern: string; params: Params }[]>
@@ -87,17 +84,6 @@ function begin(res: http.ServerResponse, status: number, own: Record<string, str
   res.writeHead(status)
 }
 
-export const isAsk = ({ headers }: http.IncomingMessage) => headers[askHeader] !== undefined
-
-export function proxyAnswer(answer: ServerBundle['answer'], timeout: number) {
-  return async (req: http.IncomingMessage, res: http.ServerResponse) => {
-    const result = await within(timeout, answer(requestURL(req), requestHeaders(req)))
-    const own = { 'content-type': 'application/json', 'cache-control': 'no-store', vary: askHeader }
-    begin(res, 200, own, result.headers)
-    res.end(JSON.stringify(result.answer))
-  }
-}
-
 export function renderedPage(render: Render, assets: Assets, timeout: number) {
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const controller = new AbortController()
@@ -140,9 +126,9 @@ export function renderedPage(render: Render, assets: Assets, timeout: number) {
   }
 }
 
-type ServeOptions = { answer?: ServerBundle['answer']; images?: Pick<ImageSettings, 'hosts' | 'quality'> }
+type ServeOptions = { images?: Pick<ImageSettings, 'hosts' | 'quality'> }
 
-export async function serve(dir: string, render: Render, { answer, images }: ServeOptions = {}) {
+export async function serve(dir: string, render: Render, { images }: ServeOptions = {}) {
   // A burst of requests would else grow V8's young space, a third more memory at the peak.
   v8.setFlagsFromString('--semi-space-growth-factor=1')
   const assets: Assets = readJson(path.join(dir, 'assets.json'))
@@ -159,7 +145,7 @@ export async function serve(dir: string, render: Render, { answer, images }: Ser
       hosts: images?.hosts ?? [],
       quality: images?.quality,
     }),
-    page: (req, res) => (answer && isAsk(req) ? proxyAnswer(answer, loadTimeout()) : rendered)(req, res),
+    page: rendered,
   })
   console.log(`http://${host === '0.0.0.0' ? 'localhost' : host}:${server.port}`)
   return server

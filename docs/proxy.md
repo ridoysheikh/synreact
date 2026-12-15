@@ -1,52 +1,38 @@
 # Proxy
 
 A proxy decides what happens to an address before a page does: send the visitor
-elsewhere, or show another page at the same address.
+elsewhere, or show another page at the same address. It is part of a standalone build, which has
+a server for it to run on.
 
 ## `proxy.ts`
 
-Beside `app/`. It runs on the server for a first load, and in the browser for
-each move between pages.
+Beside `app/`. It runs on the server, in `dev` and in a build from `synjs build`, before the page.
 
 ```ts title="proxy.ts"
 import { redirect, rewrite, type ProxyContext } from 'synjs'
 
-// Runs on the server for a first load and in the browser for each navigation.
-export default function proxy({ url }: ProxyContext) {
+// Runs on the server, before the page, for a first load. Moving between pages in the browser skips it.
+export default function proxy({ url, cookies, responseHeaders }: ProxyContext) {
+  responseHeaders.set('x-app', 'docs')
   if (url.pathname === '/old-shop') redirect('/shop')
   if (url.pathname === '/tea') rewrite('/products/1')
-}
-```
-
-- `redirect(address)` sends the visitor there, with status 307 from a server.
-- `rewrite(address)` shows that page, and the address in the bar stays.
-- Returning nothing lets the request go on.
-
-In a server build, `proxy.ts` also runs on the server, so do not rely there on
-anything only the browser has, such as `localStorage`.
-
-## `proxy.server.ts`
-
-For what only a server knows. It runs in `dev` and in server builds, before `proxy.ts`.
-
-```ts title="proxy.server.ts"
-import { redirect, type ServerProxyContext } from 'synjs'
-
-// Only where there is a server: `dev` and `synjs build`. Runs before proxy.ts.
-export default function proxy({ url, cookies, responseHeaders }: ServerProxyContext) {
-  responseHeaders.set('x-app', 'docs')
   if (url.pathname.startsWith('/account') && !cookies.session) redirect('/')
 }
 ```
 
-It also gets `headers` of the request. It may be `async`.
+- `redirect(address)` sends the visitor there, with status 307.
+- `rewrite(address)` shows that page, and the address in the bar stays. The page must be one the server renders:
+  a rewrite to a `browser` page is an error.
+- `responseHeaders` are sent with the response. Use `append('set-cookie', ...)` for a cookie.
+- `headers` are the request's, and `cookies` are its cookies. The function may be `async`.
+- Returning nothing lets the request go on.
 
-When the visitor moves between pages, the browser asks the server what this proxy says,
-with one request. Keep it quick.
+## What it does not cover
 
-## Limits
-
-- Static builds have no server. A static build stops if `proxy.server.ts` exists, unless the
-  config says `static: { ignoreServerProxy: true }`, which leaves it out.
+- It runs for a request to the server. A link inside the app moves between pages in the browser,
+  which does not ask the server, so the proxy does not run. To guard a part of the app, check in a
+  layout's `load` and call `redirect()`. See [Data](data.md).
+- An export has no server. It stops if `proxy.ts` exists, unless the config says
+  `export: { ignoreProxy: true }`, which leaves it out.
 - Proxies do not run for files in `public/`.
-- A rewrite is not checked again by the proxy that already ran.
+- A rewrite is not run through the proxy again.

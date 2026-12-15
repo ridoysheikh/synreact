@@ -80,27 +80,14 @@ test('reads synjs.config.ts, or nothing', async () => {
   assert.deepEqual(await loadConfig(root), { apiBase: 'https://api.test' })
 })
 
-test('loads the proxy files that the project has, the server one only on the server', () => {
-  const root = tree(['app/page.tsx', 'proxy.ts', 'proxy.server.ts'])
-  const scan = { ...scanRoutes(path.join(root, 'app')), proxy: path.join(root, 'proxy.ts'), serverProxy: path.join(root, 'proxy.server.ts') }
-  const browser = generateEntry(scan, path.join(root, '.synjs'))
-  assert.match(browser, /proxy: \(\) => import\("\.\.\/proxy\.ts"\)/)
-  assert.doesNotMatch(browser, /proxy\.server/)
-  const server = generateEntry(scan, path.join(root, '.synjs'), { side: 'server' })
-  assert.match(server, /serverProxy: \(\) => import\("\.\.\/proxy\.server\.ts"\)/)
-  // In dev it is there from the start, as every page needs it.
-  assert.doesNotMatch(generateEntry(scan, path.join(root, '.synjs/dev'), { seen: new Set() }), /compile\("\.\.\/\.\.\/proxy/)
-})
-
-test('has the browser ask the server, where there is one and it has a server proxy', () => {
-  const root = tree(['app/page.tsx', 'proxy.server.ts'])
-  const scan = { ...scanRoutes(path.join(root, 'app')), serverProxy: path.join(root, 'proxy.server.ts') }
-  const source = (options: object, files = scan) => generateEntry(files, path.join(root, '.synjs'), options)
-  assert.match(source({ server: true }), /remoteProxy: true/)
-  assert.match(source({ seen: new Set() }), /remoteProxy: true/)
-  assert.doesNotMatch(source({}), /remoteProxy/)
-  assert.doesNotMatch(source({ server: true, side: 'server' }), /remoteProxy/)
-  assert.doesNotMatch(source({ server: true }, { ...scan, serverProxy: undefined as never }), /remoteProxy/)
+test('loads the proxy only on the server', () => {
+  const root = tree(['app/page.tsx', 'proxy.ts'])
+  const scan = { ...scanRoutes(path.join(root, 'app')), proxy: path.join(root, 'proxy.ts') }
+  const entry = path.join(root, '.synjs')
+  assert.doesNotMatch(generateEntry(scan, entry), /proxy/)
+  assert.match(generateEntry(scan, entry, { side: 'server' }), /proxy: \(\) => import\("\.\.\/proxy\.ts"\)/)
+  assert.match(generateEntry(scan, path.join(root, '.synjs/dev'), { seen: new Set(), side: 'server' }), /proxy: \(\) => import\("\.\.\/\.\.\/proxy\.ts"\)/)
+  assert.doesNotMatch(generateEntry(scan, path.join(root, '.synjs/dev'), { seen: new Set() }), /proxy/)
 })
 
 test('an export has no server, so a server page is left to the browser', () => {

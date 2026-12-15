@@ -23,10 +23,9 @@ export function findRoot(dir: string): string {
   return findRoot(parent)
 }
 
-const proxyNames = (name: 'proxy' | 'proxy.server') => [`${name}.ts`, `${name}.tsx`]
-const proxyFile = (projectDir: string, name: 'proxy' | 'proxy.server') =>
-  proxyNames(name).map((file) => path.join(projectDir, file)).find((f) => fs.existsSync(f))
-export const isProxyFile = (name: string) => [...proxyNames('proxy'), ...proxyNames('proxy.server')].includes(name)
+const proxyNames = ['proxy.ts', 'proxy.tsx']
+const proxyFile = (projectDir: string) => proxyNames.map((file) => path.join(projectDir, file)).find((f) => fs.existsSync(f))
+export const isProxyFile = (name: string) => proxyNames.includes(name)
 
 // A package and what it needs, as installed, so that a folder runs on its own.
 function copyPackage(name: string, from: string, into: string, done = new Set<string>()) {
@@ -56,7 +55,7 @@ export function writeEntry(projectDir: string, options: EntryOptions = {}) {
   const appDir = path.join(projectDir, 'app')
   if (!fs.existsSync(appDir)) throw new Error(`No app/ folder in ${projectDir}`)
   const file = path.join(projectDir, entryFile(options.seen !== undefined, options.side))
-  const proxies = { proxy: proxyFile(projectDir, 'proxy'), serverProxy: proxyFile(projectDir, 'proxy.server') }
+  const proxies = { proxy: proxyFile(projectDir) }
   const scan = { ...scanRoutes(appDir), ...proxies }
   const source = generateEntry(scan, path.dirname(file), options)
   // Writing unchanged text would trigger a needless rebuild.
@@ -125,14 +124,14 @@ export async function buildSite(projectDir: string, target: Target) {
   const clash = reserved.find((name) => fs.existsSync(path.join(publicDir, name)))
   if (clash) throw new Error(`public/${clash} would be overwritten by the build. Rename it.`)
   const config = await loadConfig(projectDir)
-  if (kind !== 'server' && !config.static?.ignoreServerProxy && proxyFile(projectDir, 'proxy.server'))
+  if (kind !== 'server' && !config.export?.ignoreProxy && proxyFile(projectDir))
     throw new Error(
-      'proxy.server.ts needs a server, which this build does not have. ' +
-        'Remove it, or set static: { ignoreServerProxy: true } in synjs.config.ts.',
+      'proxy.ts needs a server, which an export does not have. ' +
+        'Move what it guards into a layout, or set export: { ignoreProxy: true } in synjs.config.ts.',
     )
   fs.rmSync(out, { recursive: true, force: true })
   const exported = kind !== 'server'
-  const scan = writeEntry(projectDir, { server: !exported, exported })
+  const scan = writeEntry(projectDir, { exported })
   // A static build needs the server bundle only to prerender with it.
   const scratch = path.join(projectDir, '.synjs/prerender')
   const serverDir = kind === 'server' ? out : kind === 'static' ? scratch : undefined

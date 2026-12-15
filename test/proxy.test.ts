@@ -4,53 +4,43 @@ import type { AppManifest } from '../src/runtime/manifest.ts'
 import { runProxy } from '../src/runtime/proxy.ts'
 import { notFound, redirect, Redirect, rewrite } from '../src/runtime/signals.ts'
 
-type Fn = (context: any) => unknown
-const app = (proxy?: Fn, serverProxy?: Fn): AppManifest => ({
+const app = (proxy?: (context: any) => unknown): AppManifest => ({
   routes: [],
   layouts: [],
   ...(proxy && { proxy: async () => ({ default: proxy }) }),
-  ...(serverProxy && { serverProxy: async () => ({ default: serverProxy }) }),
 })
 const at = new URL('http://site.test/a?q=1')
+const request = new Headers()
 
 test('carries on, rewrites, redirects, or says not found', async () => {
-  assert.equal((await runProxy(app(), at)).target.href, at.href)
-  assert.equal((await runProxy(app(() => rewrite('/b?x=2')), at)).target.href, 'http://site.test/b?x=2')
-  assert.equal(((await runProxy(app(() => redirect('/c')), at)).thrown as Redirect).href, '/c')
-  assert.ok((await runProxy(app(() => notFound()), at)).thrown)
-  assert.match(String((await runProxy(app(() => rewrite('https://other.test/')), at)).thrown), /another site/)
+  assert.equal((await runProxy(app(), at, request)).target.href, at.href)
+  assert.equal((await runProxy(app(() => rewrite('/b?x=2')), at, request)).target.href, 'http://site.test/b?x=2')
+  assert.equal(((await runProxy(app(() => redirect('/c')), at, request)).thrown as Redirect).href, '/c')
+  assert.ok((await runProxy(app(() => notFound()), at, request)).thrown)
+  assert.match(String((await runProxy(app(() => rewrite('https://other.test/')), at, request)).thrown), /another site/)
 })
 
-test('runs the server proxy first, and only for a request', async () => {
-  const seen: string[] = []
-  const both = app(
-    ({ url }) => void seen.push(`proxy ${url.pathname}`),
-    ({ url, cookies, headers, responseHeaders }) => {
-      seen.push(`server ${url.pathname} ${cookies.user} ${headers.get('x-in')}`)
+test('gets the request, and its response headers come back', async () => {
+  const result = await runProxy(
+    app(({ url, cookies, headers, responseHeaders }) => {
       responseHeaders.append('set-cookie', 'a=1')
-      rewrite('/b')
-    },
+      responseHeaders.set('x-seen', `${url.pathname} ${cookies.user} ${headers.get('x-in')}`)
+    }),
+    at,
+    new Headers({ cookie: 'other=2; user=ann%20b', 'x-in': 'yes' }),
   )
-  const request = new Headers({ cookie: 'other=2; user=ann%20b', 'x-in': 'yes' })
-  const result = await runProxy(both, at, request)
-  assert.deepEqual(seen, ['server /a ann b yes', 'proxy /b'])
-  assert.equal(result.target.pathname, '/b')
-  assert.deepEqual([...result.headers!], [['set-cookie', 'a=1']])
-
-  seen.length = 0
-  await runProxy(both, at)
-  assert.deepEqual(seen, ['proxy /a'])
+  assert.deepEqual([...result.headers], [['set-cookie', 'a=1'], ['x-seen', '/a ann b yes']])
 })
 
 test('sees a path as routes match it, however it is spelled', async () => {
   for (const spelled of ['/private/', '//private', '/%70rivate']) {
     let seen = ''
     const asked = new URL(`http://site.test${spelled}`)
-    const { target } = await runProxy(app(({ url }) => void (seen = url.pathname)), asked)
+    const { target } = await runProxy(app(({ url }) => void (seen = url.pathname)), asked, request)
     assert.equal(seen, '/private', spelled)
     assert.equal(target.href, asked.href, 'the address is not rewritten by being read')
   }
   let seen = ''
-  await runProxy(app(({ url }) => void (seen = url.pathname)), new URL('http://site.test/a%2Fb/c%3Fd'))
+  await runProxy(app(({ url }) => void (seen = url.pathname)), new URL('http://site.test/a%2Fb/c%3Fd'), request)
   assert.equal(seen, '/a%2Fb/c%3Fd')
 })

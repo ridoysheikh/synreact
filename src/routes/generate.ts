@@ -2,9 +2,8 @@ import path from 'node:path'
 import type { Scan } from './scan.ts'
 
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
-// `server` says that one will answer the browser. Dev has one. An export has none: what a
-// server would render is left to the browser.
-export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server'; server?: boolean; exported?: boolean }
+// An export has no server: what a server would render is left to the browser.
+export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server'; exported?: boolean }
 
 export function specifierFor(entryDir: string, file: string) {
   const relative = path.relative(entryDir, file).split(path.sep).join('/')
@@ -13,7 +12,7 @@ export function specifierFor(entryDir: string, file: string) {
 
 const browserStub = "() => Promise.resolve({ default: () => null })"
 
-export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', server, exported }: EntryOptions = {}) {
+export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', exported }: EntryOptions = {}) {
   const imports = new Map<string, string>()
   const compiled = new Set<string>()
   // `stub` stands in for a file the bundle must not import.
@@ -42,8 +41,7 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
   const register = side === 'server' ? 'register' : 'start'
   // Every page needs the proxy, so dev does not wait for it to be asked for.
   const proxy = (name: string, file?: string) => (file ? `\n  ${name}: ${load(file, undefined, true)},` : '')
-  const remote = scan.serverProxy && (seen || server) ? '\n  remoteProxy: true,' : ''
-  const proxies = proxy('proxy', scan.proxy) + (side === 'server' ? proxy('serverProxy', scan.serverProxy) : remote)
+  const proxies = side === 'server' ? proxy('proxy', scan.proxy) : ''
   const manifest = `{
   routes: [
 ${routes.join('\n')}

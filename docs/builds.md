@@ -5,7 +5,7 @@ One app, two modes: **standalone** (`synjs build`) and **export** (`synjs export
 ## Server: `synjs build`
 
 `dist/server` holds a Node server that renders `server` pages on request, keeps `static` pages once rendered, resizes images, and runs
-`proxy.server.ts`. Start it with `synjs start`, or `node dist/server/index.js`. It is
+`proxy.ts`. Start it with `synjs start`, or `node dist/server/index.js`. It is
 a folder to copy: sharp, which it needs for images, is inside it.
 
 Set `PORT` (default 3000) and `HOST` (default 0.0.0.0).
@@ -32,5 +32,5 @@ See [Render modes](data.md#render-modes).
 ## Export to an app: `synjs export --target android|ios|windows`
 
 `dist/app` holds the web files for a native shell, with `platform` set to the target. Its
-pages all render in the browser. It has no server, so `proxy.server.ts` stops it, as in a static build.
+pages all render in the browser. It has no server, so `proxy.ts` stops it, as in any export.
 Beside a Tauri project (`synjs add`), `export --target` goes on to make the installable app. See [Apps](apps.md).

@@ -30,14 +30,14 @@ export type PageModule = {
 }
 export type Loader = () => Promise<PageModule>
 
-export type ProxyContext = { url: URL }
-// What `proxy.server.ts` gets as well.
-export type ServerProxyContext = ProxyContext & {
+// `proxy.ts` runs on the server, before the page.
+export type ProxyContext = {
+  url: URL
   headers: Headers
   cookies: Record<string, string>
   responseHeaders: Headers
 }
-export type ProxyModule<Context> = { default: (context: Context) => unknown }
+export type ProxyModule = { default: (context: ProxyContext) => unknown }
 
 export type RouteManifest = {
   pattern: string
@@ -53,8 +53,5 @@ export type AppManifest = {
   routes: RouteManifest[]
   layouts: Loader[]
   notFound?: Loader
-  proxy?: () => Promise<ProxyModule<ProxyContext>>
-  // In the browser: the server has a server proxy, to be asked on each navigation.
-  remoteProxy?: true
-  serverProxy?: () => Promise<ProxyModule<ServerProxyContext>>
+  proxy?: () => Promise<ProxyModule>
 }

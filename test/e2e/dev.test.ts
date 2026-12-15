@@ -163,15 +163,17 @@ test('a mistake in a page shows over it with its place, and goes when fixed', as
   await until(async () => (await later.run(overlay)) === '', 20000)
 })
 
-test('runs the proxies, building the page a rewrite leads to', async () => {
-  const serverProxy = file('proxy.server.ts')
+test('runs the proxy, building the page a rewrite leads to', async () => {
+  const proxy = file('proxy.ts')
+  const original = fs.readFileSync(proxy, 'utf8')
   fs.writeFileSync(
-    serverProxy,
-    `import { redirect } from 'synjs'
+    proxy,
+    `import { redirect, rewrite } from 'synjs'
 
 export default ({ url, responseHeaders }: any) => {
   responseHeaders.set('x-proxy', 'ran')
   if (url.pathname === '/gone') redirect('/server')
+  if (url.pathname === '/peek') rewrite('/unsafe')
   if (url.pathname === '/hang') return new Promise(() => {})
 }
 `,
@@ -182,14 +184,14 @@ export default ({ url, responseHeaders }: any) => {
     const response = await fetch(`${origin}/peek`)
     assert.equal(response.headers.get('x-proxy'), 'ran')
     assert.match(await response.text(), /"rewrite":"\/unsafe"/)
-    const asked = await fetch(`${origin}/gone`, { headers: { 'x-synjs-proxy': '1' } })
-    assert.deepEqual(await asked.json(), { redirect: '/server' })
+    const gone = await fetch(`${origin}/gone`, { redirect: 'manual' })
+    assert.equal(gone.headers.get('location'), '/server')
     process.env.SYNJS_LOAD_TIMEOUT = '500'
     const hung = await fetch(`${origin}/hang`, { signal: AbortSignal.timeout(8000) })
     assert.equal(hung.status, 500)
   } finally {
     delete process.env.SYNJS_LOAD_TIMEOUT
-    fs.rmSync(serverProxy)
+    fs.writeFileSync(proxy, original)
   }
 })
 

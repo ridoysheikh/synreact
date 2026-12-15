@@ -57,7 +57,7 @@ A debug build holds all four processor types and is large (about 500 MB); it is 
 
 ## How it differs from the web
 
-- Every page renders in the browser. There is no server, so `proxy.server.ts` stops the build, as in a static build.
+- Every page renders in the browser. There is no server, so `proxy.ts` stops the build, as in any export.
 - `platform` is `android`, `ios` or `windows`, so code for other platforms is removed from the bundle.
 - An address with no page shows `not-found.tsx`, and a reload on any address works.
 - The Back button goes back through the pages, and leaves the app at the first one.

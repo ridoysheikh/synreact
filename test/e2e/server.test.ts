@@ -6,7 +6,7 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
-import { click, hydrated, project, text } from '../helpers/site.ts'
+import { click, hydrated, project, see, text } from '../helpers/site.ts'
 
 let dir: string
 let server: ChildProcess
@@ -61,11 +61,11 @@ test('the head is merged from layouts, the page and its components', async () =>
   assert.match(child, /name="description" content="From the page"/)
   assert.match(child, /property="og:site_name" content="Seo Shop"/)
   const browser = await chrome.open(`${origin}/seo`)
-  await until(async () => (await browser.run('document.title')) === 'Seo Shop')
+  await see(browser, 'document.title', 'Seo Shop')
   assert.equal(await browser.run("document.querySelector('meta[name=keywords]')?.content"), 'from,component')
-  await until(async () => !!(await browser.run("!!document.querySelector('#child')")))
+  assert.ok(await until(async () => !!(await browser.run("!!document.querySelector('#child')")), 5000))
   await browser.run("document.querySelector('#child').click()")
-  await until(async () => (await browser.run('document.title')) === 'Child | Seo Shop', 5000)
+  await see(browser, 'document.title', 'Child | Seo Shop')
   assert.equal(await browser.run("document.querySelector('meta[name=description]')?.content"), 'From the page')
   assert.equal(await browser.run("document.querySelector('meta[name=keywords]')?.content ?? null"), null)
   assert.deepEqual(browser.errors, [])
@@ -80,12 +80,12 @@ test('a layout loads data for itself, and can send the visitor elsewhere', async
   assert.equal(denied.status, 307)
   assert.equal(denied.headers.get('location'), '/server')
   const browser = await chrome.open(`${origin}/server`)
-  await until(async () => !!(await browser.run('!!document.querySelector("h1")')))
-  await until(async () => !!(await browser.run(hydrated)), 5000)
+  assert.ok(await until(async () => !!(await browser.run('!!document.querySelector("h1")')), 5000))
+  assert.ok(await until(async () => !!(await browser.run(hydrated)), 5000))
   await browser.run("history.pushState(null, '', '/guarded'); dispatchEvent(new PopStateEvent('popstate'))")
-  await until(async () => (await browser.run(text('#guard'))) === 'LAYOUT_DATA: Guarded page', 5000)
+  await see(browser, text('#guard'), 'LAYOUT_DATA: Guarded page')
   await browser.run("history.pushState(null, '', '/guarded?deny'); dispatchEvent(new PopStateEvent('popstate'))")
-  await until(async () => (await browser.run('location.pathname')) === '/server', 5000)
+  await see(browser, 'location.pathname', '/server')
   assert.deepEqual(browser.errors, [])
   await browser.close()
 })
@@ -95,13 +95,13 @@ test('cookies() reads the request and sets the response, on the server and in th
   assert.match(page.body, /Visits <!-- -->3/)
   assert.equal(page.headers.get('set-cookie'), 'visits=3; Path=/; Max-Age=3600')
   const browser = await chrome.open(`${origin}/cookie`)
-  await until(async () => !!(await browser.run(hydrated)), 5000)
+  assert.ok(await until(async () => !!(await browser.run(hydrated)), 5000))
   assert.equal(await browser.run(text('h1')), 'Visits 1')
   const go = (path: string) => browser.run(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`)
   await go('/server')
-  await until(async () => (await browser.run(text('h1'))) === 'Server: server data', 5000)
+  await see(browser, text('h1'), 'Server: server data')
   await go('/cookie')
-  await until(async () => (await browser.run(text('h1'))) === 'Visits 2', 5000)
+  await see(browser, text('h1'), 'Visits 2')
   assert.deepEqual(browser.errors, [])
   await browser.close()
 })
@@ -120,7 +120,7 @@ test('a page the browser renders starts with the loader, and a rendered page has
   assert.match((await get('/relative')).body, /<div id="root"><\/div><div id="synjs-loader"><p id="boot">Starting<\/p><\/div>/)
   assert.doesNotMatch((await get('/server')).body, /synjs-loader/)
   const browser = await chrome.open(`${origin}/relative`)
-  await until(async () => (await browser.run(text('h1'))) === 'Relative: a real file\n', 5000)
+  await see(browser, text('h1'), 'Relative: a real file\n')
   assert.equal(await browser.run('document.getElementById("synjs-loader") === null'), true)
   assert.deepEqual(browser.errors, [])
   await browser.close()

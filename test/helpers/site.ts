@@ -7,6 +7,12 @@ export const project = path.resolve(import.meta.dirname, '../fixture')
 export const text = (selector: string) => `document.querySelector('${selector}')?.textContent`
 export const click = (selector: string) => `document.querySelector('${selector}').click()`
 
+// Waits for an expression of the page to be as wanted, and says if it never is.
+export async function see(page: { run(expression: string): Promise<unknown> }, expression: string, wanted: unknown) {
+  await until(async () => (await page.run(expression)) === wanted, 5000)
+  assert.equal(await page.run(expression), wanted)
+}
+
 // Server HTML shows before React has taken it over; clicks before then are the browser's own.
 // Not only the first child: React puts its preload links before the page.
 export const hydrated = `[...document.querySelectorAll('#root > *')].some((el) => Object.keys(el).some((key) => key.startsWith('__react')))`

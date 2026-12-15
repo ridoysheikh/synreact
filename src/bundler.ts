@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, serve } from '@utoo/pack'
 import { publicPath, type Platform } from './config.ts'
@@ -25,7 +26,7 @@ const nodeModules = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'rea
 // Importing an image gives its address and size. Packages, `url()` in CSS and `?url` keep the address.
 const imageRules = {
   '*.{png,jpg,jpeg,gif,webp,avif,svg}': {
-    loaders: [fileURLToPath(new URL('./images/loader.ts', import.meta.url))],
+    loaders: [fileURLToPath(new URL(`./images/loader${path.extname(import.meta.filename)}`, import.meta.url))],
     as: '*.js',
     condition: { all: [{ not: 'foreign' as const }, { not: { query: /^\?(synjs-asset|url)$/ } }] },
   },

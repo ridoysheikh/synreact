@@ -13,10 +13,11 @@
   },
   "scripts": {
     "test": "tsc -p . && node --test test/*.test.ts",
+    "package": "node scripts/package.ts",
     "test:e2e": "node --test --test-concurrency=1 test/e2e/*.test.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "dependencies": {
     "@utoo/pack": "1.6.21",

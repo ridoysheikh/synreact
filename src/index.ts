@@ -6,6 +6,8 @@ export type { LoadContext, Meta, MetaContext, ProxyContext, ServerProxyContext }
 export { notFound, redirect, rewrite } from './runtime/signals.ts'
 export type { ErrorProps } from './runtime/states.tsx'
 export { platform } from './runtime/platform.ts'
+export { Image } from './images/image.tsx'
+export type { ImageLoader, ImageProps, StaticImage } from './images/url.ts'
 export {
   ClientOnly, Link, useMounted, useParams, usePathname, useRouter, useSearchParams,
   type LinkProps,

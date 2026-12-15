@@ -31,4 +31,4 @@ A `load` that fetches a path such as `/items` can run at build time, and on a se
 
 `dist/app` holds the web files for a native shell, with `platform` set to the target. Its
 pages all render in the browser. It has no server, so `proxy.server.ts` stops it, as in a static build.
-Wrapping the files into an installable app is not part of SynJS yet.
+With a Tauri project (`synjs add`), `build --app` goes on to make the installable app. See [Apps](apps.md).

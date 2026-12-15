@@ -6,6 +6,8 @@
 import { defineConfig } from 'synjs/config'
 
 export default defineConfig({
+  // Needed for apps, see Apps. The id is a domain that is yours, written backwards.
+  app: { id: 'com.example.shop', name: 'Shop' },
   // Where `fetch('/items')` in `load` goes when the server renders.
   apiBase: 'https://api.example.test',
   images: { remoteHosts: ['images.example.test'], quality: 75 },
@@ -16,6 +18,7 @@ export default defineConfig({
 
 | Field | Meaning |
 |---|---|
+| `app.id`, `app.name` | The app's id, and its name on the device. See [Apps](apps.md) |
 | `apiBase` | The address `fetch('/path')` in `load` goes to. The browser asks the same address |
 | `images.remoteHosts` | Hosts whose pictures may be resized. By host name: any port, and plain http |
 | `images.quality` | WebP quality, 1 to 100 |

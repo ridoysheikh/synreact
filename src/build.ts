@@ -5,6 +5,8 @@ import { buildBundle, entryFile } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
 import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
+import { loadServer } from './load-server.ts'
+import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
 import { scanRoutes, type Scan } from './routes/scan.ts'
 
@@ -43,9 +45,10 @@ function readAssets(assetDir: string, scan: Scan, rootDir: string) {
   return routeAssets(stats, code.map((f) => fs.readFileSync(path.join(assetDir, f), 'utf8')), scan, rootDir)
 }
 
-function writeHostFiles(out: string, patterns: string[], html: string) {
-  const { nginx, redirects } = hostRules(patterns)
-  fs.writeFileSync(path.join(out, '404.html'), html)
+function writeHostFiles(out: string, patterns: string[], written: Set<string>, shell: string) {
+  const { nginx, redirects } = hostRules(patterns, written)
+  fs.writeFileSync(path.join(out, '_shell.html'), shell)
+  fs.writeFileSync(path.join(out, '404.html'), shell)
   // The project's own rules, copied from public/, come first and so win.
   const file = path.join(out, '_redirects')
   const own = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\n?$/, '\n') : ''
@@ -71,13 +74,19 @@ export async function buildSite(projectDir: string, target: Target) {
   const assets = path.join(site, publicPath)
   const publicDir = path.join(projectDir, 'public')
   // Before the last build is removed: these would be overwritten without a word.
-  const reserved = ['index.html', publicPath.replaceAll('/', ''), ...(kind === 'static' ? ['404.html'] : [])]
+  const own = kind === 'static' ? ['404.html', '_shell.html'] : []
+  const reserved = ['index.html', publicPath.replaceAll('/', ''), ...own]
   const clash = reserved.find((name) => fs.existsSync(path.join(publicDir, name)))
   if (clash) throw new Error(`public/${clash} would be overwritten by the build. Rename it.`)
   fs.rmSync(out, { recursive: true, force: true })
   const scan = writeEntry(projectDir)
-  const serverDir = kind === 'server' ? out : undefined
-  if (serverDir) writeEntry(projectDir, { side: 'server' })
+  // A static build needs the server bundle only to prerender with it.
+  const scratch = path.join(projectDir, '.synjs/prerender')
+  const serverDir = kind === 'server' ? out : kind === 'static' ? scratch : undefined
+  if (serverDir) {
+    writeEntry(projectDir, { side: 'server' })
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
   const { apiBase } = await loadConfig(projectDir)
   const platform = 'app' in target ? target.app : 'web'
   const rootDir = findRoot(projectDir)
@@ -86,11 +95,23 @@ export async function buildSite(projectDir: string, target: Target) {
   const files = clientFiles(assets)
   const rendered = serverDir ? readAssets(assets, scan, rootDir) : undefined
   fs.rmSync(path.join(assets, 'stats.json'))
-  if (rendered) writeServerFiles(out, rendered)
-  else {
-    const html = htmlPage(files)
-    fs.writeFileSync(path.join(out, 'index.html'), html)
-    if (kind === 'static') writeHostFiles(out, scan.routes.map((r) => r.pattern), html)
+  if (kind === 'server') {
+    writeServerFiles(out, rendered!)
+    return out
   }
+  const shell = htmlPage(files)
+  if (kind === 'static') {
+    // The bundle is CommonJS, also inside an ESM project.
+    fs.writeFileSync(path.join(scratch, 'package.json'), '{"type":"commonjs"}')
+    const written = await prerender(loadServer(scratch), out, rendered!).catch((error) => {
+      // Not left half written, where it could be deployed.
+      fs.rmSync(out, { recursive: true, force: true })
+      throw error
+    })
+    writeHostFiles(out, scan.routes.map((r) => r.pattern), written, shell)
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
+  const index = path.join(out, 'index.html')
+  if (!fs.existsSync(index)) fs.writeFileSync(index, shell)
   return out
 }

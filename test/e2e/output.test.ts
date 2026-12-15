@@ -5,7 +5,7 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
-import { click, openSite, project, text } from '../helpers/site.ts'
+import { click, hydrated, openSite, project, text } from '../helpers/site.ts'
 
 let out: string
 let container: string
@@ -41,7 +41,7 @@ test('on Nginx an unknown id opens directly and by a link', async () => {
   await see(direct, text('h1'), 'PRODUCT_PAGE 999')
 
   const home = await chrome.open(`${origin}/`)
-  await see(home, text('h1'), 'SynJS home')
+  await see(home, hydrated, true)
   await home.run(click('#deep'))
   await see(home, text('h1'), 'PRODUCT_PAGE 8')
   assert.deepEqual([...direct.errors, ...home.errors], [])
@@ -53,6 +53,17 @@ test('Nginx answers 404 for unknown URLs and a real file before a route', async 
   assert.match(await missing.text(), /id="root"/)
   assert.equal(await (await fetch(`${origin}/files/readme.txt`)).text(), 'a real file\n')
   assert.match(await (await fetch(`${origin}/files/other`)).text(), /id="root"/)
+})
+
+test('on Nginx a prerendered page arrives rendered, and works with any query', async () => {
+  for (const url of ['/products/1', '/products/1/', '/products/1?tab=info'])
+    assert.match(await (await fetch(origin + url)).text(), /PRODUCT_PAGE (<!-- -->)?1/, url)
+  assert.match(await (await fetch(`${origin}/server/`)).text(), /server data/)
+  assert.match(await (await fetch(`${origin}/products/999`)).text(), /<div id="root"><\/div>/)
+  const page = await chrome.open(`${origin}/products/1?tab=info`)
+  await see(page, text('#tab'), 'info')
+  await see(page, text('h1'), 'PRODUCT_PAGE 1')
+  assert.deepEqual(page.errors, [])
 })
 
 // These rebuild, so they come after the Nginx tests.

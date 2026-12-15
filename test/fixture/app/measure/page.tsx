@@ -1,3 +1,7 @@
+import { useSearchParams } from 'synjs'
+
+// Needs the browser only with ?wide, so that the static build can render the rest.
 export default function Measure() {
-  return <h1>Width {window.innerWidth > 0 ? 'ok' : 'none'}</h1>
+  const wide = useSearchParams().has('wide')
+  return <h1>Width {!wide || window.innerWidth > 0 ? 'ok' : 'none'}</h1>
 }

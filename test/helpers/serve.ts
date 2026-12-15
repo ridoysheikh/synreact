@@ -4,13 +4,15 @@ import path from 'node:path'
 
 const types: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }
 
-// A static host that answers every unknown path with index.html.
+// A static host with the build's rules: a file, then its .html, then the shell.
 export async function serveAll(dir: string, broken: (file: string) => boolean = () => false) {
   const requests: string[] = []
   const server = http.createServer((req, res) => {
     requests.push(req.url!)
     const asked = path.join(dir, new URL(req.url!, 'http://x').pathname)
-    const file = fs.statSync(asked, { throwIfNoEntry: false })?.isFile() ? asked : path.join(dir, 'index.html')
+    const isFile = (f: string) => fs.statSync(f, { throwIfNoEntry: false })?.isFile()
+    const shell = isFile(path.join(dir, '_shell.html')) ? '_shell.html' : 'index.html'
+    const file = [asked, `${asked.replace(/\/$/, '')}.html`].find(isFile) ?? path.join(dir, asked === `${dir}/` ? 'index.html' : shell)
     if (broken(file)) return res.writeHead(404).end()
     res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' })
     fs.createReadStream(file).pipe(res)

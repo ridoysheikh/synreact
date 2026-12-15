@@ -6,7 +6,7 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
-import { click, project, text } from '../helpers/site.ts'
+import { click, hydrated, project, text } from '../helpers/site.ts'
 
 let dir: string
 let server: ChildProcess
@@ -74,7 +74,7 @@ test('a failed load or render gets the shell with status 500, and no detail', as
   assert.deepEqual([failed.status, failed.body.includes(empty)], [500, true])
   assert.doesNotMatch(failed.body, /SECRET_DETAIL/)
   assert.match(log, /SECRET_DETAIL/)
-  const measure = await get('/measure')
+  const measure = await get('/measure?wide')
   assert.deepEqual([measure.status, measure.body.includes(empty)], [500, true])
   assert.match(log, /render = 'browser'/)
 })
@@ -99,7 +99,6 @@ test('serves files with their types and caching, and only reads', async () => {
   assert.equal((await get('/', { method: 'HEAD' })).status, 200)
 })
 
-const hydrated = `Object.keys(document.querySelector('#count') ?? {}).some((key) => key.startsWith('__react'))`
 async function visit(url: string) {
   const page = await chrome.open(origin + url)
   const see = async (expression: string, wanted: unknown) => {
@@ -128,7 +127,7 @@ test('not-found and browser-only pages work in the browser', async () => {
   await missing.see(text('h1'), 'Nothing here')
   const local = await visit('/local')
   await local.see(text('h1'), 'Local: nobody')
-  const measure = await visit('/measure')
+  const measure = await visit('/measure?wide')
   await measure.see(text('h1'), 'Width ok')
   assert.deepEqual([...missing.errors, ...local.errors], [])
 })

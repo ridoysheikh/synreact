@@ -75,7 +75,10 @@ export async function startServer(options: ServerOptions) {
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
     const status = known ? 200 : 404
     if (dev) return res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(dev.html())
-    send(res, status, path.join(root, known ? 'index.html' : '404.html'))
+    if (!known) return send(res, status, path.join(root, '404.html'))
+    // As on a static host: the prerendered page, or else the shell.
+    const written = pathname === '/' ? path.join(root, 'index.html') : fileFor(`${pathname.replace(/\/$/, '')}.html`)
+    send(res, status, written ?? path.join(root, '_shell.html'))
   })
 
   const sockets = new Set<net.Socket>()

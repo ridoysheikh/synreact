@@ -10,6 +10,8 @@ before(async () => {
   const root = tree({
     'secret.txt': 'secret',
     'site/index.html': 'app',
+    'site/_shell.html': 'shell',
+    'site/files/done.html': 'prerendered',
     'site/404.html': 'missing',
     'site/files/readme.txt': 'a real file',
   })
@@ -27,9 +29,10 @@ const get = (url: string) =>
     })
   })
 
-test('answers a file, then the app for a known route, then 404', async () => {
+test('answers a file, then a prerendered page, then the shell for a known route, then 404', async () => {
   assert.deepEqual(await get('/files/readme.txt'), [200, 'a real file'])
-  assert.deepEqual(await get('/files/other?x=1'), [200, 'app'])
+  assert.deepEqual(await get('/files/done/?x=1'), [200, 'prerendered'])
+  assert.deepEqual(await get('/files/other?x=1'), [200, 'shell'])
   assert.deepEqual(await get('/'), [200, 'app'])
   assert.deepEqual(await get('/nope'), [404, 'missing'])
   assert.deepEqual(await get('/files/%'), [404, 'missing'])

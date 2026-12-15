@@ -1,6 +1,8 @@
 import { useRouter, useSearchParams, type MetaContext, type PageProps } from 'synjs'
 import styles from './product.module.css'
 
+export const staticParams = () => [{ id: '1' }, { id: '2' }]
+
 export const meta = ({ params }: MetaContext) => ({
   title: `Product ${params.id}`,
   description: `Product number ${params.id}`,

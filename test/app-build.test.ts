@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { appEnvironment, tauriCommands } from '../src/app-build.ts'
+import { appEnvironment, tauriCommands, tauriEntry } from '../src/app-build.ts'
 import { tree } from './helpers/files.ts'
 
 // A project that has what a build needs, and a toolchain on the path.
 function ready(extra: Record<string, string> = {}) {
   const home = tree({ 'bin/cargo': '', 'bin/java': '', 'sdk/ndk/28.0.1/.keep': '', 'sdk/ndk/29.0.2/.keep': '', 'sdk/ndk/9.0.0/.keep': '' })
-  const project = tree({ 'src-tauri/tauri.conf.json': '{}', 'node_modules/.bin/tauri': '', ...extra })
+  const project = tree({ 'src-tauri/tauri.conf.json': '{}', 'node_modules/@tauri-apps/cli/tauri.js': '', ...extra })
   const env = { PATH: path.join(home, 'bin'), ANDROID_HOME: path.join(home, 'sdk'), HOME: home }
   return { project, env, home }
 }
@@ -36,11 +36,19 @@ test('says what to do for each thing that is missing', () => {
   const { env } = ready()
   const bare = tree([])
   const all = problems(bare, 'android', { PATH: '', HOME: bare })
-  assert.equal(all.length, 5)
-  for (const [i, word] of ['synjs add android', 'npm install', 'Rust', 'Java', 'Android SDK'].entries()) assert.match(all[i], new RegExp(word), word)
+  assert.equal(all.length, 4)
+  for (const [i, word] of ['npm install', 'Rust', 'JAVA_HOME', 'Android SDK'].entries()) assert.match(all[i], new RegExp(word), word)
   const { project } = ready()
   fs.rmSync(path.join(env.ANDROID_HOME, 'ndk'), { recursive: true })
   assert.match(problems(project, 'android', env).join(), /NDK/)
+})
+
+test('finds the Tauri CLI where npm put it, also above the project in a monorepo', () => {
+  const { project } = ready()
+  assert.equal(tauriEntry(project), path.join(project, 'node_modules/@tauri-apps/cli/tauri.js'))
+  const root = tree({ 'node_modules/@tauri-apps/cli/tauri.js': '', 'packages/shop/package.json': '{}' })
+  assert.equal(tauriEntry(path.join(root, 'packages/shop')), path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'))
+  assert.equal(tauriEntry(tree([])), undefined)
 })
 
 test('Windows is built on Windows, and iOS on a Mac', () => {

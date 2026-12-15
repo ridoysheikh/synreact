@@ -19,9 +19,13 @@ npx synjs build --app android
 ```
 
 `add` writes a `src-tauri/` folder (keep it in git), and puts the Tauri CLI in your
-`devDependencies`. A second `add` for another platform keeps `src-tauri/` as you edited it.
-`build --app` builds the web files into `dist/app`, then has Tauri make the app, and
-tells you first, before building anything, what you are missing.
+`devDependencies`. A second `add` for another platform keeps `src-tauri/` as you edited it. The id and name are written
+once: change them later in `src-tauri/tauri.conf.json`. The version is read from `package.json`.
+The icons are Tauri's own: make yours with `npx tauri icon my-logo.png`.
+`build --app` builds the web files into `dist/app`, then has Tauri make the app. First it checks
+Rust, Java, the Android SDK and NDK and the Tauri CLI, and says what is missing. Other gaps, such as
+the Rust Android targets, Xcode or the Windows C++ Build Tools, show when Tauri runs.
+Without `src-tauri/`, it stops after the web files.
 
 The result is a debug app, which can be installed as it is. For Android:
 `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk`.

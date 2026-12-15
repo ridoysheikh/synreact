@@ -18,7 +18,7 @@ export default defineConfig({
 
 | Field | Meaning |
 |---|---|
-| `app.id`, `app.name` | The app's id, and its name on the device. See [Apps](apps.md) |
+| `app.id`, `app.name` | The app's id, and its name on the device, used when `synjs add` makes the app. See [Apps](apps.md) |
 | `apiBase` | The address `fetch('/path')` in `load` goes to. The browser asks the same address |
 | `images.remoteHosts` | Hosts whose pictures may be resized. By host name: any port, and plain http |
 | `images.quality` | WebP quality, 1 to 100 |

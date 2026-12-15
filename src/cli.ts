@@ -53,9 +53,12 @@ async function preview() {
 try {
   if (command === 'build') {
     const goal = target()
-    const env = 'app' in goal ? checkApp(project, goal.app) : {}
+    // Without a Tauri project, only the web files are made.
+    const wrap = 'app' in goal && fs.existsSync(path.join(project, 'src-tauri'))
+    const env = wrap ? checkApp(project, goal.app) : {}
     console.log(`Built ${await buildSite(project, goal)}`)
-    if ('app' in goal) await buildApp(project, goal.app, values.release ?? false, env)
+    if (wrap) await buildApp(project, goal.app, values.release ?? false, env)
+    else if ('app' in goal) console.log(`No src-tauri folder, so no app. Run \`synjs add ${goal.app}\` to make one.`)
     process.exit(0)
   } else if (command === 'add') {
     if (!isApp(platform)) throw new Error(usage)

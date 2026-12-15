@@ -5,6 +5,7 @@ import { buildBundle, entryFile } from './bundler.ts'
 import { loadConfig, publicPath, type Config, type Platform } from './config.ts'
 import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
+import { buildVariants, publicImages } from './images/resize.ts'
 import { resizable, type ImageSettings } from './images/url.ts'
 import { loadServer } from './load-server.ts'
 import { prerender } from './prerender.ts'
@@ -128,10 +129,13 @@ export async function buildSite(projectDir: string, target: Target) {
   }
   const { apiBase } = config
   const images = imageSettings(config, kind === 'server' ? 'server' : 'static')
+  // With no server to ask, the pages must know which images there will be.
+  if (kind !== 'server') images.files = await publicImages(publicDir)
   const platform = 'app' in target ? target.app : 'web'
   const rootDir = findRoot(projectDir)
   await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, images, serverDir })
   if (fs.existsSync(publicDir)) fs.cpSync(publicDir, site, { recursive: true })
+  if (kind !== 'server') await buildVariants(site, images)
   const files = readStats(assets).entrypoints.client.chunks
   const rendered = serverDir ? readAssets(assets, scan, rootDir) : undefined
   fs.rmSync(path.join(assets, 'stats.json'))

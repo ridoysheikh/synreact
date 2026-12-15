@@ -7,6 +7,7 @@ import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
 import { startDev } from '../../src/dev.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
+import { serveAll } from '../helpers/serve.ts'
 import { hydrated, project } from '../helpers/site.ts'
 
 let chrome: Awaited<ReturnType<typeof startChrome>>
@@ -60,5 +61,42 @@ test('the dev server resizes too', async () => {
     await shows(`http://localhost:${dev.port}/pictures`, /\/_synjs\/image\?url=/)
   } finally {
     await dev.close()
+  }
+})
+
+test('a static build has every size ready, and asks no server', async () => {
+  const out = await buildSite(project, { static: true })
+  const addresses = fs.readFileSync(path.join(out, 'pictures.html'), 'utf8').match(/\/_synjs\/img\/[^\s"]+\.webp/g)!
+  assert.ok(addresses.length > 5)
+  for (const address of addresses) assert.ok(fs.existsSync(path.join(out, decodeURIComponent(address))), address)
+  // A public/ image is named by its content, so that a changed one is not served from a cache.
+  assert.ok(addresses.some((a) => /\/img\/\w+\/[0-9a-f]{8}\/hero%20image\.jpg\.webp$/.test(a)))
+  const site = await serveAll(out)
+  try {
+    await shows(`${site.origin}/pictures`, /\/_synjs\/img\//)
+  } finally {
+    site.close()
+  }
+})
+
+test('a server build with no image starts without sharp', async () => {
+  const plain = path.join(project, '../zz-plain')
+  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-plain-'))
+  let server: ReturnType<typeof spawn> | undefined
+  try {
+    fs.mkdirSync(path.join(plain, 'app'), { recursive: true })
+    fs.writeFileSync(path.join(plain, 'app/page.tsx'), 'export default () => <h1>PLAIN</h1>\n')
+    fs.cpSync(await buildSite(plain, { server: true }), away, { recursive: true })
+    assert.equal(fs.existsSync(path.join(away, 'node_modules')), false)
+    server = spawn(process.execPath, ['index.js'], { cwd: away, env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' } })
+    let log = ''
+    for (const stream of [server.stdout!, server.stderr!]) stream.on('data', (d) => (log += d))
+    await until(() => /http:\/\/\S+:\d+/.test(log) || server!.exitCode !== null)
+    assert.equal(server.exitCode, null, log)
+    assert.match(await (await fetch(`${log.match(/http:\/\/\S+:\d+/)![0]}/`)).text(), /PLAIN/)
+  } finally {
+    server?.kill()
+    fs.rmSync(plain, { recursive: true, force: true })
+    fs.rmSync(away, { recursive: true, force: true })
   }
 })

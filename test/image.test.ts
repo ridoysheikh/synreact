@@ -66,3 +66,9 @@ test('a path without a size is a mistake', () => {
   assert.throws(() => of({ src: '/a.jpg' }), /width and height, or fill/)
   assert.throws(() => of({ src: '/a.jpg', width: 10 }), /width and height, or fill/)
 })
+
+test('without a server, a built file of unknown width is served as it is', () => {
+  // As a package's image, which keeps a plain address: there is no knowing which sizes were made.
+  const a = of({ src: '/_synjs/pin.9f9f.png', width: 10, height: 10 }, built)
+  assert.deepEqual([a.src, a.srcSet], ['/_synjs/pin.9f9f.png', undefined])
+})

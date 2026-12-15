@@ -99,7 +99,7 @@ test('a host that answers a missing script with a page: one reload, then error.t
   fs.cpSync(out, copy, { recursive: true })
   const assets = path.join(copy, '_synjs')
   fs.readdirSync(assets)
-    .filter((f) => fs.readFileSync(path.join(assets, f), 'utf8').includes('PRODUCT_PAGE'))
+    .filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(assets, f), 'utf8').includes('PRODUCT_PAGE'))
     .forEach((f) => fs.rmSync(path.join(assets, f)))
   const stale = await openSite(copy)
   try {

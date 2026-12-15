@@ -4,7 +4,9 @@ import type http from 'node:http'
 import path from 'node:path'
 import { publicPath } from '../paths.ts'
 import { fileIn } from '../server.ts'
-import { defaultQuality, isRemote, resizable, urlPath, widest, widths, type Size } from './url.ts'
+import {
+  candidates, defaultQuality, isRemote, resizable, urlPath, variantFile, widest, widths, type ImageSettings, type Size,
+} from './url.ts'
 
 export type ResizeOptions = {
   // Folders a local image may be read from.
@@ -56,11 +58,15 @@ const loadSharp = () =>
     return sharp
   }))
 
-export async function toWebp(input: string | Buffer, width: number, quality = defaultQuality) {
+async function open(input: string | Buffer) {
   const sharp = await loadSharp()
   return sharp(input, { limitInputPixels: pixels })
+}
+
+async function toWebp(input: string | Buffer, size: Size, quality = defaultQuality) {
+  return (await open(input))
     .autoOrient()
-    .resize({ width, withoutEnlargement: true })
+    .resize({ width: size === 'full' ? widest : size, withoutEnlargement: true })
     .webp({ quality })
     .toBuffer()
 }
@@ -148,24 +154,24 @@ export function imageHandler({ roots, hosts, quality = defaultQuality, cacheDir,
   const making = new Map<string, Promise<Buffer>>()
   let toldOfCache = false
 
-  // What tells one version of an image from another, and how to get it.
+  // What names one version of an image, and how to get it.
   function source(src: string) {
     if (isRemote(src)) {
       const url = URL.parse(src, 'https://localhost')
       if (!url || !/^https?:$/.test(url.protocol)) throw new Refused(400)
       if (!hosts.includes(url.hostname)) throw new Refused(403)
-      return { version: '', maxAge: day, input: () => download(url, hosts) }
+      return { key: src, built: false, maxAge: day, input: () => download(url, hosts) }
     }
     if (!src.startsWith('/') || !resizable(src)) throw new Refused(400)
     const file = roots.map((root) => fileIn(path.resolve(root), urlPath(src))).find((f) => f !== undefined)
     if (!file) throw new Refused(404)
     const { mtimeMs, size } = fs.statSync(file)
-    return { version: `${mtimeMs} ${size}`, maxAge: Infinity, input: async () => file }
+    // By the file, so that no other way of writing its address makes it again.
+    return { key: `${file} ${mtimeMs} ${size}`, built: urlPath(src).startsWith(publicPath), maxAge: Infinity, input: async () => file }
   }
 
-  async function resized(src: string, width: number) {
-    const { version, maxAge, input } = source(src)
-    const name = `${createHash('sha256').update(JSON.stringify([src, width, quality, version])).digest('hex')}.webp`
+  async function resized({ key, maxAge, input }: ReturnType<typeof source>, size: Size) {
+    const name = `${createHash('sha256').update(JSON.stringify([key, size, quality])).digest('hex')}.webp`
     const kept = cache.read(name, maxAge)
     if (kept) return kept
     let made = making.get(name)
@@ -173,7 +179,7 @@ export function imageHandler({ roots, hosts, quality = defaultQuality, cacheDir,
       made = limited(async () => {
         const image = await input()
         if (!known(typeof image === 'string' ? startOf(image) : image.subarray(0, 16))) throw new Refused(415)
-        const data = await toWebp(image, width, quality)
+        const data = await toWebp(image, size, quality)
         try {
           cache.write(name, data)
         } catch (error) {
@@ -194,12 +200,13 @@ export function imageHandler({ roots, hosts, quality = defaultQuality, cacheDir,
     const size: Size | undefined = asked === 'full' ? asked : widths.find((w) => String(w) === asked)
     try {
       if (!src || !size) throw new Refused(400)
-      const data = await resized(src, size === 'full' ? widest : size)
+      const found = source(src)
+      const data = await resized(found, size)
       res.writeHead(200, {
         'content-type': 'image/webp',
         'content-length': data.length,
         // A name under the public path changes with its content.
-        'cache-control': src.startsWith(publicPath) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+        'cache-control': found.built ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
         'x-content-type-options': 'nosniff',
       })
       res.end(data)
@@ -208,4 +215,47 @@ export function imageHandler({ roots, hosts, quality = defaultQuality, cacheDir,
       res.writeHead(error.status).end()
     }
   }
+}
+
+const imagesIn = (dir: string) =>
+  fs.existsSync(dir)
+    ? fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(resizable).map((f) => f.split(path.sep).join('/'))
+    : []
+
+async function widthOf(file: string) {
+  try {
+    return (await (await open(file)).metadata()).autoOrient.width
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`)
+  }
+}
+
+// Each image of public/, by its address, for a build that has no server to ask.
+export async function publicImages(dir: string) {
+  const files: ImageSettings['files'] = {}
+  for (const name of imagesIn(dir)) {
+    const file = path.join(dir, name)
+    const hash = createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 8)
+    files[urlPath(`/${name.replace(/[%?#]/g, encodeURIComponent)}`)] = [await widthOf(file), hash]
+  }
+  return files
+}
+
+// Makes every size a page of `site` may ask for, two at a time.
+export async function buildVariants(site: string, { files, quality }: ImageSettings) {
+  const imported = imagesIn(path.join(site, publicPath)).map((name) => ({ src: `${publicPath}${name}`, hash: undefined }))
+  const published = Object.entries(files).map(([src, [, hash]]) => ({ src, hash }))
+  const limited = queue(2, Infinity)
+  const made = [...imported, ...published].map(({ src, hash }) =>
+    limited(async () => {
+      const file = path.join(site, decodeURIComponent(src))
+      for (const { size } of candidates(await widthOf(file))) {
+        const target = path.join(site, decodeURIComponent(variantFile(src, size, hash)))
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        fs.writeFileSync(target, await toWebp(file, size, quality))
+      }
+    }),
+  )
+  const failed = (await Promise.allSettled(made)).find((r) => r.status === 'rejected')
+  if (failed) throw failed.reason
 }

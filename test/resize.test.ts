@@ -67,6 +67,15 @@ test('keeps what it made, until the image changes', async () => {
   assert.equal(await widthOf(await get('/a photo.png', 96)), 80)
 })
 
+test('makes one file once, however its address is written', async () => {
+  const made = () => fs.readdirSync(cacheDir).length
+  await get('/a photo.png', 640)
+  const count = made()
+  await get('/a photo.png?v=2', 640)
+  await get('/x/../a%20photo.png', 640)
+  assert.equal(made(), count)
+})
+
 test('refuses what it must not read or make', async () => {
   const status = async (url: string, w?: number | string) => (await get(url, w)).status
   assert.equal(await status('/a photo.png', 300), 400)

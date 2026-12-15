@@ -75,7 +75,8 @@ function variants(src: string, own: number | undefined, { mode, hosts, files }: 
     return
   }
   if (remote) return
-  if (src.startsWith(publicPath)) return { own, at: (size: Size) => variantFile(src, size) }
+  // A built file without a width has no sizes that are known to exist.
+  if (src.startsWith(publicPath)) return own ? { own, at: (size: Size) => variantFile(src, size) } : undefined
   const known = files[urlPath(src)]
   return known && { own: known[0], at: (size: Size) => variantFile(src, size, known[1]) }
 }

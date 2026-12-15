@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { appEnvironment, tauriCommands } from '../src/app-build.ts'
+import { tree } from './helpers/files.ts'
+
+// A project that has what a build needs, and a toolchain on the path.
+function ready(extra: Record<string, string> = {}) {
+  const home = tree({ 'bin/cargo': '', 'bin/java': '', 'sdk/ndk/28.0.1/.keep': '', 'sdk/ndk/29.0.2/.keep': '', 'sdk/ndk/9.0.0/.keep': '' })
+  const project = tree({ 'src-tauri/tauri.conf.json': '{}', 'node_modules/.bin/tauri': '', ...extra })
+  const env = { PATH: path.join(home, 'bin'), ANDROID_HOME: path.join(home, 'sdk'), HOME: home }
+  return { project, env, home }
+}
+const problems = (project: string, platform: 'android' | 'ios' | 'windows', env: Record<string, string>, host: NodeJS.Platform = 'linux') =>
+  appEnvironment(project, platform, env, host).problems
+
+test('an Android build with everything in place has no problems, and finds the newest NDK', () => {
+  const { project, env } = ready()
+  const found = appEnvironment(project, 'android', env, 'linux')
+  assert.deepEqual(found.problems, [])
+  assert.equal(found.env.NDK_HOME, path.join(env.ANDROID_HOME, 'ndk/29.0.2'))
+  assert.equal(found.env.ANDROID_HOME, env.ANDROID_HOME)
+})
+
+test('finds Rust in its own folder, and puts it on the path of the tools it starts', () => {
+  const { project, env, home } = ready()
+  fs.mkdirSync(path.join(home, '.cargo/bin'), { recursive: true })
+  fs.renameSync(path.join(home, 'bin/cargo'), path.join(home, '.cargo/bin/cargo'))
+  const found = appEnvironment(project, 'android', env, 'linux')
+  assert.deepEqual(found.problems, [])
+  assert.ok(found.env.PATH.split(path.delimiter).includes(path.join(home, '.cargo/bin')))
+})
+
+test('says what to do for each thing that is missing', () => {
+  const { env } = ready()
+  const bare = tree([])
+  const all = problems(bare, 'android', { PATH: '', HOME: bare })
+  assert.equal(all.length, 5)
+  for (const [i, word] of ['synjs add android', 'npm install', 'Rust', 'Java', 'Android SDK'].entries()) assert.match(all[i], new RegExp(word), word)
+  const { project } = ready()
+  fs.rmSync(path.join(env.ANDROID_HOME, 'ndk'), { recursive: true })
+  assert.match(problems(project, 'android', env).join(), /NDK/)
+})
+
+test('Windows is built on Windows, and iOS on a Mac', () => {
+  const { project, env } = ready()
+  assert.match(problems(project, 'windows', env, 'linux').join(), /on Windows/)
+  assert.match(problems(project, 'ios', env, 'linux').join(), /on a Mac/)
+  assert.deepEqual(problems(project, 'windows', env, 'win32'), [])
+})
+
+test('the Tauri commands: set up the platform once, then build, a debug build unless a release is asked for', () => {
+  const dir = tree(['src-tauri/gen/android/.keep'])
+  assert.deepEqual(tauriCommands(dir, 'android', false), [['android', 'build', '--debug', '--apk']])
+  assert.deepEqual(tauriCommands(dir, 'android', true), [['android', 'build', '--apk']])
+  assert.deepEqual(tauriCommands(tree([]), 'android', false), [['android', 'init', '--ci'], ['android', 'build', '--debug', '--apk']])
+  assert.deepEqual(tauriCommands(tree([]), 'ios', true), [['ios', 'init', '--ci'], ['ios', 'build']])
+  assert.deepEqual(tauriCommands(tree([]), 'windows', false), [['build', '--debug']])
+})

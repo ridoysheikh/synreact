@@ -3,29 +3,37 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { addPlatform } from './app-project.ts'
+import { buildApp, checkApp } from './app-build.ts'
 import { buildSite, type Target } from './build.ts'
+import { loadConfig, type AppPlatform } from './config.ts'
 import { createApp } from './create.ts'
 import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
 import { startServer } from './server.ts'
 
 const usage = `Usage: synjs create <folder>
+       synjs add android|ios|windows [folder]
        synjs dev [--port 3000] [folder]
-       synjs build [--static | --app android|ios|windows] [folder]
+       synjs build [--static | --app android|ios|windows [--release]] [folder]
        synjs start [--port 3000] [folder]
        synjs preview [--port 4000] [folder]`
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { static: { type: 'boolean' }, app: { type: 'string' }, port: { type: 'string' } },
+  options: { static: { type: 'boolean' }, app: { type: 'string' }, release: { type: 'boolean' }, port: { type: 'string' } },
 })
-const [command, folder = '.'] = positionals
+const [command, ...rest] = positionals
+// `add` has the platform before the folder.
+const platform = command === 'add' ? rest.shift() : undefined
+const folder = rest[0] ?? '.'
 const project = path.resolve(folder)
+const isApp = (name?: string): name is AppPlatform => name === 'android' || name === 'ios' || name === 'windows'
 
 function target(): Target {
   const { app } = values
   if (values.static && app === undefined) return { static: true }
   if (!values.static && app === undefined) return { server: true }
-  if (!values.static && (app === 'android' || app === 'ios' || app === 'windows')) return { app }
+  if (!values.static && isApp(app)) return { app }
   throw new Error(usage)
 }
 
@@ -44,10 +52,17 @@ async function preview() {
 
 try {
   if (command === 'build') {
-    console.log(`Built ${await buildSite(project, target())}`)
+    const goal = target()
+    const env = 'app' in goal ? checkApp(project, goal.app) : {}
+    console.log(`Built ${await buildSite(project, goal)}`)
+    if ('app' in goal) await buildApp(project, goal.app, values.release ?? false, env)
     process.exit(0)
+  } else if (command === 'add') {
+    if (!isApp(platform)) throw new Error(usage)
+    addPlatform(project, platform, await loadConfig(project))
+    console.log(`Added ${platform}. Next: npm install && npx synjs build --app ${platform}`)
   } else if (command === 'create') {
-    if (positionals.length < 2) throw new Error(usage)
+    if (rest.length < 1) throw new Error(usage)
     createApp(project)
     const next = folder === '.' ? '' : `cd ${folder} && `
     console.log(`Created ${project}\nNext: ${next}npm install && npx synjs dev`)

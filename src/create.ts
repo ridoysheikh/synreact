@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 // The package's own folder: this one beside src, and the published one beside its compiled files.
-function packageRoot(from = import.meta.dirname): string {
+export function packageRoot(from = import.meta.dirname): string {
   if (fs.existsSync(path.join(from, 'package.json'))) return from
   return packageRoot(path.dirname(from))
 }

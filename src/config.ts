@@ -4,8 +4,11 @@ import { pathToFileURL } from 'node:url'
 
 export { publicPath } from './paths.ts'
 export type Platform = 'web' | 'android' | 'ios' | 'windows'
+export type AppPlatform = Exclude<Platform, 'web'>
 export type Config = {
   apiBase?: string
+  // Needed for apps. The id is a reverse domain, such as com.example.shop.
+  app?: { id: string; name?: string }
   images?: {
     // Hosts whose images a server may resize.
     remoteHosts?: string[]

@@ -23,8 +23,8 @@ export type ServerOptions = {
   host?: string
   // Names under the public path change with their content.
   immutable?: boolean
-  // In dev, assets and the reload socket come from the bundler, and pages are generated.
-  dev?: { upstream: number; html(): string; compile(file: string): void }
+  // In dev, assets and the reload socket come from the bundler.
+  dev?: { upstream: number; compile(file: string): void }
 }
 
 export async function startServer(options: ServerOptions) {
@@ -73,12 +73,10 @@ export async function startServer(options: ServerOptions) {
     if (pathname.startsWith(publicPath)) return send(res, 404, path.join(root, '404.html'))
     if (page) return page(req, res)
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
-    const status = known ? 200 : 404
-    if (dev) return res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(dev.html())
-    if (!known) return send(res, status, path.join(root, '404.html'))
+    if (!known) return send(res, 404, path.join(root, '404.html'))
     // As on a static host: the prerendered page, or else the shell.
     const written = pathname === '/' ? path.join(root, 'index.html') : fileFor(`${pathname.replace(/\/$/, '')}.html`)
-    send(res, status, written ?? path.join(root, '_shell.html'))
+    send(res, 200, written ?? path.join(root, '_shell.html'))
   })
 
   const sockets = new Set<net.Socket>()

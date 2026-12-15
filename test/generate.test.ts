@@ -13,7 +13,7 @@ const generate = (files: string[]) => {
 
 test('imports every page lazily, by a path relative to the entry', () => {
   const source = generate(['app/page.tsx', 'app/layout.tsx', 'app/a/page.tsx', 'app/not-found.tsx'])
-  assert.match(source, /^import \{ start \} from 'synjs'/)
+  assert.match(source, /^import \{ start \} from 'synjs\/start'/)
   assert.equal(source.match(/\bpage: \(\) => import\("\.\.\/app\//g)?.length, 2)
   assert.equal(source.match(/layouts: \[\(\) => import\("\.\.\/app\/layout\.tsx"\)\]/g)?.length, 3)
   assert.match(source, /notFound: \(\) => import\("\.\.\/app\/not-found\.tsx"\)/)

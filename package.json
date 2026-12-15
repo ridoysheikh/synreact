@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
     "./compile": "./src/runtime/compile.ts",
-    "./server": "./src/render/register.ts"
+    "./server": "./src/render/register.ts",
+    "./start": "./src/runtime/start.tsx"
   },
   "scripts": {
     "test": "tsc -p . && node --test test/*.test.ts",

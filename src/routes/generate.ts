@@ -4,13 +4,23 @@ import type { Scan } from './scan.ts'
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
 export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server' }
 
+export function specifierFor(entryDir: string, file: string) {
+  const relative = path.relative(entryDir, file).split(path.sep).join('/')
+  return relative.startsWith('.') ? relative : `./${relative}`
+}
+
 export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser' }: EntryOptions = {}) {
   const imports = new Map<string, string>()
+  const compiled = new Set<string>()
   const load = (file: string) => {
-    const relative = path.relative(entryDir, file).split(path.sep).join('/')
-    const specifier = JSON.stringify(relative.startsWith('.') ? relative : `./${relative}`)
-    if (!seen) return `() => import(${specifier})`
-    if (!seen.has(JSON.parse(specifier))) return `compile(${specifier})`
+    const found = specifierFor(entryDir, file)
+    const specifier = JSON.stringify(found)
+    const lazy = `() => import(${specifier})`
+    if (!seen) return lazy
+    if (!seen.has(found)) return `compile(${specifier})`
+    compiled.add(specifier)
+    // The server bundle holds all it imports, and still runs a file only when asked for it.
+    if (side === 'server') return lazy
     const name = imports.get(specifier) ?? `m${imports.size}`
     imports.set(specifier, name)
     return `() => Promise.resolve(${name})`
@@ -23,14 +33,16 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)} },`,
   )
   const register = side === 'server' ? 'register' : 'start'
-  const app = `${register}({
+  const manifest = `{
   routes: [
 ${routes.join('\n')}
   ],
   layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},
-})
-`
-  const header = [`import { ${register} } from 'synjs${side === 'server' ? '/server' : ''}'`]
+}`
+  // Dev says which files the server bundle has, so it is known when a page can be rendered.
+  const has = seen && side === 'server' ? `, [${[...compiled].join(', ')}]` : ''
+  const app = `${register}(${manifest}${has})\n`
+  const header = [`import { ${register} } from 'synjs/${side === 'server' ? 'server' : 'start'}'`]
   if (seen) {
     header.push("import { compile } from 'synjs/compile'")
     for (const [specifier, name] of imports) header.push(`import * as ${name} from ${specifier}`)

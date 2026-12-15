@@ -15,9 +15,11 @@ export type ServerBundle = {
   listen(dir: string): unknown
   // The URLs to prerender.
   urls(): Promise<{ pattern: string; params: Params }[]>
+  // Dev only: the files it was built with.
+  compiled: string[]
 }
 
-const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }
+export const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }
 
 const aborted = (signal: AbortSignal) =>
   new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))

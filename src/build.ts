@@ -34,10 +34,8 @@ export function writeEntry(projectDir: string, options: EntryOptions = {}) {
   return scan
 }
 
-const readStats = (assetDir: string): Stats =>
+export const readStats = (assetDir: string): Stats =>
   JSON.parse(fs.readFileSync(path.join(assetDir, 'stats.json'), 'utf8'))
-
-export const clientFiles = (assetDir: string) => readStats(assetDir).entrypoints.client.chunks
 
 function readAssets(assetDir: string, scan: Scan, rootDir: string) {
   const stats = readStats(assetDir)
@@ -92,7 +90,7 @@ export async function buildSite(projectDir: string, target: Target) {
   const rootDir = findRoot(projectDir)
   await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, serverDir })
   if (fs.existsSync(publicDir)) fs.cpSync(publicDir, site, { recursive: true })
-  const files = clientFiles(assets)
+  const files = readStats(assets).entrypoints.client.chunks
   const rendered = serverDir ? readAssets(assets, scan, rootDir) : undefined
   fs.rmSync(path.join(assets, 'stats.json'))
   if (kind === 'server') {

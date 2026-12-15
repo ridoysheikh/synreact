@@ -5,11 +5,11 @@ import { serve } from '../serve.ts'
 import { renderPage } from './page.tsx'
 
 // The server bundle cannot export, so it registers on the global.
-export function register(app: AppManifest) {
+export function register(app: AppManifest, compiled: string[] = []) {
   const fetch = createFetch(process.env.SYNJS_API_BASE)
   const render = (url: URL, signal: AbortSignal) => renderPage(app, url, { fetch, signal })
   const listen = (dir: string) => serve(dir, render)
-  Object.assign(globalThis, { __synjs: { render, listen, urls: () => knownUrls(app) } })
+  Object.assign(globalThis, { __synjs: { render, listen, urls: () => knownUrls(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.

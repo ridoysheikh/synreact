@@ -1,29 +1,64 @@
 import fs from 'node:fs'
+import type http from 'node:http'
 import path from 'node:path'
-import { clientFiles, findRoot, writeEntry } from './build.ts'
-import { serveBundle } from './bundler.ts'
+import { setTimeout as sleep } from 'node:timers/promises'
+import v8 from 'node:v8'
+import { moduleName } from './assets.ts'
+import { findRoot, readStats, writeEntry } from './build.ts'
+import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath } from './config.ts'
 import { htmlPage } from './html.ts'
+import { loadServer } from './load-server.ts'
+import { specifierFor } from './routes/generate.ts'
+import { matchRoute } from './routes/match.ts'
+import { headers, loadTimeout, renderedPage } from './serve.ts'
 import { startServer } from './server.ts'
 
-export async function startDev(projectDir: string, port = 0) {
-  const outDir = path.join(projectDir, '.synjs/dev', publicPath)
-  // Files the browser has asked for. Only these are compiled.
-  const seen = new Set<string>()
-  const patternsNow = () => writeEntry(projectDir, { seen }).routes.map((r) => r.pattern)
-  let patterns = patternsNow()
-  const { apiBase } = await loadConfig(projectDir)
-  const bundler = await serveBundle({ projectDir, rootDir: findRoot(projectDir), outDir, apiBase })
+// Else V8 keeps every server bundle it has compiled.
+v8.setFlagsFromString('--no-compilation-cache')
 
-  let html = ''
-  function page() {
+// How long a request waits for its page to be built.
+const buildLimit = 5000
+
+// Reads a build output again only after it was written.
+function latest<T>(file: string, read: () => T) {
+  let stamp = ''
+  let value: T | undefined
+  return () => {
     try {
-      html = htmlPage(clientFiles(outDir))
+      const { mtimeMs, size } = fs.statSync(file)
+      if (stamp !== `${mtimeMs} ${size}`) {
+        value = read()
+        stamp = `${mtimeMs} ${size}`
+      }
     } catch {
-      // The bundler is rewriting its stats; the last page still works.
+      // Not written yet, half written, or broken. The last one still works.
     }
-    return html
+    return value
   }
+}
+
+export async function startDev(projectDir: string, port = 0) {
+  const rootDir = findRoot(projectDir)
+  const devDir = path.join(projectDir, '.synjs/dev')
+  const outDir = path.join(devDir, publicPath)
+  const serverDir = path.join(devDir, 'server')
+  const entryDir = path.dirname(path.join(projectDir, entryFile(true)))
+  // Files that have been asked for. Only these are compiled.
+  const seen = new Set<string>()
+  function writeEntries() {
+    writeEntry(projectDir, { seen, side: 'server' })
+    return writeEntry(projectDir, { seen })
+  }
+  let scan = writeEntries()
+  const { apiBase } = await loadConfig(projectDir)
+  const bundler = await serveBundle({ projectDir, rootDir, outDir, apiBase, serverDir })
+
+  const client = latest(path.join(outDir, 'stats.json'), () => {
+    const stats = readStats(outDir)
+    return { scripts: stats.entrypoints.client.chunks, modules: new Set(stats.modules.map((m) => m.name)) }
+  })
+  const server = latest(path.join(serverDir, 'server.js'), () => loadServer(serverDir))
 
   let timer: NodeJS.Timeout | undefined
   // Waits a little, so that files asked for or saved together make one rebuild.
@@ -31,22 +66,47 @@ export async function startDev(projectDir: string, port = 0) {
     clearTimeout(timer)
     timer = setTimeout(() => {
       try {
-        patterns = patternsNow()
+        scan = writeEntries()
       } catch (error) {
         console.error((error as Error).message)
       }
     }, 50)
   }
   function compile(file: string) {
+    if (seen.has(file)) return
     seen.add(file)
     refresh()
   }
 
-  const server = await startServer({
+  async function page(req: http.IncomingMessage, res: http.ServerResponse) {
+    const found = matchRoute(scan.routes.map((r) => r.pattern), req.url!.split('?')[0]!)
+    const route = found && scan.routes[found.index]
+    const files = (
+      route
+        ? [...route.layouts, route.page, route.loading, route.error, route.notFound]
+        : [...scan.layouts, scan.notFound]
+    ).filter((file) => file !== undefined)
+    const wanted = files.map((file) => specifierFor(entryDir, file))
+    wanted.forEach(compile)
+
+    // Both bundles, or the browser could not take over what the server rendered.
+    for (const end = Date.now() + buildLimit; Date.now() < end && !res.destroyed; await sleep(50)) {
+      const browser = client()
+      const bundle = server()
+      if (!browser || !bundle) continue
+      if (!files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
+      if (!wanted.every((file) => bundle.compiled.includes(file))) continue
+      const assets = { scripts: browser.scripts, styles: {} }
+      return renderedPage(bundle.render, assets, loadTimeout())(req, res)
+    }
+    res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? []))
+  }
+
+  const httpServer = await startServer({
     dir: path.join(projectDir, 'public'),
-    patterns: () => patterns,
+    page,
     port,
-    dev: { upstream: bundler.port, html: page, compile },
+    dev: { upstream: bundler.port, compile },
   }).catch(async (error) => {
     await bundler.close()
     throw error
@@ -57,8 +117,8 @@ export async function startDev(projectDir: string, port = 0) {
   async function close() {
     clearTimeout(timer)
     watcher.close()
-    server.close()
+    httpServer.close()
     await bundler.close()
   }
-  return { port: server.port, close }
+  return { port: httpServer.port, close }
 }

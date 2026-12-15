@@ -16,6 +16,9 @@ export type BundleOptions = {
 export const entryFile = (dev = false, side: 'browser' | 'server' = 'browser') =>
   `.synjs/${dev ? 'dev/' : ''}${side === 'server' ? 'server' : 'entry'}.tsx`
 
+// In dev Node loads React itself, once, so it is not built and loaded again at every change.
+const nodeModules = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/server']
+
 function options({ outDir, platform = 'web', apiBase = '', dev = false, serverDir }: BundleOptions) {
   return {
     dev,
@@ -23,7 +26,11 @@ function options({ outDir, platform = 'web', apiBase = '', dev = false, serverDi
       mode: dev ? ('development' as const) : ('production' as const),
       entry: [{ name: 'client', import: `./${entryFile(dev)}` }],
       ...(serverDir && {
-        server: { entry: [{ name: 'server', import: `./${entryFile(dev, 'server')}` }], output: { path: serverDir } },
+        server: {
+          entry: [{ name: 'server', import: `./${entryFile(dev, 'server')}` }],
+          output: { path: serverDir },
+          ...(dev && { externals: Object.fromEntries(nodeModules.map((name) => [name, `commonjs ${name}`])) }),
+        },
       }),
       output: { path: outDir, publicPath, clean: true },
       define: {

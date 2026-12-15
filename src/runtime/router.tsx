@@ -2,7 +2,6 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
   type AnchorHTMLAttributes, type ReactNode,
 } from 'react'
-import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { applyHead, metaOf } from './head.ts'
@@ -219,7 +218,7 @@ export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
 }
 
 // The server's page with its code loaded, if it rendered one.
-async function serverView(app: AppManifest): Promise<View | undefined> {
+export async function serverView(app: AppManifest): Promise<View | undefined> {
   const written = document.getElementById(payloadId)?.textContent
   if (!written) return
   const { path, search, data, notFound } = JSON.parse(written) as Payload
@@ -228,25 +227,6 @@ async function serverView(app: AppManifest): Promise<View | undefined> {
   // Its code did not load: rendering afresh reports that, or reloads.
   if (!route.page && !notFound) return
   return { ...route, url, data, thrown: notFound ? new NotFoundSignal() : undefined, id: 0 }
-}
-
-type Mounted = { app: AppManifest; root?: Root }
-
-// The server's HTML stays on screen until its code is here.
-async function mount(mounted: Mounted) {
-  const element = document.getElementById('root')!
-  const initial = await serverView(mounted.app)
-  if (initial) mounted.root = hydrateRoot(element, <Router app={mounted.app} initial={initial} />)
-  else (mounted.root = createRoot(element)).render(<Router app={mounted.app} />)
-}
-
-export function start(app: AppManifest) {
-  // The dev server runs the entry again when routes change.
-  const page = window as { synjs?: Mounted }
-  if (page.synjs) {
-    page.synjs.app = app
-    page.synjs.root?.render(<Router app={app} />)
-  } else void mount((page.synjs = { app }))
 }
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

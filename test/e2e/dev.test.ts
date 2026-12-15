@@ -4,13 +4,14 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { startDev } from '../../src/dev.ts'
 import { sleep, startChrome, until } from '../helpers/chrome.ts'
-import { click, project, text } from '../helpers/site.ts'
+import { click, hydrated, project, text } from '../helpers/site.ts'
 
 const file = (name: string) => path.join(project, name)
 const home = file('app/page.tsx')
 const data = file('app/data/page.tsx')
 const about = file('app/about/page.tsx')
-const originals = [home, data].map((f) => [f, fs.readFileSync(f, 'utf8')] as const)
+const rendered = file('app/server/page.tsx')
+const originals = [home, data, rendered].map((f) => [f, fs.readFileSync(f, 'utf8')] as const)
 const edit = (f: string, from: string, to: string) => fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(from, to))
 
 let dev: Awaited<ReturnType<typeof startDev>>
@@ -19,6 +20,8 @@ let origin: string
 
 before(async () => {
   fs.rmSync(file('.synjs/dev'), { recursive: true, force: true })
+  // As some shells have it. Dev must still render.
+  process.env.NODE_ENV = 'production'
   dev = await startDev(project)
   origin = `http://localhost:${dev.port}`
   chrome = await startChrome()
@@ -32,6 +35,8 @@ after(async () => {
 
 async function visit(url: string) {
   const page = await chrome.open(origin + url)
+  // Server HTML shows before React takes over, and clicks before then do nothing.
+  await until(async () => Boolean(await page.run(hydrated)), 20000)
   const see = async (expression: string, wanted: unknown) => {
     await until(async () => (await page.run(expression)) === wanted, 20000)
     assert.equal(await page.run(expression), wanted)
@@ -110,4 +115,44 @@ test('adding and removing a page needs no restart', async () => {
   await page.see(text('h1'), 'Nothing here')
   await sleep(500)
   assert.deepEqual(page.errors.filter((e) => /createRoot/.test(e)), [])
+})
+
+const html = async (url: string) => (await fetch(origin + url)).text()
+
+test('renders a page on the server, and does not load it again in the browser', async () => {
+  const body = await html('/server')
+  assert.match(body, /Server: (<!-- -->)?server data/)
+  assert.match(body, /<link rel="stylesheet"/)
+  // Node loads React once. Built into the bundle, it was a megabyte again at every change.
+  assert.doesNotMatch(fs.readFileSync(file('.synjs/dev/server/server.js'), 'utf8'), /react-dom-(client|server)/)
+  const page = await visit('/server')
+  await page.see(text('h1'), 'Server: server data')
+  await page.see('window.loads ?? 0', 0)
+  assert.deepEqual(page.errors, [])
+})
+
+test('an edit shows in the next response', async () => {
+  edit(rendered, 'Server: {data}', 'Changed: {data}')
+  await until(async () => (await html('/server')).includes('Changed: '), 10000)
+  assert.match(await html('/server'), /Changed: (<!-- -->)?server data/)
+})
+
+test('a mistake in one page leaves the others rendering', async () => {
+  edit(data, '<h1>', '<h1')
+  await sleep(1500)
+  assert.match(await html('/server'), /Changed: /)
+  edit(data, '<h1', '<h1>')
+})
+
+test('a page that cannot run on the server leaves the others rendering', async () => {
+  fs.mkdirSync(path.dirname(about), { recursive: true })
+  fs.writeFileSync(about, `const width = window.innerWidth\n\nexport default function About() {\n  return <h1>Wide {width > 0 && 'page'}</h1>\n}\n`)
+  await sleep(500)
+  const page = await visit('/about')
+  await page.see(text('h1'), 'Wide page')
+  // The bundle that now holds the broken page still loads, so edits keep showing.
+  edit(rendered, 'Changed: ', 'Again: ')
+  await until(async () => (await html('/server')).includes('Again: '), 10000)
+  assert.match(await html('/server'), /Again: /)
+  fs.rmSync(path.dirname(about), { recursive: true })
 })

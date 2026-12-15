@@ -7,7 +7,7 @@ export { notFound, redirect } from './runtime/signals.ts'
 export type { ErrorProps } from './runtime/states.tsx'
 export { platform } from './runtime/platform.ts'
 export {
-  ClientOnly, Link, start, useMounted, useParams, usePathname, useRouter, useSearchParams,
+  ClientOnly, Link, useMounted, useParams, usePathname, useRouter, useSearchParams,
   type LinkProps,
 } from './runtime/router.tsx'
 

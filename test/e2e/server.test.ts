@@ -126,6 +126,42 @@ test('a page the browser renders starts with the loader, and a rendered page has
   await browser.close()
 })
 
+test('zustand, Redux, Radix and TanStack Query render on the server and take over in the browser', async () => {
+  const body = (await get('/libs')).body
+  for (const wanted of ['Bears <!-- -->0', 'Count <!-- -->0', 'initial query', 'First tab'])
+    assert.ok(body.includes(wanted), wanted)
+  const browser = await chrome.open(`${origin}/libs`)
+  assert.ok(await until(async () => !!(await browser.run(hydrated)), 5000))
+  await browser.run(click('#libs-bear'))
+  await browser.run(click('#libs-inc'))
+  await browser.run(click('#libs-inc'))
+  await see(browser, text('#libs-bears'), 'Bears 1')
+  await see(browser, text('#libs-count'), 'Count 2')
+  await see(browser, text('#libs-query'), 'from query')
+  // Radix opens a tab on the mouse going down.
+  await browser.run("document.querySelector('#t2').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))")
+  await see(browser, 'document.body.textContent.includes("Second tab")', true)
+  assert.deepEqual(browser.errors, [])
+  await browser.close()
+  // A second request starts afresh.
+  assert.ok((await get('/libs')).body.includes('Count <!-- -->0'))
+})
+
+test('a store set on the server reaches the browser, and hooks start from what the server rendered', async () => {
+  const body = (await get('/state')).body
+  assert.match(body, /id="picks">from the server</)
+  assert.match(body, /id="who">nobody</)
+  assert.match(body, /id="wide">false</)
+  assert.match(body, /"stores":\{"picks":\["from the server"\]\}/)
+  const browser = await chrome.open(`${origin}/state`, { init: "localStorage.setItem('who', '\"ann\"')" })
+  assert.ok(await until(async () => !!(await browser.run(hydrated)), 5000))
+  await see(browser, text('#who'), 'ann')
+  await see(browser, text('#wide'), 'true')
+  await see(browser, text('#picks'), 'from the server')
+  assert.deepEqual(browser.errors, [])
+  await browser.close()
+})
+
 test('a static page is rendered once, and a query or a server page is not kept', async () => {
   const first = await get('/once')
   const second = await get('/once')

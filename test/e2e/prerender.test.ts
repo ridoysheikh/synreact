@@ -18,6 +18,7 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   const read = (file: string) => fs.readFileSync(path.join(out, file), 'utf8')
   const exists = (file: string) => fs.existsSync(path.join(out, file))
   assert.match(read('index.html'), /SynJS home/)
+  assert.match(read('libs.html'), /Count <!-- -->0.*First tab/s)
   assert.match(read('products/1.html'), /PRODUCT_PAGE (<!-- -->)?1.*id="synjs-data"/s)
   assert.match(read('_shell.html'), /<div id="root"><\/div><div id="synjs-loader"><p id="boot">Starting<\/p><\/div>/)
   assert.doesNotMatch(read('index.html'), /synjs-loader/)

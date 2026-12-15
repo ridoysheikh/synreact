@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
-import { openSite, project, text, type Site } from '../helpers/site.ts'
+import { click, openSite, project, text, type Site } from '../helpers/site.ts'
 
 let site: Site
 
@@ -20,6 +20,13 @@ test('an app leaves out the pages that are not for it, and opens on its entry pa
   await phone.see(text('h1'), 'Phone only')
   const landing = await site.visit('/landing')
   await landing.see(text('h1'), 'Nothing here')
+})
+
+test('libraries work in an app, where the browser renders everything', async () => {
+  const libs = await site.visit('/libs')
+  await libs.run(click('#libs-inc'))
+  await libs.see(text('#libs-count'), 'Count 1')
+  assert.deepEqual(libs.errors, [])
 })
 
 test('the web build has the landing page and not the phone page', async () => {

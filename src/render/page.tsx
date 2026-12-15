@@ -1,5 +1,6 @@
 import { renderToReadableStream } from 'react-dom/server'
 import { headTags, metaOf } from '../runtime/head.ts'
+import { createFetch } from '../runtime/load.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { resolve, runLoad } from '../runtime/resolve.ts'
 import { Router } from '../runtime/router.tsx'
@@ -17,17 +18,22 @@ export type Rendered =
       payload: Payload
     }
   | { kind: 'redirect'; location: string }
-  | { kind: 'shell'; status: 200 | 500; error?: unknown }
+  // `needs` is an address `load` fetches that the server cannot resolve.
+  | { kind: 'shell'; status: 200 | 500; error?: unknown; needs?: string }
 
-type Context = { fetch: typeof fetch; signal: AbortSignal }
+type Context = { apiBase?: string; signal: AbortSignal }
 
 const failed = (error: unknown): Rendered => ({ kind: 'shell', status: 500, error })
 
-export async function renderPage(app: AppManifest, url: URL, { fetch, signal }: Context): Promise<Rendered> {
+export async function renderPage(app: AppManifest, url: URL, { apiBase, signal }: Context): Promise<Rendered> {
   try {
     const route = await resolve(app, url)
     if (route.page?.render === 'browser') return { kind: 'shell', status: 200 }
+    let needs: string | undefined
+    const fetch = createFetch(apiBase, (address) => (needs = address))
     let { data, thrown } = await runLoad(route, url, { fetch, signal })
+    // Whatever `load` made of that failure, the browser would not see it.
+    if (needs !== undefined) return { kind: 'shell', status: 200, needs }
     // Rendering sees what the browser will read back, so that both render the same.
     const json = JSON.stringify(data)
     data = json === undefined ? undefined : JSON.parse(json)

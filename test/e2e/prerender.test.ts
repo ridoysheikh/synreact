@@ -21,7 +21,7 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   assert.match(read('products/1.html'), /PRODUCT_PAGE (<!-- -->)?1.*id="synjs-data"/s)
   assert.match(read('server.html'), /Server: (<!-- -->)?server data/)
   assert.match(read('_shell.html'), /<div id="root"><\/div>/)
-  for (const file of ['missing.html', 'hidden.html', 'old.html', 'local.html', 'data.html']) assert.ok(!exists(file), file)
+  for (const file of ['missing.html', 'hidden.html', 'old.html', 'local.html', 'data.html', 'relative.html']) assert.ok(!exists(file), file)
   const redirects = read('_redirects')
   assert.match(redirects, /^\/products\/:id \/_shell\.html 200$/m)
   assert.match(redirects, /^\/missing \/_shell\.html 200$/m)

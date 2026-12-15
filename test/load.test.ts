@@ -23,6 +23,21 @@ test('adds the API base to paths only', async () => {
   assert.equal(await requested(undefined, '/a'), '/a')
 })
 
+test('tells of a path the server cannot resolve', async () => {
+  const told: string[] = []
+  const real = globalThis.fetch
+  globalThis.fetch = async () => new Response()
+  try {
+    await createFetch(undefined, (path) => told.push(path))('/a')
+    await createFetch(undefined, (path) => told.push(path))('https://api.test/b')
+    await createFetch('https://api.test', (path) => told.push(path))('/c')
+    await createFetch('https://api.test', (path) => told.push(path))('d.json')
+  } finally {
+    globalThis.fetch = real
+  }
+  assert.deepEqual(told, ['/a', 'd.json'])
+})
+
 test('the platform is web unless a build sets it', () => {
   assert.equal(platform, 'web')
 })

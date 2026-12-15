@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { Assets } from './assets.ts'
 import { publicPath } from './paths.ts'
 import type { Params } from './routes/match.ts'
-import { loadTimeout, pageParts, renderWithin, type ServerBundle } from './serve.ts'
+import { loadTimeout, needsOrigin, pageParts, renderWithin, type ServerBundle } from './serve.ts'
 
 function urlParts(pattern: string, params: Params) {
   return pattern.split('/').filter(Boolean).flatMap((segment) => {
@@ -50,6 +50,7 @@ export async function prerender(bundle: ServerBundle, out: string, assets: Asset
     const result = await renderWithin(bundle.render, url, loadTimeout())
     if (result.kind === 'redirect') return console.log(`${url.pathname}: redirects, left to the browser`)
     if (result.kind === 'shell') {
+      if (result.needs !== undefined) console.log(`${url.pathname}: ${needsOrigin(result.needs)}`)
       if (!result.error) return
       const error = result.error as Error
       const why = error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message

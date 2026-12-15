@@ -51,6 +51,16 @@ test('renders the page, its title and its data', async () => {
   assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data"\}<\/script>/)
 })
 
+test('a load the server cannot resolve is left to the browser, and the log says what to set', async () => {
+  const page = await get('/relative')
+  assert.equal(page.status, 200)
+  assert.ok(page.body.includes(empty))
+  assert.match(log, /files\/readme\.txt.*apiBase/)
+  const browser = await chrome.open(`${origin}/relative`)
+  await until(async () => (await browser.run(text('h1'))) === 'Relative: a real file\n', 5000)
+  assert.equal(await browser.run(text('h1')), 'Relative: a real file\n')
+})
+
 test('answers 404 with not-found rendered', async () => {
   for (const url of ['/missing', '/hidden', '/nope', '/products/%']) {
     const page = await get(url)

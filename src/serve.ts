@@ -44,6 +44,13 @@ export async function renderWithin(render: Render, url: URL, timeout: number, co
 export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, styles }: Assets) =>
   htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.head, payloadTag(page.payload))
 
+export const needsOrigin = (address: string) =>
+  `load() fetches "${address}", which only the browser can resolve. ` +
+  'To render such pages on the server, set apiBase in synjs.config.ts to a full URL.'
+
+// Said once: the one setting mends every page.
+let toldOfOrigin = false
+
 export function renderedPage(render: Render, assets: Assets, timeout: number) {
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const controller = new AbortController()
@@ -62,6 +69,10 @@ export function renderedPage(render: Render, assets: Assets, timeout: number) {
       result = { kind: 'shell', status: 500, error: new Error(`Cannot redirect to ${result.location}`) }
     }
     if (result.kind === 'shell') {
+      if (result.needs !== undefined && !toldOfOrigin) {
+        toldOfOrigin = true
+        console.log(`${req.url}: ${needsOrigin(result.needs)}`)
+      }
       if (result.error) {
         console.error(`${req.url}:`, result.error)
         console.error("If this page needs the browser to render, add `export const render = 'browser'` to it.")

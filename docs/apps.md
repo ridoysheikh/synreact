@@ -37,10 +37,11 @@ The result is a debug app, which can be installed as it is. For Android:
 npx synjs dev --app android
 ```
 
-starts the dev server and shows it in the app on the emulator or the device that is connected.
-`platform` is the app's. Stop it with Ctrl+C. An edit shows when the app loads the page again; on an
-emulator the live update of the browser does not reach the app, as Tauri's dev proxy does not pass
-WebSockets, and neither does the build error overlay.
+starts the dev server and shows it in the app on the Android emulator that is running. `platform` is the app's.
+Stop it with Ctrl+C. An edit shows when the app loads the page again, so close and open the app: the live
+update of the browser does not reach it, as Tauri's dev proxy does not pass WebSockets, and neither does
+the build error overlay. A phone or tablet was not tried. Run one dev server for a project at a time,
+this one or `synjs dev`, as both write to the project's `.synjs` folder.
 
 ## What you need
 

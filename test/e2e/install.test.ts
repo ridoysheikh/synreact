@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildPackage } from '../../scripts/package.ts'
+import { readJson, writeJson } from '../../src/json.ts'
 import { until } from '../helpers/chrome.ts'
 
 // The package as npm delivers it: packed, and installed into an app made by `create`.
@@ -32,15 +33,17 @@ before(async () => {
   createApp(app)
   // Not on the registry yet, so the tarball stands in for it.
   const file = path.join(app, 'package.json')
-  const info = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const info = readJson(file)
   info.dependencies.synjs = `file:${tarball}`
-  fs.writeFileSync(file, JSON.stringify(info))
+  writeJson(file, info)
   run('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund'], app)
 })
 after(() => fs.rmSync(home, { recursive: true, force: true }))
 
 test('the packed package installs with one copy of React, and has the README and its guide', () => {
   const dir = path.join(app, 'node_modules/synjs')
+  // React is the app's: a peer of the package, found beside it, not inside it.
+  assert.deepEqual(Object.keys(readJson(path.join(dir, 'package.json')).peerDependencies).sort(), ['react', 'react-dom'])
   assert.ok(!fs.existsSync(path.join(dir, 'node_modules/react')))
   for (const file of ['README.md', 'docs/start.md']) assert.ok(fs.existsSync(path.join(dir, file)), file)
 })
@@ -53,13 +56,18 @@ test('synjs dev from the installed package renders a page and serves the browser
   try {
     await until(() => log.includes(`http://localhost:${port}`) || dev.exitCode !== null, 30000)
     assert.equal(dev.exitCode, null, log)
-    const html = await (await fetch(`http://localhost:${port}/products/1`)).text()
+    // The first visit builds the page, which can take longer than dev waits for before it sends the empty app.
+    let html = ''
+    await until(async () => (html = await fetch(`http://localhost:${port}/products/1`).then((r) => r.text(), () => '')).includes('<h1>Tea</h1>'), 30000)
     assert.match(html, /<h1>Tea<\/h1>/)
-    // The browser entry imports synjs/overlay and synjs/compile, which must resolve from node_modules.
-    const script = html.match(/<script[^>]*src="([^"]+)"/)![1]!
-    const code = await fetch(new URL(script, `http://localhost:${port}`))
-    assert.equal(code.status, 200)
-    assert.ok(!/Module not found|Cannot find|Can't resolve/.test(await code.text()))
+    // The browser code imports synjs/overlay and synjs/compile, which must resolve from node_modules, in whichever chunk.
+    const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]!)
+    assert.ok(scripts.length > 0)
+    for (const script of scripts) {
+      const code = await fetch(new URL(script, `http://localhost:${port}`))
+      assert.equal(code.status, 200, script)
+      assert.ok(!/Module not found|Cannot find|Can't resolve/.test(await code.text()), script)
+    }
   } finally {
     dev.kill()
   }

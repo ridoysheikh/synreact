@@ -72,8 +72,9 @@ try {
     console.log(`Created ${project}\nNext: ${next}npm install && npx synjs dev`)
   } else if (command === 'dev') {
     const { app } = values
+    if (values.release || values.static) throw new Error('--release and --static are for build')
     if (app !== undefined && !isApp(app)) throw new Error(usage)
-    // On a device, the Tauri dev mode shows the dev server and runs until it is stopped.
+    // The Tauri dev mode shows the dev server, and runs until it is stopped.
     if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synjs add ${app}\` first.`)
     const env = app === undefined ? {} : checkApp(project, app)
     const dev = await startDev(project, Number(values.port ?? 3000), app)

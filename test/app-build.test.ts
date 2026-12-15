@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
+import { until } from './helpers/chrome.ts'
 import { appEnvironment, tauriCommands, tauriDevCommands, tauriEntry } from '../src/app-build.ts'
 import { tree } from './helpers/files.ts'
 
@@ -73,4 +75,29 @@ test('the dev commands run the Tauri dev mode against the dev server that is alr
   assert.deepEqual(tauriDevCommands(made, 'android', 'http://localhost:3000'), [['android', 'dev', '--config', config]])
   assert.deepEqual(tauriDevCommands(tree([]), 'android', 'http://localhost:3000'), [['android', 'init', '--ci'], ['android', 'dev', '--config', config]])
   assert.deepEqual(tauriDevCommands(tree([]), 'windows', 'http://localhost:3000'), [['dev', '--config', config]])
+})
+
+test('a stopped synjs stops the Tauri CLI it started, whichever signal it got', async () => {
+  const alive = (pid: number) => {
+    try {
+      return process.kill(pid, 0)
+    } catch {
+      return false
+    }
+  }
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    const project = tree({
+      'node_modules/@tauri-apps/cli/tauri.js': "require('node:fs').writeFileSync('pid.txt', String(process.pid)); setInterval(() => {}, 1000)",
+    })
+    const runner = spawn(process.execPath, [path.join(import.meta.dirname, 'helpers/run-dev-app.ts'), project], { stdio: 'inherit' })
+    const pidFile = path.join(project, 'pid.txt')
+    await until(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8') !== '')
+    const child = Number(fs.readFileSync(pidFile, 'utf8'))
+    const exited = new Promise((resolve) => runner.on('exit', resolve))
+    runner.kill(signal)
+    await exited
+    const gone = await until(() => !alive(child), 5000)
+    if (!gone) process.kill(child, 'SIGKILL')
+    assert.ok(gone, `${signal} left the Tauri CLI running`)
+  }
 })

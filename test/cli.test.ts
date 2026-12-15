@@ -31,3 +31,12 @@ test('dev for an app needs a known platform and a Tauri project', () => {
   assert.equal(bare.status, 1)
   assert.match(bare.stderr, /synjs add android/)
 })
+
+test('dev takes neither --release nor --static, which are for a build', () => {
+  const dir = tree([])
+  for (const flag of ['--release', '--static']) {
+    const run = synjs('dev', '--app', 'android', flag, dir)
+    assert.equal(run.status, 1, flag)
+    assert.match(run.stderr, /are for build/)
+  }
+})

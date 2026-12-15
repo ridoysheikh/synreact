@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { readJson } from '../src/json.ts'
+import { readJson, writeJson } from '../src/json.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
 
@@ -30,7 +30,7 @@ export function buildPackage(out = path.join(root, 'dist')) {
   const { react, 'react-dom': reactDom, ...own } = dependencies
   const peerDependencies = { react, 'react-dom': reactDom }
   const info = { name, version, type, bin: { synjs: './cli.js' }, exports: exportsOf(exports), engines, dependencies: own, peerDependencies, devDependencies }
-  fs.writeFileSync(path.join(out, 'package.json'), `${JSON.stringify(info, null, 2)}\n`)
+  writeJson(path.join(out, 'package.json'), info)
   return out
 }
 

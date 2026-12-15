@@ -74,8 +74,20 @@ export const tauriDevCommands = (projectDir: string, platform: AppPlatform, url:
 const run = (projectDir: string, args: string[], env: Env) =>
   new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [tauriEntry(projectDir)!, ...args], { cwd: projectDir, env: { ...process.env, ...env }, stdio: 'inherit' })
+    // Told to stop, synjs stops what it started, or the build and the app would go on without it.
+    let stopped = false
+    const stop = (signal: NodeJS.Signals) => {
+      stopped = true
+      child.kill(signal)
+    }
+    const signals = ['SIGINT', 'SIGTERM'] as const
+    signals.forEach((signal) => process.on(signal, stop))
     child.on('error', reject)
-    child.on('exit', (code, signal) => (code === 0 ? resolve() : reject(new Error(`tauri ${args.join(' ')} failed (${signal ?? `exit ${code}`})`))))
+    child.on('exit', (code, signal) => {
+      signals.forEach((name) => process.off(name, stop))
+      if (code === 0 || stopped) resolve()
+      else reject(new Error(`tauri ${args.join(' ')} failed (${signal ?? `exit ${code}`})`))
+    })
   })
 
 // Checked before the web files are built, so that a missing tool does not cost a build.

@@ -21,6 +21,8 @@ export type ServerBundle = {
   listen(dir: string): unknown
   // The URLs to prerender.
   urls(): Promise<{ pattern: string; params: Params }[]>
+  // The headers of each route that do not need a request.
+  headerRules(): Promise<{ pattern: string; headers: Record<string, string>; dynamic: boolean }[]>
   // Dev only: the files it was built with.
   compiled: string[]
 }

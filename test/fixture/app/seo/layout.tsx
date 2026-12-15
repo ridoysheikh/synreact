@@ -6,6 +6,8 @@ export const meta = {
   openGraph: { siteName: 'Seo Shop' },
 }
 
+export const headers = { 'x-seo': 'layout', 'x-both': 'layout' }
+
 export default function Seo({ children }: { children: ReactNode }) {
   return <div id="seo">{children}</div>
 }

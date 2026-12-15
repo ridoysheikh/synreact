@@ -20,11 +20,15 @@ export type Meta = {
   jsonLd?: object | object[]
 }
 export type MetaContext<Data = unknown> = { data: Data; params: Params }
+export type HeadersContext<Data = unknown> = { data: Data; params: Params; url: URL }
+// Response headers: for a page, or for all the pages under a layout.
+export type HeadersExport = Record<string, string> | ((context: HeadersContext<any>) => Record<string, string>)
 export type MetaExport = Meta | ((context: MetaContext<any>) => Meta)
 export type PageModule = {
   default: ComponentType<any>
   load?: (context: LoadContext) => unknown
   meta?: MetaExport
+  headers?: HeadersExport
   // The URLs of a dynamic route that the static build renders.
   staticParams?: () => Params[] | Promise<Params[]>
 }

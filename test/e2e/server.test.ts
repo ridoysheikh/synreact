@@ -106,6 +106,16 @@ test('cookies() reads the request and sets the response, on the server and in th
   await browser.close()
 })
 
+test('headers come from layouts and pages, and the proxy comes last', async () => {
+  const parent = await get('/seo')
+  assert.equal(parent.headers.get('x-seo'), 'layout')
+  assert.equal(parent.headers.get('x-both'), 'layout')
+  const child = await get('/seo/child')
+  assert.equal(child.headers.get('x-seo'), 'layout')
+  assert.equal(child.headers.get('x-both'), 'page /seo/child')
+  assert.equal((await get('/nothing-here')).headers.get('x-seo'), null)
+})
+
 test('a static page is rendered once, and a query or a server page is not kept', async () => {
   const first = await get('/once')
   const second = await get('/once')

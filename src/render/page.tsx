@@ -3,6 +3,7 @@ import { headTags, MetaSink } from '../runtime/head.ts'
 import { createFetch } from '../runtime/load.ts'
 import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
+import { routeHeaders } from '../runtime/response-headers.ts'
 import { resolve, routeMeta, runLoad } from '../runtime/resolve.ts'
 import { Router } from '../runtime/router.tsx'
 import { NotFoundSignal, Redirect } from '../runtime/signals.ts'
@@ -24,7 +25,10 @@ export type Rendered = (
 ) & { headers?: Headers }
 
 // What a static page rendered as. Kept by URL, for a server to send again.
-export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'head' | 'payload'> & { html: string }
+export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'head' | 'payload'> & {
+  html: string
+  headers: [string, string][]
+}
 const cacheLimit = 200
 
 // `headers` are the request's. A prerender has none.
@@ -37,19 +41,29 @@ export async function renderPage(app: AppManifest, url: URL, context: Context): 
   const proxied: Pick<Proxied, 'target' | 'thrown'> & { headers?: Headers } = context.headers
     ? await runProxy(app, url, context.headers)
     : { target: url }
-  return { ...(await renderProxied(app, url, proxied, context)), headers: proxied.headers }
+  const rendered = await renderProxied(app, url, proxied, context)
+  // What the proxy sets comes last, so that it can replace the rest.
+  const headers = rendered.headers ?? new Headers()
+  for (const [name, value] of proxied.headers ?? []) {
+    if (name === 'set-cookie') headers.append(name, value)
+    else headers.set(name, value)
+  }
+  return { ...rendered, headers }
 }
 
 async function renderProxied(
   app: AppManifest,
   url: URL,
   { target, thrown: stopped }: Pick<Proxied, 'target' | 'thrown'>,
-  { apiBase, signal, headers, cache }: Context,
+  { apiBase, signal, cache }: Context,
 ): Promise<Rendered> {
   try {
     const route = await resolve(app, target)
+    const headersOf = (data: unknown) =>
+      routeHeaders([...(route.layoutModules ?? []), route.page], { data, params: route.params, url })
     if (route.mode === 'browser' && stopped === undefined) {
-      if (target.href === url.href) return { kind: 'shell', status: 200 }
+      // A page the server does not load has no headers of its own.
+      if (target.href === url.href) return { kind: 'shell', status: 200, headers: headersOf(undefined) }
       // The browser would not know where the server sent it.
       throw new Error(
         `proxy.ts rewrote ${url.pathname} to ${target.pathname}, a page that renders in the browser. ` +
@@ -59,7 +73,7 @@ async function renderProxied(
     // A static page is the same for everyone: not rewritten, no query, and not yet failed.
     const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href
     const hit = kept ? cache?.get(url.pathname) : undefined
-    if (hit) return { kind: 'page', status: 200, ...hit, body: new Response(hit.html).body! }
+    if (hit) return { kind: 'page', status: 200, ...hit, headers: new Headers(hit.headers), body: new Response(hit.html).body! }
     let needs: string | undefined
     const fetch = createFetch(apiBase, (address) => (needs = address))
     let { data, layoutData, thrown } =
@@ -95,10 +109,11 @@ async function renderProxied(
         if (kept && cache && !notFound) {
           const html = await new Response(body).text()
           if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!)
-          cache.set(url.pathname, { pattern, head, payload, html })
-          return { kind: 'page', status: 200, pattern, head, payload, body: new Response(html).body! }
+          const own = headersOf(data)
+          cache.set(url.pathname, { pattern, head, payload, html, headers: [...own] })
+          return { kind: 'page', status: 200, pattern, head, payload, headers: own, body: new Response(html).body! }
         }
-        return { kind: 'page', status: notFound ? 404 : 200, pattern, head, body, payload }
+        return { kind: 'page', status: notFound ? 404 : 200, pattern, head, body, payload, headers: headersOf(data) }
       } catch (error) {
         if (pass || !(error instanceof Redirect || error instanceof NotFoundSignal)) return failed(error)
         thrown = error

@@ -20,7 +20,7 @@ test('nginx locations match the same URLs as the router', () => {
 test('nginx serves a real file before the app', () => {
   const { nginx } = hostRules(['/files/[name]'])
   assert.match(nginx, /location \^~ \/_synjs\/ \{ try_files \$uri =404; \}/)
-  assert.match(nginx, /try_files \$uri \$1\.html \/_shell\.html;/)
+  assert.match(nginx, /try_files \$uri \$1\.html \/_shell\.html =404;/)
   assert.match(nginx, /location \/ \{ try_files \$uri =404; \}/)
 })
 
@@ -51,5 +51,21 @@ test('nginx looks for the prerendered page without the trailing slash', () => {
   assert.equal(captured('/products/[id]', '/products/7/'), '/products/7')
   assert.equal(captured('/docs/[...slug]', '/docs/a/b/'), '/docs/a/b')
   assert.equal(captured('/docs/[[...slug]]', '/docs/'), '/docs')
-  assert.match(hostRules(['/']).nginx, /try_files \/index\.html \/_shell\.html;/)
+  assert.match(hostRules(['/']).nginx, /try_files \/index\.html \/_shell\.html =404;/)
+})
+
+test('gives a host the fixed headers of a route', () => {
+  const { headers, nginx } = hostRules(['/', '/products/[id]', '/docs/[[...slug]]', '/about'], [], {
+    '/': { 'x-a': '1' },
+    '/products/[id]': { 'x-frame-options': 'DENY', 'x-note': 'say "hi"' },
+    '/docs/[[...slug]]': { 'x-b': '2' },
+    '/about': {},
+  })
+  assert.equal(
+    headers,
+    '/\n  x-a: 1\n/products/:id\n  x-frame-options: DENY\n  x-note: say "hi"\n/docs\n  x-b: 2\n/docs/*\n  x-b: 2\n',
+  )
+  assert.match(nginx, /location = \/ \{ add_header x-a "1" always; try_files/)
+  assert.match(nginx, /location ~ "[^"]+" \{ add_header x-frame-options "DENY" always; add_header x-note "say \\"hi\\"" always; try_files/)
+  assert.doesNotMatch(hostRules(['/a']).headers, /./)
 })

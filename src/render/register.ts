@@ -4,6 +4,7 @@ import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
 import { cookiesOf, provideJar, type Jar } from '../runtime/cookies.ts'
 import { runProxy } from '../runtime/proxy.ts'
+import { fixedHeaders } from '../runtime/response-headers.ts'
 import { serve } from '../serve.ts'
 import { renderPage, type Cached } from './page.tsx'
 
@@ -33,7 +34,7 @@ export function register(app: AppManifest, compiled: string[] = []) {
   const kept = new Map<string, Cached>()
   const listen = (dir: string) =>
     serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings() })
-  Object.assign(globalThis, { __synjs: { render, target, listen, urls: () => knownUrls(app), compiled } })
+  Object.assign(globalThis, { __synjs: { render, target, listen, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.
@@ -50,4 +51,14 @@ async function knownUrls(app: AppManifest) {
     }
   }
   return urls
+}
+
+// The fixed headers of each route, for an export to give a host.
+async function fixedRules(app: AppManifest) {
+  const rules: { pattern: string; headers: Record<string, string>; dynamic: boolean }[] = []
+  for (const { pattern, page, layouts } of app.routes) {
+    const modules = [...(await Promise.all(layouts.map((load) => load()))), await page()]
+    rules.push({ pattern, ...fixedHeaders(modules) })
+  }
+  return rules
 }

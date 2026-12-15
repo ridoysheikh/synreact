@@ -12,6 +12,7 @@ import { loadServer } from './load-server.ts'
 import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
 import { scanRoutes, type Scan } from './routes/scan.ts'
+import type { ServerBundle } from './serve.ts'
 
 export type Target = { static: true } | { server: true } | { app: Exclude<Platform, 'web'> }
 
@@ -75,10 +76,15 @@ function readAssets(assetDir: string, scan: Scan, rootDir: string) {
   return routeAssets(stats, code.map((f) => fs.readFileSync(path.join(assetDir, f), 'utf8')), scan, rootDir)
 }
 
-function writeHostFiles(out: string, patterns: string[], shell: string) {
+type HeaderRules = Awaited<ReturnType<ServerBundle['headerRules']>>
+
+function writeHostFiles(out: string, patterns: string[], shell: string, headerRules: HeaderRules) {
   const files = fs.readdirSync(out, { recursive: true, encoding: 'utf8' })
-    .filter((f) => f !== '_redirects' && fs.statSync(path.join(out, f)).isFile())
-  const { nginx, redirects, hiding } = hostRules(patterns, files.map((f) => f.split(path.sep).join('/')))
+    .filter((f) => f !== '_redirects' && f !== '_headers' && fs.statSync(path.join(out, f)).isFile())
+  const rules = Object.fromEntries(headerRules.map(({ pattern, headers }) => [pattern, headers]))
+  const { nginx, redirects, headers, hiding } = hostRules(patterns, files.map((f) => f.split(path.sep).join('/')), rules)
+  for (const { pattern, dynamic } of headerRules)
+    if (dynamic) console.log(`${pattern}: headers is a function, which a host cannot send. Only its fixed headers are in _headers and nginx.conf.`)
   for (const pattern of hiding)
     console.log(`${pattern}: no _redirects rule, as it would hide built files. Static hosts serve 404.html, with status 404, for its other addresses.`)
   fs.writeFileSync(path.join(out, '_shell.html'), shell)
@@ -87,6 +93,11 @@ function writeHostFiles(out: string, patterns: string[], shell: string) {
   const file = path.join(out, '_redirects')
   const own = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\n?$/, '\n') : ''
   fs.writeFileSync(file, own + redirects)
+  if (headers) {
+    const ownHeaders = path.join(out, '_headers')
+    const first = fs.existsSync(ownHeaders) ? fs.readFileSync(ownHeaders, 'utf8').replace(/\n?$/, '\n\n') : ''
+    fs.writeFileSync(ownHeaders, first + headers)
+  }
   // Beside the site, so that the host does not serve its own config.
   fs.writeFileSync(path.join(out, '../nginx.conf'), nginx)
 }
@@ -163,12 +174,13 @@ export async function buildSite(projectDir: string, target: Target) {
   if (kind === 'static') {
     // The bundle is CommonJS, also inside an ESM project.
     fs.writeFileSync(path.join(scratch, 'package.json'), '{"type":"commonjs"}')
-    await prerender(loadServer(scratch), out, rendered!).catch((error) => {
+    const bundle = loadServer(scratch)
+    await prerender(bundle, out, rendered!).catch((error) => {
       // Not left half written, where it could be deployed.
       fs.rmSync(out, { recursive: true, force: true })
       throw error
     })
-    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell)
+    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell, await bundle.headerRules())
     fs.rmSync(scratch, { recursive: true, force: true })
   }
   const index = path.join(out, 'index.html')

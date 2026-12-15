@@ -28,6 +28,9 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   assert.match(redirects, /^\/missing \/_shell\.html 200$/m)
   // An export has no server, so a page that would render on one is left to the browser.
   assert.match(redirects, /^\/server \/_shell\.html 200$/m)
+  // A host gets the fixed headers. The child's function needs a request, so only the layout's are there.
+  assert.match(read('_headers'), /^\/seo\n {2}x-seo: layout\n {2}x-both: layout\n\/seo\/child\n {2}x-seo: layout\n {2}x-both: layout\n/m)
+  assert.match(read('../nginx.conf'), /add_header x-seo "layout" always;/)
 })
 
 test('a failing load stops the build, and no half-written site is left', async () => {

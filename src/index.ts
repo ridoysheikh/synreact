@@ -2,7 +2,7 @@ import type { Params } from './routes/match.ts'
 
 export type { Config, Platform } from './config.ts'
 export type { Params } from './routes/match.ts'
-export type { LoadContext, Meta, MetaContext, MetaExport, ProxyContext } from './runtime/manifest.ts'
+export type { HeadersContext, HeadersExport, LoadContext, Meta, MetaContext, MetaExport, ProxyContext } from './runtime/manifest.ts'
 export { cookies, type CookieOptions, type Cookies } from './runtime/cookies.ts'
 export { Head, useMeta } from './runtime/head.ts'
 export { notFound, redirect, rewrite } from './runtime/signals.ts'

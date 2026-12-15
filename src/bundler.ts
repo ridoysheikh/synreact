@@ -41,7 +41,8 @@ function options({ outDir, platform = 'web', apiBase = '', images, dev = false, 
         server: {
           entry: [{ name: 'server', import: `./${entryFile(dev, 'server')}` }],
           output: { path: serverDir },
-          ...(dev && { externals: Object.fromEntries(nodeModules.map((name) => [name, `commonjs ${name}`])) }),
+          // sharp is native code, which cannot be bundled.
+          externals: Object.fromEntries(['sharp', ...(dev ? nodeModules : [])].map((name) => [name, `commonjs ${name}`])),
         },
       }),
       output: { path: outDir, publicPath, clean: true },

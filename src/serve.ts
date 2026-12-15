@@ -5,6 +5,8 @@ import { pipeline, Readable } from 'node:stream'
 import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
 import { htmlPage, htmlParts } from './html.ts'
+import { imageHandler } from './images/resize.ts'
+import type { ImageSettings } from './images/url.ts'
 import type { Rendered } from './render/page.tsx'
 import type { Params } from './routes/match.ts'
 import { payloadTag } from './render/payload.ts'
@@ -137,7 +139,9 @@ export function renderedPage(render: Render, assets: Assets, timeout: number) {
   }
 }
 
-export async function serve(dir: string, render: Render, answer?: ServerBundle['answer']) {
+type ServeOptions = { answer?: ServerBundle['answer']; images?: Pick<ImageSettings, 'hosts' | 'quality'> }
+
+export async function serve(dir: string, render: Render, { answer, images }: ServeOptions = {}) {
   // A burst of requests would else grow V8's young space, a third more memory at the peak.
   v8.setFlagsFromString('--semi-space-growth-factor=1')
   const assets: Assets = JSON.parse(fs.readFileSync(path.join(dir, 'assets.json'), 'utf8'))
@@ -148,6 +152,12 @@ export async function serve(dir: string, render: Render, answer?: ServerBundle['
     port: Number(process.env.PORT ?? 3000),
     host,
     immutable: true,
+    image: imageHandler({
+      roots: [path.join(dir, 'static')],
+      cacheDir: path.join(dir, 'image-cache'),
+      hosts: images?.hosts ?? [],
+      quality: images?.quality,
+    }),
     page: (req, res) => (answer && isAsk(req) ? proxyAnswer(answer, loadTimeout()) : rendered)(req, res),
   })
   console.log(`http://${host === '0.0.0.0' ? 'localhost' : host}:${server.port}`)

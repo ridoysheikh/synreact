@@ -2,7 +2,7 @@ import type { CSSProperties, ImgHTMLAttributes } from 'react'
 import { publicPath } from '../paths.ts'
 
 export const widths = [96, 256, 384, 640, 828, 1080, 1280, 1920, 2560, 3840]
-const widest = widths.at(-1)!
+export const widest = widths.at(-1)!
 export const defaultQuality = 75
 
 // Where a server resizes, and where a build puts what it has resized.
@@ -47,6 +47,14 @@ export function candidates(own?: number): { size: Size; width: number }[] {
   if (own === undefined) return [...below, { size: widest, width: widest }]
   return [...below, own <= widest ? { size: 'full', width: own } : { size: widest, width: widest }]
 }
+
+// What the build was told, the same in the server and browser bundles.
+export const builtSettings = (): ImageSettings => ({
+  mode: process.env.SYNJS_IMAGE_MODE === 'static' ? 'static' : 'server',
+  hosts: JSON.parse(process.env.SYNJS_IMAGE_HOSTS || '[]'),
+  files: JSON.parse(process.env.SYNJS_IMAGES || '{}'),
+  quality: Number(process.env.SYNJS_IMAGE_QUALITY) || undefined,
+})
 
 const warned = new Set<string>()
 

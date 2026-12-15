@@ -1,5 +1,6 @@
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
+import { builtSettings } from '../images/url.ts'
 import { answerProxy, runProxy } from '../runtime/proxy.ts'
 import { serve } from '../serve.ts'
 import { renderPage } from './page.tsx'
@@ -11,7 +12,7 @@ export function register(app: AppManifest, compiled: string[] = []) {
   // Dev asks, so as to build the page a rewrite leads to.
   const target = async (url: URL, headers: Headers) => (await runProxy(app, url, headers)).target
   const answer = (url: URL, headers: Headers) => answerProxy(app, url, headers)
-  const listen = (dir: string) => serve(dir, render, answer)
+  const listen = (dir: string) => serve(dir, render, { answer, images: builtSettings() })
   Object.assign(globalThis, { __synjs: { render, target, answer, listen, urls: () => knownUrls(app), compiled } })
 }
 

@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import sharp from 'sharp'
+import { imageHandler, queue } from '../src/images/resize.ts'
+import { startServer } from '../src/server.ts'
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-resize-'))
+const root = path.join(dir, 'site')
+const cacheDir = path.join(dir, 'cache')
+const png = (width: number, colour = '#c33') =>
+  sharp({ create: { width, height: width / 2, channels: 3, background: colour } }).png().toBuffer()
+
+let server: Awaited<ReturnType<typeof startServer>>
+let remote: http.Server
+let remoteOrigin: string
+const asked: string[] = []
+
+before(async () => {
+  fs.mkdirSync(root)
+  fs.writeFileSync(path.join(dir, 'secret.png'), await png(100))
+  fs.writeFileSync(path.join(root, 'a photo.png'), await png(600))
+  fs.writeFileSync(path.join(root, 'notes.txt'), 'private')
+  fs.writeFileSync(path.join(root, 'vector.png'), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
+
+  const body = await png(400)
+  remote = http.createServer((req, res) => {
+    asked.push(req.url!)
+    if (req.url === '/away') return res.writeHead(302, { location: 'http://localhost:1/x.png' }).end()
+    if (req.url === '/moved') return res.writeHead(302, { location: '/ok.png' }).end()
+    if (req.url === '/huge') return res.end(Buffer.alloc(21 * 1024 * 1024))
+    res.end(body)
+  })
+  await new Promise<void>((done) => remote.listen(0, '127.0.0.1', done))
+  remoteOrigin = `http://127.0.0.1:${(remote.address() as { port: number }).port}`
+  server = await startServer({ dir: root, image: imageHandler({ roots: [root], hosts: ['127.0.0.1'], cacheDir }) })
+})
+after(() => {
+  server.close()
+  remote.close()
+  fs.rmSync(dir, { recursive: true })
+})
+
+const get = (url: string, w: string | number = 256) =>
+  fetch(`http://localhost:${server.port}/_synjs/image?url=${encodeURIComponent(url)}&w=${w}`)
+const widthOf = async (response: Response) => (await sharp(Buffer.from(await response.arrayBuffer())).metadata()).width
+
+test('resizes a local image to WebP, never larger than it is', async () => {
+  const small = await get('/a%20photo.png')
+  assert.equal(small.status, 200)
+  assert.equal(small.headers.get('content-type'), 'image/webp')
+  assert.equal(await widthOf(small), 256)
+  assert.equal(await widthOf(await get('/a photo.png', 'full')), 600)
+  assert.equal(await widthOf(await get('/a photo.png', 1920)), 600)
+})
+
+test('keeps what it made, until the image changes', async () => {
+  const made = () => fs.readdirSync(cacheDir).length
+  await get('/a photo.png', 96)
+  const count = made()
+  await get('/a photo.png', 96)
+  assert.equal(made(), count)
+  fs.writeFileSync(path.join(root, 'a photo.png'), await png(80))
+  assert.equal(await widthOf(await get('/a photo.png', 96)), 80)
+})
+
+test('refuses what it must not read or make', async () => {
+  const status = async (url: string, w?: number | string) => (await get(url, w)).status
+  assert.equal(await status('/a photo.png', 300), 400)
+  assert.equal(await status(''), 400)
+  assert.equal(await status('notes.png'), 400)
+  assert.equal(await status('/notes.txt'), 400)
+  assert.equal(await status('/../secret.png'), 404)
+  assert.equal(await status('/%2e%2e%2fsecret.png'), 404)
+  assert.equal(await status('/absent.png'), 404)
+  // Only the formats it offers to resize reach the decoder.
+  assert.equal(await status('/vector.png'), 415)
+  assert.equal(await status('http://localhost:1/a.png'), 403)
+  assert.equal(await status('file:///etc/passwd.png'), 400)
+})
+
+test('reads from an allowed host, checking each redirect and the size', async () => {
+  assert.equal(await widthOf(await get(`${remoteOrigin}/ok.png`)), 256)
+  asked.length = 0
+  assert.equal((await get(`${remoteOrigin}/ok.png`)).status, 200)
+  assert.deepEqual(asked, [], 'kept for a day')
+  assert.equal((await get(`${remoteOrigin}/moved`)).status, 200)
+  assert.equal((await get(`${remoteOrigin}/away`)).status, 403)
+  assert.equal((await get(`${remoteOrigin}/huge`)).status, 413)
+})
+
+test('drops the oldest when the cache is full', async () => {
+  const small = path.join(dir, 'small-cache')
+  const handle = imageHandler({ roots: [root], hosts: [], cacheDir: small, cacheLimit: 300 })
+  const other = await startServer({ dir: root, image: handle })
+  fs.writeFileSync(path.join(root, 'b.png'), await png(2000, '#3c3'))
+  for (const w of [96, 256, 384, 640, 828])
+    await fetch(`http://localhost:${other.port}/_synjs/image?url=%2Fb.png&w=${w}`).then((r) => r.arrayBuffer())
+  other.close()
+  const bytes = fs.readdirSync(small).reduce((sum, f) => sum + fs.statSync(path.join(small, f)).size, 0)
+  assert.ok(bytes <= 300, `${bytes} bytes kept`)
+})
+
+test('runs a few at once, lets some wait, and turns the rest away', async () => {
+  const run = queue(2, 1)
+  let running = 0
+  let most = 0
+  const work = async () => {
+    most = Math.max(most, ++running)
+    await new Promise((done) => setTimeout(done, 20))
+    running--
+  }
+  const results = await Promise.allSettled([run(work), run(work), run(work), run(work)])
+  assert.deepEqual(results.map((r) => r.status), ['fulfilled', 'fulfilled', 'fulfilled', 'rejected'])
+  assert.equal(most, 2)
+  await run(work)
+})

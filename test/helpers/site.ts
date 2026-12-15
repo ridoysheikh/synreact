@@ -8,7 +8,8 @@ export const text = (selector: string) => `document.querySelector('${selector}')
 export const click = (selector: string) => `document.querySelector('${selector}').click()`
 
 // Server HTML shows before React has taken it over; clicks before then are the browser's own.
-export const hydrated = `Object.keys(document.querySelector('#root > *') ?? {}).some((key) => key.startsWith('__react'))`
+// Not only the first child: React puts its preload links before the page.
+export const hydrated = `[...document.querySelectorAll('#root > *')].some((el) => Object.keys(el).some((key) => key.startsWith('__react')))`
 
 export async function openSite(dir: string, broken?: (file: string) => boolean) {
   const server = await serveAll(dir, broken)

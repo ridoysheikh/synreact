@@ -3,6 +3,7 @@ import http from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
 import { pipeline } from 'node:stream'
+import { imagePath } from './images/url.ts'
 import { publicPath } from './paths.ts'
 import { matchRoute } from './routes/match.ts'
 
@@ -14,11 +15,27 @@ const types: Record<string, string> = {
   '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff',
 }
 
-export type ServerOptions = {
+export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => unknown
+
+const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()
+
+// The file in `root`, a full path, that a URL path names.
+export function fileIn(root: string, pathname: string) {
+  try {
+    const file = path.join(root, decodeURIComponent(pathname))
+    return file.startsWith(root + path.sep) && isFile(file) ? file : undefined
+  } catch {
+    return undefined
+  }
+}
+
+type ServerOptions = {
   dir: string
   patterns?: string[] | (() => string[])
   // Answers what is not a file, in place of the pages built for `patterns`.
-  page?: (req: http.IncomingMessage, res: http.ServerResponse) => unknown
+  page?: Handler
+  // Resizes images, where there is a server to.
+  image?: Handler
   port?: number
   host?: string
   // Names under the public path change with their content.
@@ -28,19 +45,10 @@ export type ServerOptions = {
 }
 
 export async function startServer(options: ServerOptions) {
-  const { dir, patterns = [], page, port = 0, host = 'localhost', immutable, dev } = options
+  const { dir, patterns = [], page, image, port = 0, host = 'localhost', immutable, dev } = options
   const root = path.resolve(dir)
 
-  const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()
-
-  function fileFor(pathname: string) {
-    try {
-      const file = path.join(root, decodeURIComponent(pathname))
-      return file.startsWith(root + path.sep) && isFile(file) ? file : undefined
-    } catch {
-      return undefined
-    }
-  }
+  const fileFor = (pathname: string) => fileIn(root, pathname)
 
   function send(res: http.ServerResponse, status: number, file: string) {
     if (!isFile(file)) return res.writeHead(404).end()
@@ -56,14 +64,25 @@ export async function startServer(options: ServerOptions) {
     request.on('error', () => res.writeHead(502).end())
   }
 
+  function handle(handler: Handler, req: http.IncomingMessage, res: http.ServerResponse) {
+    // Unhandled, a failure here would end the process.
+    void (async () => handler(req, res))().catch((error) => {
+      console.error(`${req.url}:`, error)
+      if (res.headersSent) return res.destroy()
+      res.writeHead(500).end()
+    })
+  }
+
   const server = http.createServer((req, res) => {
     const [pathname = '/', query] = req.url!.split('?')
     if (dev && pathname === `${publicPath}compile` && req.method === 'POST') {
       dev.compile(new URLSearchParams(query).get('file') ?? '')
       return res.writeHead(204).end()
     }
+    const reads = req.method === 'GET' || req.method === 'HEAD'
+    if (image && reads && pathname === imagePath) return handle(image, req, res)
     if (dev && pathname.startsWith(publicPath)) return forward(req, res, dev.upstream)
-    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
+    if (!reads) return res.writeHead(405).end()
     const file = fileFor(pathname)
     if (file) {
       if (immutable && pathname.startsWith(publicPath)) res.setHeader('cache-control', 'public, max-age=31536000, immutable')
@@ -71,14 +90,7 @@ export async function startServer(options: ServerOptions) {
     }
     // A missing asset must not be answered by a route, or an old tab runs a page as a script.
     if (pathname.startsWith(publicPath)) return send(res, 404, path.join(root, '404.html'))
-    if (page) {
-      // Unhandled, a failure here would end the process.
-      return void (async () => page(req, res))().catch((error) => {
-        console.error(`${req.url}:`, error)
-        if (res.headersSent) return res.destroy()
-        res.writeHead(500).end()
-      })
-    }
+    if (page) return handle(page, req, res)
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
     if (!known) return send(res, 404, path.join(root, '404.html'))
     // As on a static host: the prerendered page, or else the shell.

@@ -5,7 +5,7 @@ import { buildBundle, entryFile } from './bundler.ts'
 import { loadConfig, publicPath, type Config, type Platform } from './config.ts'
 import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
-import type { ImageSettings } from './images/url.ts'
+import { resizable, type ImageSettings } from './images/url.ts'
 import { loadServer } from './load-server.ts'
 import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
@@ -25,6 +25,23 @@ const proxyNames = (name: 'proxy' | 'proxy.server') => [`${name}.ts`, `${name}.t
 const proxyFile = (projectDir: string, name: 'proxy' | 'proxy.server') =>
   proxyNames(name).map((file) => path.join(projectDir, file)).find((f) => fs.existsSync(f))
 export const isProxyFile = (name: string) => [...proxyNames('proxy'), ...proxyNames('proxy.server')].includes(name)
+
+// A package and what it needs, as installed, so that a folder runs on its own.
+function copyPackage(name: string, from: string, into: string, done = new Set<string>()) {
+  let above = from
+  while (!fs.existsSync(path.join(above, 'node_modules', name, 'package.json'))) {
+    // Those for other systems are not installed.
+    if (above === path.dirname(above)) return
+    above = path.dirname(above)
+  }
+  const dir = path.join(above, 'node_modules', name)
+  if (done.has(name)) return
+  done.add(name)
+  fs.cpSync(dir, path.join(into, name), { recursive: true, dereference: true })
+  const { dependencies, optionalDependencies } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+  for (const needed of Object.keys({ ...dependencies, ...optionalDependencies }))
+    copyPackage(needed, fs.realpathSync(dir), into, done)
+}
 
 export const imageSettings = ({ images }: Config, mode: ImageSettings['mode']): ImageSettings => ({
   mode,
@@ -120,6 +137,9 @@ export async function buildSite(projectDir: string, target: Target) {
   fs.rmSync(path.join(assets, 'stats.json'))
   if (kind === 'server') {
     writeServerFiles(out, rendered!)
+    // Native, so not in the bundle. Without an image to resize, not in the folder either.
+    if (images.hosts.length || fs.readdirSync(site, { recursive: true, encoding: 'utf8' }).some(resizable))
+      copyPackage('sharp', import.meta.dirname, path.join(out, 'node_modules'))
     return out
   }
   const shell = htmlPage(files)

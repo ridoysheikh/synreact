@@ -8,6 +8,7 @@ import { findRoot, imageSettings, isProxyFile, readStats, writeEntry } from './b
 import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath } from './config.ts'
 import { htmlPage } from './html.ts'
+import { imageHandler } from './images/resize.ts'
 import { loadServer } from './load-server.ts'
 import { specifierFor } from './routes/generate.ts'
 import { matchRoute } from './routes/match.ts'
@@ -126,6 +127,13 @@ export async function startDev(projectDir: string, port = 0) {
   const httpServer = await startServer({
     dir: path.join(projectDir, 'public'),
     page,
+    // Imported images are among the built files.
+    image: imageHandler({
+      roots: [path.join(projectDir, 'public'), devDir],
+      cacheDir: path.join(devDir, 'image-cache'),
+      hosts: images.hosts,
+      quality: images.quality,
+    }),
     port,
     dev: { upstream: bundler.port, compile },
   }).catch(async (error) => {

@@ -2,7 +2,7 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
   type AnchorHTMLAttributes, type ReactNode,
 } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import type { Params } from '../routes/match.ts'
 import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
@@ -52,6 +52,8 @@ function Router({ app }: { app: AppManifest }) {
   const positions = useRef(new Map<string, number>())
   const entry = useRef<string>(history.state?.key ?? newKey())
   const scroll = useRef<Scroll>(null)
+  // Kept until the page shows, as a new manifest can restart the navigation.
+  const wanted = useRef<Scroll>(undefined)
   const renders = useRef(0)
   const redirects = useRef(0)
 
@@ -60,6 +62,7 @@ function Router({ app }: { app: AppManifest }) {
     const controller = (request.current = new AbortController())
     const { signal } = controller
     current.current = url
+    wanted.current = position
     const id = ++renders.current
     const route = await resolve(appRef.current, url)
     if (signal.aborted) return
@@ -85,6 +88,7 @@ function Router({ app }: { app: AppManifest }) {
     }
     redirects.current = 0
     scroll.current = position ?? null
+    wanted.current = undefined
     setView({ ...route, url, id, data, thrown })
   }, [])
 
@@ -117,9 +121,11 @@ function Router({ app }: { app: AppManifest }) {
       else if (y !== undefined) scrollTo(0, y)
     }
     addEventListener('popstate', onPop)
-    void show(current.current)
     return () => removeEventListener('popstate', onPop)
   }, [show])
+
+  // Also runs when the dev server changes the routes.
+  useEffect(() => void show(current.current, wanted.current), [app, show])
 
   useLayoutEffect(() => {
     const target = scroll.current
@@ -171,7 +177,10 @@ function Router({ app }: { app: AppManifest }) {
 }
 
 export function start(app: AppManifest) {
-  createRoot(document.getElementById('root')!).render(<Router app={app} />)
+  // The dev server runs the entry again when routes change.
+  const page = window as { synjsRoot?: Root }
+  page.synjsRoot ??= createRoot(document.getElementById('root')!)
+  page.synjsRoot.render(<Router app={app} />)
 }
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

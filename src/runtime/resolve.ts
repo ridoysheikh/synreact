@@ -49,6 +49,8 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
 
 export function preload(app: AppManifest, url: URL) {
   const route = find(app, url)?.route
+  // Not in dev, where it would compile a page the user may never open.
+  if (process.env.NODE_ENV === 'development') return
   // A failed preload is left for the navigation to report.
   if (route) void Promise.all([route.page(), components(route.layouts)]).catch(() => {})
 }

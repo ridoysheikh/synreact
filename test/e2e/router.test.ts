@@ -87,3 +87,14 @@ test('focusing a link loads its page code without leaving', async () => {
   assert.ok(await until(() => page.requests.length > before, 5000))
   await page.see('location.pathname', '/')
 })
+
+test('Tailwind and CSS Modules style pages, each page loading its own', async () => {
+  const style = (property: string) => `getComputedStyle(document.querySelector('h1')).${property}`
+  const page = await visit('/')
+  await page.see(style('fontSize'), '30px')
+  const sheets = 'document.styleSheets.length'
+  assert.equal(await page.run(sheets), 1)
+  await page.run(click('a[href="/products/7"]'))
+  await page.see(style('color'), 'rgb(200, 0, 100)')
+  assert.equal(await page.run(sheets), 2)
+})

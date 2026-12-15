@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const publicPath = '/_synjs/'
+export { publicPath } from './paths.ts'
 export type Platform = 'web' | 'android' | 'ios' | 'windows'
 export type Config = { apiBase?: string }
 

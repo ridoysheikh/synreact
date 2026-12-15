@@ -17,12 +17,12 @@ export function findRoot(dir: string): string {
   return findRoot(parent)
 }
 
-export function writeEntry(projectDir: string) {
+export function writeEntry(projectDir: string, seen?: ReadonlySet<string>) {
   const appDir = path.join(projectDir, 'app')
   if (!fs.existsSync(appDir)) throw new Error(`No app/ folder in ${projectDir}`)
-  const file = path.join(projectDir, entryFile)
+  const file = path.join(projectDir, entryFile(seen !== undefined))
   const scan = scanRoutes(appDir)
-  const source = generateEntry(scan, path.dirname(file))
+  const source = generateEntry(scan, path.dirname(file), seen)
   // Writing unchanged text would trigger a needless rebuild.
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) {
     fs.mkdirSync(path.dirname(file), { recursive: true })

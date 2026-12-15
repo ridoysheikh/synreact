@@ -1,10 +1,12 @@
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { buildSite, type Target } from './build.ts'
+import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
 import { startServer } from './server.ts'
 
-const usage = `Usage: synjs build (--static | --app android|ios|windows) [folder]
+const usage = `Usage: synjs dev [--port 3000] [folder]
+       synjs build (--static | --app android|ios|windows) [folder]
        synjs preview [--port 4000] [folder]`
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -30,6 +32,9 @@ try {
   if (command === 'build') {
     console.log(`Built ${await buildSite(project, target())}`)
     process.exit(0)
+  } else if (command === 'dev') {
+    const dev = await startDev(project, Number(values.port ?? 3000))
+    console.log(`http://localhost:${dev.port}`)
   } else if (command === 'preview') await preview()
   else throw new Error(usage)
 } catch (error) {

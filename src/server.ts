@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import http from 'node:http'
+import net from 'node:net'
 import path from 'node:path'
+import { publicPath } from './config.ts'
 import { matchRoute } from './routes/match.ts'
 
 const types: Record<string, string> = {
@@ -9,9 +11,15 @@ const types: Record<string, string> = {
   '.txt': 'text/plain', '.webp': 'image/webp', '.woff2': 'font/woff2',
 }
 
-export type ServerOptions = { dir: string; patterns: string[]; port?: number }
+export type ServerOptions = {
+  dir: string
+  patterns: string[] | (() => string[])
+  port?: number
+  // In dev, assets and the reload socket come from the bundler, and pages are generated.
+  dev?: { upstream: number; html(): string; compile(file: string): void }
+}
 
-export async function startServer({ dir, patterns, port = 0 }: ServerOptions) {
+export async function startServer({ dir, patterns, port = 0, dev }: ServerOptions) {
   const root = path.resolve(dir)
 
   const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()
@@ -31,18 +39,54 @@ export async function startServer({ dir, patterns, port = 0 }: ServerOptions) {
     fs.createReadStream(file).pipe(res)
   }
 
+  function forward(req: http.IncomingMessage, res: http.ServerResponse, upstream: number) {
+    const request = http.get({ host: 'localhost', port: upstream, path: req.url, headers: req.headers }, (up) => {
+      res.writeHead(up.statusCode!, up.headers)
+      up.pipe(res)
+    })
+    request.on('error', () => res.writeHead(502).end())
+  }
+
   const server = http.createServer((req, res) => {
-    const pathname = req.url!.split('?')[0]!
+    const [pathname = '/', query] = req.url!.split('?')
+    if (dev && pathname === `${publicPath}compile` && req.method === 'POST') {
+      dev.compile(new URLSearchParams(query).get('file') ?? '')
+      return res.writeHead(204).end()
+    }
+    if (dev && pathname.startsWith(publicPath)) return forward(req, res, dev.upstream)
     const file = fileFor(pathname)
-    if (file) send(res, 200, file)
-    else if (matchRoute(patterns, pathname)) send(res, 200, path.join(root, 'index.html'))
-    else send(res, 404, path.join(root, '404.html'))
+    if (file) return send(res, 200, file)
+    const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
+    const status = known ? 200 : 404
+    if (dev) return res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(dev.html())
+    send(res, status, path.join(root, known ? 'index.html' : '404.html'))
   })
+
+  const sockets = new Set<net.Socket>()
+  if (dev) {
+    server.on('upgrade', (req, socket, head) => {
+      const up = net.connect(dev.upstream, 'localhost', () => {
+        const headers = req.rawHeaders.map((v, i) => (i % 2 ? `${v}\r\n` : `${v}: `)).join('')
+        up.write(`GET ${req.url} HTTP/1.1\r\n${headers}\r\n`)
+        up.write(head)
+        socket.pipe(up).pipe(socket)
+      })
+      for (const end of [socket as net.Socket, up]) {
+        sockets.add(end)
+        end.on('error', () => end.destroy())
+        end.on('close', () => sockets.delete(end))
+      }
+    })
+  }
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(port, 'localhost', resolve)
   })
-  const close = () => void server.close()
+  const close = () => {
+    sockets.forEach((socket) => socket.destroy())
+    server.close()
+    server.closeAllConnections()
+  }
   return { port: (server.address() as { port: number }).port, close }
 }

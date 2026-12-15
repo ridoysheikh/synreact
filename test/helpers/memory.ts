@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { sleep, startChrome, until } from './chrome.ts'
 
-// Usage: node checks/memory.ts <dir> <command> [args...]. The command must print its URL.
+// Usage: node test/helpers/memory.ts <dir> <command> [args...]. The command must print its URL.
 const [dir, command, ...args] = process.argv.slice(2) as [string, string, ...string[]]
 const page = path.join(dir, 'app/page.tsx')
 const original = fs.readFileSync(page, 'utf8')
@@ -44,8 +44,12 @@ try {
   const heading = `document.querySelector('h1')?.textContent`
   const home = await chrome.open(`${origin}/`)
   await until(async () => Boolean(await home.run(heading)), 60000)
-  const product = await chrome.open(`${origin}/products/7`)
-  await until(async () => String(await product.run(heading)).includes('PRODUCT_PAGE'), 60000)
+  // One at a time, so that the peak is not a matter of how many open at once.
+  for (const url of (process.env.PAGES ?? '/products/7').split(',')) {
+    const other = await chrome.open(origin + url)
+    if (!(await until(async () => Boolean(await other.run(heading)), 60000))) throw new Error(`${url} did not render`)
+    await other.close()
+  }
   await sleep(5000)
   const visited = memory()
 

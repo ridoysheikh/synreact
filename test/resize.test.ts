@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import sharp from 'sharp'
-import { imageHandler, queue } from '../src/images/resize.ts'
+import { diskCache, imageHandler, queue } from '../src/images/resize.ts'
 import { startServer } from '../src/server.ts'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-resize-'))
@@ -24,6 +24,11 @@ before(async () => {
   fs.writeFileSync(path.join(dir, 'secret.png'), await png(100))
   fs.writeFileSync(path.join(root, 'a photo.png'), await png(600))
   fs.writeFileSync(path.join(root, 'notes.txt'), 'private')
+  fs.mkdirSync(path.join(root, '_synjs'))
+  fs.writeFileSync(path.join(root, '_synjs/built.1a2b.png'), await png(300))
+  const frame = (colour: string) => png(64, colour)
+  const frames = [await frame('#f00'), await frame('#0f0'), await frame('#00f')]
+  fs.writeFileSync(path.join(root, 'anim.webp'), await sharp(frames, { join: { animated: true } }).webp({ loop: 0, delay: [100, 100, 100] }).toBuffer())
   fs.writeFileSync(path.join(root, 'vector.png'), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
 
   const body = await png(400)
@@ -126,4 +131,49 @@ test('runs a few at once, lets some wait, and turns the rest away', async () => 
   assert.deepEqual(results.map((r) => r.status), ['fulfilled', 'fulfilled', 'fulfilled', 'rejected'])
   assert.equal(most, 2)
   await run(work)
+})
+
+test('lets a browser ask again, and a changed image is never taken from a copy', async () => {
+  const first = await get('/a photo.png')
+  const tag = first.headers.get('etag')!
+  assert.ok(tag)
+  assert.equal(first.headers.get('cache-control'), 'no-cache')
+  const again = await fetch(`http://localhost:${server.port}/_synjs/image?url=%2Fa%20photo.png&w=256`, { headers: { 'if-none-match': tag } })
+  assert.equal(again.status, 304)
+  fs.writeFileSync(path.join(root, 'a photo.png'), await png(90))
+  const changed = await fetch(`http://localhost:${server.port}/_synjs/image?url=%2Fa%20photo.png&w=256`, { headers: { 'if-none-match': tag } })
+  assert.equal(changed.status, 200)
+  assert.notEqual(changed.headers.get('etag'), tag)
+  // A name under the public path changes with its content.
+  assert.match((await get('/_synjs/built.1a2b.png')).headers.get('cache-control')!, /immutable/)
+})
+
+test('an image it cannot resize is left to the browser as it is', async () => {
+  const small = await startServer({ dir: root, image: imageHandler({ roots: [root], hosts: [], cacheDir: path.join(dir, 'limit-cache'), maxPixels: 100 }) })
+  const ask = (url: string) =>
+    fetch(`http://localhost:${small.port}/_synjs/image?url=${encodeURIComponent(url)}&w=96`, { redirect: 'manual' })
+  try {
+    const big = await ask('/a photo.png')
+    assert.equal(big.status, 307)
+    assert.equal(big.headers.get('location'), '/a%20photo.png')
+    // Several frames would become one.
+    assert.equal((await ask('/anim.webp')).headers.get('location'), '/anim.webp')
+    // And again, without being looked at again.
+    assert.equal((await ask('/a photo.png')).status, 307)
+  } finally {
+    small.close()
+  }
+})
+
+test('goes by the name of the file, not by what follows it in the address', async () => {
+  assert.equal((await get('/notes.txt#.png')).status, 400)
+})
+
+test('keeps a count of the cache that stays right when a file is made again', () => {
+  const small = path.join(dir, 'counted')
+  const cache = diskCache(small, 300)
+  for (let i = 0; i < 20; i++) cache.write('same.webp', Buffer.alloc(100))
+  cache.write('other.webp', Buffer.alloc(100))
+  assert.deepEqual(fs.readdirSync(small).sort(), ['other.webp', 'same.webp'])
+  assert.deepEqual(fs.readdirSync(small).filter((f) => f.endsWith('.tmp')), [])
 })

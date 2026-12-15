@@ -10,7 +10,8 @@ export const imagePath = `${publicPath}image`
 export const variantPath = `${publicPath}img/`
 
 export type Size = number | 'full'
-export type StaticImage = { src: string; width: number; height: number }
+// An imported image. `unoptimized` is one that resizing would harm, such as an animation.
+export type StaticImage = { src: string; width: number; height: number; unoptimized?: true }
 export type ImageLoader = (image: { src: string; width: number; quality: number }) => string
 export type ImageSettings = {
   mode: 'server' | 'static'
@@ -81,7 +82,9 @@ function variants(src: string, own: number | undefined, { mode, hosts, files }: 
   return known && { own: known[0], at: (size: Size) => variantFile(src, size, known[1]) }
 }
 
-function sources(src: string, own: number | undefined, width: number | undefined, sizes: string | undefined, loader: ImageLoader | undefined, settings: ImageSettings) {
+function sources(src: string, file: StaticImage | undefined, width: number | undefined, sizes: string | undefined, loader: ImageLoader | undefined, settings: ImageSettings) {
+  if (file?.unoptimized) return { src }
+  const own = file?.width
   const quality = settings.quality ?? defaultQuality
   const found = loader ? undefined : variants(src, own, settings)
   if (!loader && !found) return { src }
@@ -116,6 +119,6 @@ export function imageAttributes(props: ImageProps, settings: ImageSettings): Img
     height: high,
     style: fill ? { ...covering, ...style } : style,
     // In this order, so that the browser knows the sizes before it has an address to fetch.
-    ...sources(src, file?.width, wide, sizes, loader, settings),
+    ...sources(src, file, wide, sizes, loader, settings),
   }
 }

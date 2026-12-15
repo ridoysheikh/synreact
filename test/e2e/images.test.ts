@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
+import sharp from 'sharp'
 import { buildSite } from '../../src/build.ts'
 import { startDev } from '../../src/dev.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
@@ -98,5 +99,61 @@ test('a server build with no image starts without sharp', async () => {
     server?.kill()
     fs.rmSync(plain, { recursive: true, force: true })
     fs.rmSync(away, { recursive: true, force: true })
+  }
+})
+
+test('imports a build must survive: a sprite, an animation, odd names, a plain address', async () => {
+  const odd = path.join(project, 'app/odd')
+  const png = (name: string) => sharp({ create: { width: 20, height: 10, channels: 3, background: '#369' } }).png().toFile(path.join(odd, name))
+  fs.mkdirSync(odd, { recursive: true })
+  fs.writeFileSync(path.join(odd, 'sprite.svg'), '<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="a" viewBox="0 0 24 24"/></svg>')
+  const frame = (colour: string) => sharp({ create: { width: 16, height: 16, channels: 3, background: colour } }).png().toBuffer()
+  const frames = await Promise.all(['#f00', '#0f0'].map(frame))
+  fs.writeFileSync(path.join(odd, 'anim.webp'), await sharp(frames, { join: { animated: true } }).webp({ loop: 0, delay: [100, 100] }).toBuffer())
+  await Promise.all(['plain.png', '100%.png', 'x%20y.png'].map(png))
+  fs.writeFileSync(
+    path.join(odd, 'page.tsx'),
+    `import { Image } from 'synjs'
+import anim from './anim.webp'
+import percent from './100%.png'
+import sprite from './sprite.svg'
+import plain from './plain.png?url'
+import encoded from './x%20y.png'
+
+export default function Odd() {
+  return (
+    <>
+      <Image id="anim" src={anim} alt="" />
+      <Image id="percent" src={percent} alt="" />
+      <Image id="sprite" src={sprite} alt="" width={10} height={10} />
+      <Image id="encoded" src={encoded} alt="" />
+      <img id="plain" src={plain} alt="" />
+    </>
+  )
+}
+`,
+  )
+  try {
+    const out = await buildSite(project, { static: true })
+    const html = fs.readFileSync(path.join(out, 'odd.html'), 'utf8')
+    const tag = (id: string) => html.match(new RegExp(`<img[^>]*id="${id}"[^>]*>`))![0]
+    // An animation is served as it is: resizing would keep one frame.
+    assert.ok(!/srcSet/.test(tag('anim')) && /src="\/_synjs\/anim\.\w+\.webp"/.test(tag('anim')))
+    assert.ok(/src="\/_synjs\/plain\.\w+\.png"/.test(tag('plain')))
+    assert.ok(/src="\/_synjs\//.test(tag('sprite')))
+  } finally {
+    fs.rmSync(odd, { recursive: true, force: true })
+  }
+})
+
+test('a build leaves out a public image it cannot read, and says so', async () => {
+  const broken = path.join(project, 'public/zz-pointer.png')
+  fs.writeFileSync(broken, 'version https://git-lfs.github.com/spec/v1\n')
+  try {
+    const out = await buildSite(project, { static: true })
+    assert.ok(fs.existsSync(path.join(out, 'zz-pointer.png')))
+    assert.ok(!fs.existsSync(path.join(out, '_synjs/img/640/zz-pointer.png.webp')))
+  } finally {
+    fs.rmSync(broken, { force: true })
   }
 })

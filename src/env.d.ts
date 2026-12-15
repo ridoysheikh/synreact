@@ -27,6 +27,11 @@ declare module '*.svg' {
   const image: import('./images/url.ts').StaticImage
   export default image
 }
+// The plain address of any file.
+declare module '*?url' {
+  const url: string
+  export default url
+}
 declare module '*.css' {
   const classes: Record<string, string>
   export default classes

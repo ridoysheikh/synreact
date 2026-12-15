@@ -1,13 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { routeAssets, type Assets, type Stats } from './assets.ts'
 import { buildBundle, entryFile } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
 import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
-import { generateEntry } from './routes/generate.ts'
-import { scanRoutes } from './routes/scan.ts'
+import { generateEntry, type EntryOptions } from './routes/generate.ts'
+import { scanRoutes, type Scan } from './routes/scan.ts'
 
-export type Target = { static: true } | { app: Exclude<Platform, 'web'> }
+export type Target = { static: true } | { server: true } | { app: Exclude<Platform, 'web'> }
 
 // The nearest folder with node_modules, which the bundler may read from.
 export function findRoot(dir: string): string {
@@ -17,12 +18,12 @@ export function findRoot(dir: string): string {
   return findRoot(parent)
 }
 
-export function writeEntry(projectDir: string, seen?: ReadonlySet<string>) {
+export function writeEntry(projectDir: string, options: EntryOptions = {}) {
   const appDir = path.join(projectDir, 'app')
   if (!fs.existsSync(appDir)) throw new Error(`No app/ folder in ${projectDir}`)
-  const file = path.join(projectDir, entryFile(seen !== undefined))
+  const file = path.join(projectDir, entryFile(options.seen !== undefined, options.side))
   const scan = scanRoutes(appDir)
-  const source = generateEntry(scan, path.dirname(file), seen)
+  const source = generateEntry(scan, path.dirname(file), options)
   // Writing unchanged text would trigger a needless rebuild.
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -31,8 +32,16 @@ export function writeEntry(projectDir: string, seen?: ReadonlySet<string>) {
   return scan
 }
 
-export const clientFiles = (assetDir: string): string[] =>
-  JSON.parse(fs.readFileSync(path.join(assetDir, 'stats.json'), 'utf8')).entrypoints.client.chunks
+const readStats = (assetDir: string): Stats =>
+  JSON.parse(fs.readFileSync(path.join(assetDir, 'stats.json'), 'utf8'))
+
+export const clientFiles = (assetDir: string) => readStats(assetDir).entrypoints.client.chunks
+
+function readAssets(assetDir: string, scan: Scan, rootDir: string) {
+  const stats = readStats(assetDir)
+  const code = stats.entrypoints.client.chunks.filter((f) => f.endsWith('.js'))
+  return routeAssets(stats, code.map((f) => fs.readFileSync(path.join(assetDir, f), 'utf8')), scan, rootDir)
+}
 
 function writeHostFiles(out: string, patterns: string[], html: string) {
   const { nginx, redirects } = hostRules(patterns)
@@ -45,23 +54,43 @@ function writeHostFiles(out: string, patterns: string[], html: string) {
   fs.writeFileSync(path.join(out, '../nginx.conf'), nginx)
 }
 
+// What `synjs start` needs beside the server bundle.
+function writeServerFiles(out: string, assets: Assets) {
+  for (const file of fs.readdirSync(out))
+    if (file.endsWith('.css') || file.endsWith('.map') || file === 'stats.json') fs.rmSync(path.join(out, file))
+  fs.writeFileSync(path.join(out, 'assets.json'), JSON.stringify(assets))
+  // The bundle is CommonJS, also inside an ESM project.
+  fs.writeFileSync(path.join(out, 'package.json'), '{"type":"commonjs"}')
+  fs.writeFileSync(path.join(out, 'index.js'), "require('./server.js')\nglobalThis.__synjs.listen(__dirname)\n")
+}
+
 export async function buildSite(projectDir: string, target: Target) {
-  const out = path.join(projectDir, 'dist', 'app' in target ? 'app' : 'static')
-  const assets = path.join(out, publicPath)
+  const kind = 'app' in target ? 'app' : 'server' in target ? 'server' : 'static'
+  const out = path.join(projectDir, 'dist', kind)
+  const site = kind === 'server' ? path.join(out, 'static') : out
+  const assets = path.join(site, publicPath)
   const publicDir = path.join(projectDir, 'public')
   // Before the last build is removed: these would be overwritten without a word.
-  const reserved = ['index.html', publicPath.replaceAll('/', ''), ...('static' in target ? ['404.html'] : [])]
+  const reserved = ['index.html', publicPath.replaceAll('/', ''), ...(kind === 'static' ? ['404.html'] : [])]
   const clash = reserved.find((name) => fs.existsSync(path.join(publicDir, name)))
   if (clash) throw new Error(`public/${clash} would be overwritten by the build. Rename it.`)
   fs.rmSync(out, { recursive: true, force: true })
   const scan = writeEntry(projectDir)
+  const serverDir = kind === 'server' ? out : undefined
+  if (serverDir) writeEntry(projectDir, { side: 'server' })
   const { apiBase } = await loadConfig(projectDir)
   const platform = 'app' in target ? target.app : 'web'
-  await buildBundle({ projectDir, rootDir: findRoot(projectDir), outDir: assets, platform, apiBase })
-  if (fs.existsSync(publicDir)) fs.cpSync(publicDir, out, { recursive: true })
-  const html = htmlPage(clientFiles(assets))
-  fs.writeFileSync(path.join(out, 'index.html'), html)
+  const rootDir = findRoot(projectDir)
+  await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, serverDir })
+  if (fs.existsSync(publicDir)) fs.cpSync(publicDir, site, { recursive: true })
+  const files = clientFiles(assets)
+  const rendered = serverDir ? readAssets(assets, scan, rootDir) : undefined
   fs.rmSync(path.join(assets, 'stats.json'))
-  if ('static' in target) writeHostFiles(out, scan.routes.map((r) => r.pattern), html)
+  if (rendered) writeServerFiles(out, rendered)
+  else {
+    const html = htmlPage(files)
+    fs.writeFileSync(path.join(out, 'index.html'), html)
+    if (kind === 'static') writeHostFiles(out, scan.routes.map((r) => r.pattern), html)
+  }
   return out
 }

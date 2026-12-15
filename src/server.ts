@@ -2,24 +2,33 @@ import fs from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
-import { publicPath } from './config.ts'
+import { pipeline } from 'node:stream'
+import { publicPath } from './paths.ts'
 import { matchRoute } from './routes/match.ts'
 
 const types: Record<string, string> = {
   '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon', '.jpg': 'image/jpeg',
   '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.txt': 'text/plain', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.avif': 'image/avif', '.gif': 'image/gif', '.mjs': 'text/javascript', '.pdf': 'application/pdf',
+  '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff',
 }
 
 export type ServerOptions = {
   dir: string
-  patterns: string[] | (() => string[])
+  patterns?: string[] | (() => string[])
+  // Answers what is not a file, in place of the pages built for `patterns`.
+  page?: (req: http.IncomingMessage, res: http.ServerResponse) => unknown
   port?: number
+  host?: string
+  // Names under the public path change with their content.
+  immutable?: boolean
   // In dev, assets and the reload socket come from the bundler, and pages are generated.
   dev?: { upstream: number; html(): string; compile(file: string): void }
 }
 
-export async function startServer({ dir, patterns, port = 0, dev }: ServerOptions) {
+export async function startServer(options: ServerOptions) {
+  const { dir, patterns = [], page, port = 0, host = 'localhost', immutable, dev } = options
   const root = path.resolve(dir)
 
   const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()
@@ -36,7 +45,7 @@ export async function startServer({ dir, patterns, port = 0, dev }: ServerOption
   function send(res: http.ServerResponse, status: number, file: string) {
     if (!isFile(file)) return res.writeHead(404).end()
     res.writeHead(status, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' })
-    fs.createReadStream(file).pipe(res)
+    pipeline(fs.createReadStream(file), res, () => {})
   }
 
   function forward(req: http.IncomingMessage, res: http.ServerResponse, upstream: number) {
@@ -54,10 +63,15 @@ export async function startServer({ dir, patterns, port = 0, dev }: ServerOption
       return res.writeHead(204).end()
     }
     if (dev && pathname.startsWith(publicPath)) return forward(req, res, dev.upstream)
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
     const file = fileFor(pathname)
-    if (file) return send(res, 200, file)
+    if (file) {
+      if (immutable && pathname.startsWith(publicPath)) res.setHeader('cache-control', 'public, max-age=31536000, immutable')
+      return send(res, 200, file)
+    }
     // A missing asset must not be answered by a route, or an old tab runs a page as a script.
     if (pathname.startsWith(publicPath)) return send(res, 404, path.join(root, '404.html'))
+    if (page) return page(req, res)
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
     const status = known ? 200 : 404
     if (dev) return res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(dev.html())
@@ -83,7 +97,7 @@ export async function startServer({ dir, patterns, port = 0, dev }: ServerOption
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
-    server.listen(port, 'localhost', resolve)
+    server.listen(port, host, resolve)
   })
   const close = () => {
     sockets.forEach((socket) => socket.destroy())

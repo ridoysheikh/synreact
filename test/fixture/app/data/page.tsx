@@ -1,5 +1,7 @@
 import type { LoadContext, PageProps } from 'synjs'
 
+export const render = 'browser'
+
 export async function load({ fetch, signal }: LoadContext) {
   const response = await fetch('/items', { signal })
   return (await response.json()) as string

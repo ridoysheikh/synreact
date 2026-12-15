@@ -8,6 +8,8 @@ export type PageModule = {
   default: ComponentType<any>
   load?: (context: LoadContext) => unknown
   meta?: (context: MetaContext<any>) => Meta
+  // Leaves the page to the browser, for one that needs it to render.
+  render?: 'browser'
 }
 export type Loader = () => Promise<PageModule>
 

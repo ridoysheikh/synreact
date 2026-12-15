@@ -23,12 +23,20 @@ test('imports every page lazily, by a path relative to the entry', () => {
 test('in dev imports only the files the browser has asked for', () => {
   const root = tree(['app/page.tsx', 'app/layout.tsx', 'app/a/page.tsx'])
   const seen = new Set(['../../app/page.tsx', '../../app/layout.tsx'])
-  const source = generateEntry(scanRoutes(path.join(root, 'app')), path.join(root, '.synjs/dev'), seen)
+  const source = generateEntry(scanRoutes(path.join(root, 'app')), path.join(root, '.synjs/dev'), { seen })
   assert.equal(source.match(/^import \* as/gm)?.length, 2)
   assert.match(source, /^import \* as m\d from "\.\.\/\.\.\/app\/page\.tsx"$/m)
   assert.match(source, /compile\("\.\.\/\.\.\/app\/a\/page\.tsx"\)/)
   assert.doesNotMatch(source, /import\(/)
   assert.match(source, /^import\.meta\.turbopackHot\?\.accept\(\)$/m)
+})
+
+test('the server entry registers the same routes', () => {
+  const root = tree(['app/page.tsx'])
+  const source = generateEntry(scanRoutes(path.join(root, 'app')), path.join(root, '.synjs'), { side: 'server' })
+  assert.match(source, /^import \{ register \} from 'synjs\/server'/)
+  assert.match(source, /^register\(\{\n  routes:/m)
+  assert.match(source, /page: \(\) => import\("\.\.\/app\/page\.tsx"\)/)
 })
 
 test('stays valid source when a path has a quote', () => {

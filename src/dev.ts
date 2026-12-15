@@ -10,7 +10,7 @@ export async function startDev(projectDir: string, port = 0) {
   const outDir = path.join(projectDir, '.synjs/dev', publicPath)
   // Files the browser has asked for. Only these are compiled.
   const seen = new Set<string>()
-  const patternsNow = () => writeEntry(projectDir, seen).routes.map((r) => r.pattern)
+  const patternsNow = () => writeEntry(projectDir, { seen }).routes.map((r) => r.pattern)
   let patterns = patternsNow()
   const { apiBase } = await loadConfig(projectDir)
   const bundler = await serveBundle({ projectDir, rootDir: findRoot(projectDir), outDir, apiBase })

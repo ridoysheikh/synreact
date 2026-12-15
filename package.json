@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
-    "./compile": "./src/runtime/compile.ts"
+    "./compile": "./src/runtime/compile.ts",
+    "./server": "./src/render/register.ts"
   },
   "scripts": {
     "test": "tsc -p . && node --test test/*.test.ts",

@@ -1,3 +1,5 @@
+export const render = 'browser'
+
 export async function load() {
   // Fails once, so that retry has something to succeed at.
   const tries = Object.assign(window, { tries: ((window as { tries?: number }).tries ?? 0) + 1 }).tries

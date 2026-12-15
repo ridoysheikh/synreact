@@ -2,17 +2,18 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
   type AnchorHTMLAttributes, type ReactNode,
 } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
+import { payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { applyHead, metaOf } from './head.ts'
 import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
 import { preload, resolve, runLoad, type Route } from './resolve.ts'
-import { Redirect } from './signals.ts'
+import { NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
 
-type View = Route & { url: URL; id: number; data?: unknown; pending?: boolean }
+export type View = Route & { url: URL; id: number; data?: unknown; pending?: boolean }
 type Scroll = { y: number; hash: string }
 type Navigate = { replace?: boolean }
 
@@ -64,13 +65,16 @@ function anchorFor(hash: string) {
   }
 }
 
-function Router({ app }: { app: AppManifest }) {
-  const [view, setView] = useState<View | null>(null)
-  const current = useRef(new URL(location.href))
+// `initial` is the page as the server renders it, and as the browser hydrates it.
+export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
+  const browser = typeof window !== 'undefined'
+  const [view, setView] = useState<View | null>(initial ?? null)
+  const current = useRef(browser ? new URL(location.href) : initial!.url)
   const appRef = useRef(app)
   appRef.current = app
   const request = useRef<AbortController>(null)
   const [restored] = useState(() => {
+    if (!browser) return { positions: new Map<string, number>(), key: '', at: undefined }
     const positions = readPositions()
     const key: string = history.state?.key ?? newKey()
     const y = positions.get(key)
@@ -80,9 +84,11 @@ function Router({ app }: { app: AppManifest }) {
   })
   const positions = useRef(restored.positions)
   const entry = useRef(restored.key)
-  const scroll = useRef<Scroll>(null)
+  // The server's page needs no load, unless it was made for another URL than the browser's.
+  const [hydrated] = useState(() => (initial && browser && samePage(initial.url, current.current) ? app : undefined))
+  const scroll = useRef<Scroll>((initial && restored.at) || null)
   // Kept until the page shows, as a new manifest can restart the navigation.
-  const wanted = useRef(restored.at)
+  const wanted = useRef(hydrated ? undefined : restored.at)
   const renders = useRef(0)
   const redirects = useRef(0)
 
@@ -153,7 +159,9 @@ function Router({ app }: { app: AppManifest }) {
   }, [show])
 
   // Also runs when the dev server changes the routes.
-  useEffect(() => void show(current.current, wanted.current), [app, show])
+  useEffect(() => {
+    if (app !== hydrated) void show(current.current, wanted.current)
+  }, [app, hydrated, show])
 
   useEffect(() => {
     if (!view || view.pending) return
@@ -210,11 +218,35 @@ function Router({ app }: { app: AppManifest }) {
   )
 }
 
+// The server's page with its code loaded, if it rendered one.
+async function serverView(app: AppManifest): Promise<View | undefined> {
+  const written = document.getElementById(payloadId)?.textContent
+  if (!written) return
+  const { path, search, data, notFound } = JSON.parse(written) as Payload
+  const url = new URL(location.origin + path + search)
+  const route = await resolve(app, url)
+  // Its code did not load: rendering afresh reports that, or reloads.
+  if (!route.page && !notFound) return
+  return { ...route, url, data, thrown: notFound ? new NotFoundSignal() : undefined, id: 0 }
+}
+
+type Mounted = { app: AppManifest; root?: Root }
+
+// The server's HTML stays on screen until its code is here.
+async function mount(mounted: Mounted) {
+  const element = document.getElementById('root')!
+  const initial = await serverView(mounted.app)
+  if (initial) mounted.root = hydrateRoot(element, <Router app={mounted.app} initial={initial} />)
+  else (mounted.root = createRoot(element)).render(<Router app={mounted.app} />)
+}
+
 export function start(app: AppManifest) {
   // The dev server runs the entry again when routes change.
-  const page = window as { synjsRoot?: Root }
-  page.synjsRoot ??= createRoot(document.getElementById('root')!)
-  page.synjsRoot.render(<Router app={app} />)
+  const page = window as { synjs?: Mounted }
+  if (page.synjs) {
+    page.synjs.app = app
+    page.synjs.root?.render(<Router app={app} />)
+  } else void mount((page.synjs = { app }))
 }
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

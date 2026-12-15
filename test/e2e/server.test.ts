@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import { spawn, type ChildProcess } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { buildSite } from '../../src/build.ts'
+import { startChrome, until } from '../helpers/chrome.ts'
+import { click, project, text } from '../helpers/site.ts'
+
+let dir: string
+let server: ChildProcess
+let origin: string
+let log = ''
+let chrome: Awaited<ReturnType<typeof startChrome>>
+
+before(async () => {
+  const out = await buildSite(project, { server: true })
+  // A folder with no node_modules: the build must carry all it needs.
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-server-'))
+  fs.cpSync(out, dir, { recursive: true })
+  server = spawn(process.execPath, ['index.js'], {
+    cwd: dir,
+    env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1', SYNJS_LOAD_TIMEOUT: '1000' },
+  })
+  for (const stream of [server.stdout!, server.stderr!]) stream.on('data', (d) => (log += d))
+  await until(() => /http:\/\/\S+:\d+/.test(log) || server.exitCode !== null)
+  assert.equal(server.exitCode, null, log)
+  origin = `http://127.0.0.1:${log.match(/http:\/\/\S+:(\d+)/)![1]}`
+  chrome = await startChrome()
+})
+after(async () => {
+  await chrome?.close()
+  server?.kill()
+  if (dir) fs.rmSync(dir, { recursive: true, force: true })
+})
+
+async function get(url: string, init?: RequestInit) {
+  const response = await fetch(origin + url, { redirect: 'manual', ...init })
+  return { status: response.status, headers: response.headers, body: await response.text() }
+}
+const empty = '<div id="root"></div>'
+
+test('renders the page, its title and its data', async () => {
+  const product = await get('/products/7')
+  assert.equal(product.status, 200)
+  assert.match(product.body, /PRODUCT_PAGE (<!-- -->)?7/)
+  assert.match(product.body, /<title data-synjs>Product 7<\/title>/)
+  const page = await get('/server')
+  assert.match(page.body, /Server: (<!-- -->)?server data/)
+  assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data"\}<\/script>/)
+})
+
+test('answers 404 with not-found rendered', async () => {
+  for (const url of ['/missing', '/hidden', '/nope', '/products/%']) {
+    const page = await get(url)
+    assert.equal(page.status, 404, url)
+    assert.match(page.body, /<h1>Nothing here<\/h1>/, url)
+  }
+})
+
+test('redirect() in load answers 307', async () => {
+  const page = await get('/old')
+  assert.deepEqual([page.status, page.headers.get('location')], [307, '/'])
+})
+
+test('a browser-only page gets the shell', async () => {
+  const page = await get('/local')
+  assert.deepEqual([page.status, page.body.includes(empty)], [200, true])
+})
+
+test('a failed load or render gets the shell with status 500, and no detail', async () => {
+  const failed = await get('/server?fail')
+  assert.deepEqual([failed.status, failed.body.includes(empty)], [500, true])
+  assert.doesNotMatch(failed.body, /SECRET_DETAIL/)
+  assert.match(log, /SECRET_DETAIL/)
+  const measure = await get('/measure')
+  assert.deepEqual([measure.status, measure.body.includes(empty)], [500, true])
+  assert.match(log, /render = 'browser'/)
+})
+
+test('a load that never answers is cut off', async () => {
+  const start = Date.now()
+  const page = await get('/server?hang')
+  assert.equal(page.status, 500)
+  assert.ok(Date.now() - start < 3000)
+  assert.match(log, /HANG ABORTED/)
+})
+
+test('serves files with their types and caching, and only reads', async () => {
+  assert.equal((await get('/files/readme.txt')).body, 'a real file\n')
+  const home = await get('/')
+  assert.equal(home.headers.get('cache-control'), 'no-cache')
+  const script = await get(home.body.match(/<script src="([^"]+)"/)![1]!)
+  assert.equal(script.headers.get('content-type'), 'text/javascript')
+  assert.match(script.headers.get('cache-control')!, /immutable/)
+  assert.equal((await get('/_synjs/gone.js')).status, 404)
+  assert.equal((await get('/', { method: 'POST' })).status, 405)
+  assert.equal((await get('/', { method: 'HEAD' })).status, 200)
+})
+
+const hydrated = `Object.keys(document.querySelector('#count') ?? {}).some((key) => key.startsWith('__react'))`
+async function visit(url: string) {
+  const page = await chrome.open(origin + url)
+  const see = async (expression: string, wanted: unknown) => {
+    await until(async () => (await page.run(expression)) === wanted, 5000)
+    assert.equal(await page.run(expression), wanted)
+  }
+  return { ...page, see }
+}
+
+test('hydrates without loading again, and works', async () => {
+  const page = await visit('/server')
+  await page.see(hydrated, true)
+  await page.run(click('#count'))
+  await page.see(text('#count'), 'Layout count 1')
+  await page.see(text('h1'), 'Server: server data')
+  await page.see('window.loads ?? 0', 0)
+  await page.run(click('a[href="/products/7"]'))
+  await page.see(text('h1'), 'PRODUCT_PAGE 7')
+  await page.see('document.title', 'Product 7')
+  assert.deepEqual(page.errors, [])
+})
+
+test('not-found and browser-only pages work in the browser', async () => {
+  const missing = await visit('/missing')
+  await missing.see(hydrated, true)
+  await missing.see(text('h1'), 'Nothing here')
+  const local = await visit('/local')
+  await local.see(text('h1'), 'Local: nobody')
+  const measure = await visit('/measure')
+  await measure.see(text('h1'), 'Width ok')
+  assert.deepEqual([...missing.errors, ...local.errors], [])
+})
+
+test('data that looks like a script stays data', async () => {
+  const page = await visit('/unsafe')
+  await page.see(hydrated, true)
+  await page.see(text('#data'), '</script><script>window.pwned = 1</script><!--')
+  await page.see('window.pwned ?? null', null)
+  assert.deepEqual(page.errors, [])
+})
+
+test('links the styles of the page it renders, once', async () => {
+  const links = async (url: string) => (await get(url)).body.match(/<link rel="stylesheet"/g)?.length ?? 0
+  assert.equal(await links('/'), 1)
+  assert.equal(await links('/products/7'), 2)
+  const bare = await chrome.open(`${origin}/products/7`, { scripts: false })
+  assert.equal(await bare.run(`getComputedStyle(document.querySelector('h1')).color`), 'rgb(200, 0, 100)')
+  const page = await visit('/products/7')
+  await page.see(hydrated, true)
+  await page.see('[...document.styleSheets].map((s) => s.href).length', 2)
+  await page.see(`document.querySelectorAll('link[rel="stylesheet"]').length`, 2)
+})

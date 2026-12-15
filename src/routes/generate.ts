@@ -2,7 +2,9 @@ import path from 'node:path'
 import type { Scan } from './scan.ts'
 
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
-export function generateEntry(scan: Scan, entryDir: string, seen?: ReadonlySet<string>) {
+export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server' }
+
+export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser' }: EntryOptions = {}) {
   const imports = new Map<string, string>()
   const load = (file: string) => {
     const relative = path.relative(entryDir, file).split(path.sep).join('/')
@@ -20,14 +22,15 @@ export function generateEntry(scan: Scan, entryDir: string, seen?: ReadonlySet<s
       `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page)}, layouts: ${list(r.layouts)}` +
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)} },`,
   )
-  const app = `start({
+  const register = side === 'server' ? 'register' : 'start'
+  const app = `${register}({
   routes: [
 ${routes.join('\n')}
   ],
   layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},
 })
 `
-  const header = ["import { start } from 'synjs'"]
+  const header = [`import { ${register} } from 'synjs${side === 'server' ? '/server' : ''}'`]
   if (seen) {
     header.push("import { compile } from 'synjs/compile'")
     for (const [specifier, name] of imports) header.push(`import * as ${name} from ${specifier}`)

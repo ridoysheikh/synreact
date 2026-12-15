@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
@@ -32,9 +34,11 @@ export function register(app: AppManifest, compiled: string[] = []) {
   const target = async (url: URL, headers: Headers) => (await withCookies(headers, () => runProxy(app, url, headers))).target
   // Dev renders afresh, as its pages change.
   const kept = new Map<string, Cached>()
-  const listen = (dir: string) =>
-    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings() })
-  Object.assign(globalThis, { __synjs: { render, target, listen, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
+  const listen = async (dir: string) =>
+    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings(), loader: await loader() })
+  // The loader as plain HTML, for the page a browser renders.
+  const loader = async () => (app.loader ? renderToStaticMarkup(createElement((await app.loader()).default)) : '')
+  Object.assign(globalThis, { __synjs: { render, target, listen, loader, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.

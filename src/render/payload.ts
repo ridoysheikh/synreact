@@ -11,6 +11,8 @@ export type Payload = {
 }
 
 export const payloadId = 'synjs-data'
+// What shows beside the empty root until the first page does.
+export const loaderId = 'synjs-loader'
 
 // Without a `<` the data cannot end its script or open a comment.
 export const payloadTag = (payload: Payload) =>

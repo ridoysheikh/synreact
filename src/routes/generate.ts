@@ -49,7 +49,7 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
   const register = side === 'server' ? 'register' : 'start'
   // Every page needs the proxy, so dev does not wait for it to be asked for.
   const proxy = (name: string, file?: string) => (file ? `\n  ${name}: ${load(file, undefined, true)},` : '')
-  const proxies = side === 'server' ? proxy('proxy', scan.proxy) : ''
+  const proxies = side === 'server' ? proxy('proxy', scan.proxy) + proxy('loader', scan.loader) : ''
   const manifest = `{
   routes: [
 ${routes.join('\n')}

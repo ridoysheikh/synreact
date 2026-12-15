@@ -18,6 +18,8 @@ export type Scan = {
   routes: RouteFiles[]
   layouts: string[]
   notFound?: string
+  // Shown before the first page, in the root of app/.
+  loader?: string
   // Beside app/, so the caller adds them.
   proxy?: string
 }
@@ -38,8 +40,6 @@ function modeOf(file: string, root: string): { declared?: Mode; implied: Mode } 
   return { declared: value as Mode | undefined, implied: hasLoad.test(source) ? 'server' : 'static' }
 }
 
-const more = (a: Mode, b: Mode) => (modes.indexOf(a) >= modes.indexOf(b) ? a : b)
-
 const platformsOf = /^export const platforms\b(?:\s*:[^=\n]+)?\s*=\s*\[([^\]]*)\]/m
 const platformNames = ['web', 'android', 'ios', 'windows']
 
@@ -54,11 +54,14 @@ function isFor(file: string, root: string, platform?: Platform) {
   return platform === undefined || names.includes(platform)
 }
 
+const more = (a: Mode, b: Mode) => (modes.indexOf(a) >= modes.indexOf(b) ? a : b)
+
 // For a `platform`, the routes that are for it. Without one, all of them.
 export function scanRoutes(appDir: string, platform?: Platform): Scan {
   const routes: RouteFiles[] = []
   const seen = new Map<string, string>()
   let root: Inherited = { layouts: [], mode: 'static' }
+  let loader: string | undefined
 
   function walk(dir: string, segments: string[], above: Inherited) {
     const entries = fs.readdirSync(dir, { withFileTypes: true })
@@ -76,13 +79,16 @@ export function scanRoutes(appDir: string, platform?: Platform): Scan {
     }
     const here: Inherited = {
       mode,
+      ...((above.hidden || (layout && !isFor(layout, appDir, platform))) && { hidden: true as const }),
       layouts: layout ? [...above.layouts, layout] : above.layouts,
       loading: file('loading') ?? above.loading,
       error: file('error') ?? above.error,
-      ...((above.hidden || (layout && !isFor(layout, appDir, platform))) && { hidden: true as const }),
       notFound: file('not-found') ?? above.notFound,
     }
-    if (dir === appDir) root = here
+    if (dir === appDir) {
+      root = here
+      loader = file('loader')
+    }
 
     const page = file('page')
     if (page) {
@@ -111,7 +117,7 @@ export function scanRoutes(appDir: string, platform?: Platform): Scan {
 
   walk(appDir, [], { layouts: [], mode: 'static' })
   routes.sort((a, b) => compare(a.pattern, b.pattern))
-  return { routes, layouts: root.layouts, notFound: root.notFound }
+  return { routes, layouts: root.layouts, notFound: root.notFound, loader }
 }
 
 // `above` holds the layouts, the last of which sets the mode.

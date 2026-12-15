@@ -2,7 +2,7 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
   type AnchorHTMLAttributes, type ReactNode,
 } from 'react'
-import { payloadId, type Payload } from '../render/payload.ts'
+import { loaderId, payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { MetaSink, SinkContext } from './head.ts'
 import { createFetch } from './load.ts'
@@ -175,6 +175,11 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     meta.base = view.thrown === undefined ? routeMeta(view, { data: view.data, params: view.params }) : []
     meta.flush()
   }, [view, meta])
+
+  // The first page is here, so the loader has done its work.
+  useLayoutEffect(() => {
+    if (view) document.getElementById(loaderId)?.remove()
+  }, [view])
 
   useLayoutEffect(() => {
     const target = scroll.current

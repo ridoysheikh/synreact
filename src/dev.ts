@@ -115,9 +115,10 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
       const assets = { scripts: browser.scripts, styles: {} }
-      return renderedPage(bundle.render, assets, loadTimeout())(req, res)
+      return renderedPage(bundle.render, assets, loadTimeout(), await bundle.loader().catch(() => ''))(req, res)
     }
-    res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? []))
+    const loader = await server()?.loader().catch(() => '')
+    res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? [], loader))
   }
 
   const httpServer = await startServer({

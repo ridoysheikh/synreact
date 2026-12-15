@@ -20,6 +20,21 @@ A catch-all `[...slug]` must be the last segment, and gives `params.slug` as a l
 A `layout.tsx` wraps its folder's pages and everything below. It keeps its
 state, such as a count in a menu, while you move between the pages inside it.
 
+## The loader
+
+`app/loader.tsx` is drawn at build time as plain HTML. It shows while a page that the browser renders is
+on its way, such as one in an app or one left to the browser, and goes when the first page shows. A page
+that the server or a build has already made does not have it, and neither does a move between pages
+(that is what `loading.tsx` is for). Keep it light: inline styles, and no state.
+
+```tsx title="app/loader.tsx"
+// Plain HTML, drawn at build time. It shows until the first page does, and not at all
+// where the server or the build has already made the page.
+export default function Loader() {
+  return <p style={{ font: '16px system-ui', padding: 24 }}>Starting…</p>
+}
+```
+
 ## Platforms
 
 A page or layout can say which platforms have it. A layout's list covers everything under it. Without

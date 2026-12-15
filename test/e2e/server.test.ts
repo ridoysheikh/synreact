@@ -116,6 +116,16 @@ test('headers come from layouts and pages, and the proxy comes last', async () =
   assert.equal((await get('/nothing-here')).headers.get('x-seo'), null)
 })
 
+test('a page the browser renders starts with the loader, and a rendered page has none', async () => {
+  assert.match((await get('/relative')).body, /<div id="root"><\/div><div id="synjs-loader"><p id="boot">Starting<\/p><\/div>/)
+  assert.doesNotMatch((await get('/server')).body, /synjs-loader/)
+  const browser = await chrome.open(`${origin}/relative`)
+  await until(async () => (await browser.run(text('h1'))) === 'Relative: a real file\n', 5000)
+  assert.equal(await browser.run('document.getElementById("synjs-loader") === null'), true)
+  assert.deepEqual(browser.errors, [])
+  await browser.close()
+})
+
 test('a static page is rendered once, and a query or a server page is not kept', async () => {
   const first = await get('/once')
   const second = await get('/once')

@@ -19,7 +19,8 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   const exists = (file: string) => fs.existsSync(path.join(out, file))
   assert.match(read('index.html'), /SynJS home/)
   assert.match(read('products/1.html'), /PRODUCT_PAGE (<!-- -->)?1.*id="synjs-data"/s)
-  assert.match(read('_shell.html'), /<div id="root"><\/div>/)
+  assert.match(read('_shell.html'), /<div id="root"><\/div><div id="synjs-loader"><p id="boot">Starting<\/p><\/div>/)
+  assert.doesNotMatch(read('index.html'), /synjs-loader/)
   for (const file of ['server.html', 'missing.html', 'hidden.html', 'old.html', 'local.html', 'data.html', 'relative.html']) assert.ok(!exists(file), file)
   const redirects = read('_redirects')
   // Would hide products/1.html on Cloudflare. 404.html, the shell, serves other ids there.

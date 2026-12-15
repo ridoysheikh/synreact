@@ -95,6 +95,12 @@ test('a render that is not a mode is an error', () => {
   assert.throws(() => modes({ 'app/page.tsx': "export const render = 'later'\n" }), /render must be 'static', 'server' or 'browser', not 'later'/)
 })
 
+test('a loader is the loader.tsx in the root of app/, and no other', () => {
+  const root = tree(['page.tsx', 'loader.tsx', 'a/page.tsx', 'a/loader.tsx'])
+  assert.equal(path.relative(root, scanRoutes(root).loader!), 'loader.tsx')
+  assert.equal(scan(['page.tsx', 'a/loader.tsx']).loader, undefined)
+})
+
 test('a page or layout for some platforms is left out of the others', () => {
   const root = tree({
     'app/page.tsx': "export const platforms = ['web']\n",

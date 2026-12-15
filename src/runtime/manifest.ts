@@ -60,4 +60,6 @@ export type AppManifest = {
   // An app opens here, when it is asked for `/`.
   entry?: string
   proxy?: () => Promise<ProxyModule>
+  // Shown by a page the browser renders, until it does.
+  loader?: Loader
 }

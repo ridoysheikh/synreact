@@ -147,7 +147,8 @@ export async function buildSite(projectDir: string, target: Target) {
   const scan = writeEntry(projectDir, { exported, platform, entry })
   // A static build needs the server bundle only to prerender with it.
   const scratch = path.join(projectDir, '.synjs/prerender')
-  const serverDir = kind === 'server' ? out : kind === 'static' ? scratch : undefined
+  // An app has no pages to prerender, and needs the bundle only to draw the loader.
+  const serverDir = kind === 'server' ? out : kind === 'static' || scan.loader ? scratch : undefined
   if (serverDir) {
     writeEntry(projectDir, { side: 'server', exported, platform, entry })
     fs.rmSync(scratch, { recursive: true, force: true })
@@ -171,19 +172,22 @@ export async function buildSite(projectDir: string, target: Target) {
       copyPackage('sharp', import.meta.dirname, path.join(out, 'node_modules'))
     return out
   }
-  const shell = htmlPage(files)
-  if (kind === 'static') {
+  let bundle: ServerBundle | undefined
+  if (serverDir) {
     // The bundle is CommonJS, also inside an ESM project.
     fs.writeFileSync(path.join(scratch, 'package.json'), '{"type":"commonjs"}')
-    const bundle = loadServer(scratch)
-    await prerender(bundle, out, rendered!).catch((error) => {
+    bundle = loadServer(scratch)
+  }
+  const shell = htmlPage(files, await bundle?.loader())
+  if (kind === 'static') {
+    await prerender(bundle!, out, rendered!).catch((error) => {
       // Not left half written, where it could be deployed.
       fs.rmSync(out, { recursive: true, force: true })
       throw error
     })
-    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell, await bundle.headerRules())
-    fs.rmSync(scratch, { recursive: true, force: true })
+    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell, await bundle!.headerRules())
   }
+  if (serverDir) fs.rmSync(scratch, { recursive: true, force: true })
   const index = path.join(out, 'index.html')
   if (!fs.existsSync(index)) fs.writeFileSync(index, shell)
   return out

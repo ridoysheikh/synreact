@@ -30,7 +30,7 @@ export default defineConfig({
 | File | Purpose |
 |---|---|
 | `app/**/page.tsx` | Pages |
-| `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx` | See [Routing](routing.md) |
+| `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `loader.tsx` | See [Routing](routing.md) |
 | `proxy.ts` | See [Proxy](proxy.md) |
 | `public/` | Files served as they are. `index.html` and `_synjs` are reserved, and so are `404.html` and `_shell.html` in a static build |
 | `postcss.config.json` | PostCSS plugins, such as Tailwind |

@@ -42,10 +42,11 @@ It needs Node 22.18 or newer (not 23.0 to 23.5).
 2. [Routing](docs/routing.md): pages, layouts, loading, errors
 3. [Data](docs/data.md): `load`, render modes, `meta` and `staticParams`
 4. [Headers and cookies](docs/headers.md): `headers` and `cookies()`
-5. [Proxy](docs/proxy.md): redirects and rewrites
-6. [Images](docs/images.md): the `Image` component and the optimizer
-7. [Builds](docs/builds.md): standalone and export
-8. [Apps](docs/apps.md): Android, iOS and Windows
-9. [Config](docs/config.md): `synjs.config.ts`
+5. [Browser code and state](docs/state.md): hooks, `createStore` and other libraries
+6. [Proxy](docs/proxy.md): redirects and rewrites
+7. [Images](docs/images.md): the `Image` component and the optimizer
+8. [Builds](docs/builds.md): standalone and export
+9. [Apps](docs/apps.md): Android, iOS and Windows
+10. [Config](docs/config.md): `synjs.config.ts`
 
 The code in the guide is in [test/docs-app](test/docs-app), and a test keeps the two the same.

@@ -7,6 +7,7 @@ import type { Assets } from './assets.ts'
 import { htmlPage, htmlParts } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
+import { readJson } from './json.ts'
 import type { Rendered } from './render/page.tsx'
 import type { Params } from './routes/match.ts'
 import { payloadTag } from './render/payload.ts'
@@ -144,7 +145,7 @@ type ServeOptions = { answer?: ServerBundle['answer']; images?: Pick<ImageSettin
 export async function serve(dir: string, render: Render, { answer, images }: ServeOptions = {}) {
   // A burst of requests would else grow V8's young space, a third more memory at the peak.
   v8.setFlagsFromString('--semi-space-growth-factor=1')
-  const assets: Assets = JSON.parse(fs.readFileSync(path.join(dir, 'assets.json'), 'utf8'))
+  const assets: Assets = readJson(path.join(dir, 'assets.json'))
   const host = process.env.HOST ?? '0.0.0.0'
   const rendered = renderedPage(render, assets, loadTimeout())
   const server = await startServer({

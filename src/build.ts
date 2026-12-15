@@ -7,6 +7,7 @@ import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
 import { buildVariants, publicImages } from './images/resize.ts'
 import { resizable, type ImageSettings } from './images/url.ts'
+import { readJson } from './json.ts'
 import { loadServer } from './load-server.ts'
 import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
@@ -39,7 +40,7 @@ function copyPackage(name: string, from: string, into: string, done = new Set<st
   if (done.has(name)) return
   done.add(name)
   fs.cpSync(dir, path.join(into, name), { recursive: true, dereference: true })
-  const { dependencies, optionalDependencies } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+  const { dependencies, optionalDependencies } = readJson(path.join(dir, 'package.json'))
   for (const needed of Object.keys({ ...dependencies, ...optionalDependencies }))
     copyPackage(needed, fs.realpathSync(dir), into, done)
 }
@@ -67,7 +68,7 @@ export function writeEntry(projectDir: string, options: EntryOptions = {}) {
 }
 
 export const readStats = (assetDir: string): Stats =>
-  JSON.parse(fs.readFileSync(path.join(assetDir, 'stats.json'), 'utf8'))
+  readJson(path.join(assetDir, 'stats.json'))
 
 function readAssets(assetDir: string, scan: Scan, rootDir: string) {
   const stats = readStats(assetDir)

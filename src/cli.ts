@@ -31,6 +31,7 @@ const isApp = (name?: string): name is AppPlatform => name === 'android' || name
 
 function target(): Target {
   const { app } = values
+  if (values.release && app === undefined) throw new Error('--release goes with --app')
   if (values.static && app === undefined) return { static: true }
   if (!values.static && app === undefined) return { server: true }
   if (!values.static && isApp(app)) return { app }

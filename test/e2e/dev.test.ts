@@ -154,6 +154,10 @@ test('a mistake in a page shows over it with its place, and goes when fixed', as
   // A page opened while the mistake is there shows it too.
   const later = await chrome.open(origin + '/data')
   await until(async () => /page\.tsx/.test(String(await later.run(overlay))), 20000)
+  // Escape puts it away, although the mistake is still there.
+  await later.run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
+  assert.equal(await later.run(overlay), '')
+  assert.match(String(await page.run(overlay)), /Unexpected token/)
   edit(home, 'const broken = {\nexport default', 'export default')
   await page.see(overlay, '')
   await until(async () => (await later.run(overlay)) === '', 20000)

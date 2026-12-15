@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { readJson } from '../src/json.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
 
@@ -24,7 +25,7 @@ export function buildPackage(out = path.join(root, 'dist')) {
   fs.copyFileSync(path.join(root, 'README.md'), path.join(out, 'README.md'))
   // Types that are only declarations are not compiled, so they are copied, as `.js` imports.
   fs.writeFileSync(path.join(out, 'env.d.ts'), fs.readFileSync(path.join(root, 'src/env.d.ts'), 'utf8').replaceAll(".ts'", ".js'"))
-  const { name, version, type, exports, engines, dependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  const { name, version, type, exports, engines, dependencies, devDependencies } = readJson(path.join(root, 'package.json'))
   // React belongs to the app, so that the app and SynJS share one copy.
   const { react, 'react-dom': reactDom, ...own } = dependencies
   const peerDependencies = { react, 'react-dom': reactDom }

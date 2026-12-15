@@ -14,8 +14,13 @@ export function buildErrors(data: string): string[] | undefined {
   return (frame.errors ?? []).map((error) => error.message.replace(colours, '').trim())
 }
 
+// Longer waits while the server is away, so that a stopped server is not asked every 2 seconds for ever.
+export const retryDelay = (attempt: number) => Math.min(2000 * 2 ** attempt, 30000)
+
+const remove = () => document.getElementById('synjs-overlay')?.remove()
+
 function show(errors: string[]) {
-  document.getElementById('synjs-overlay')?.remove()
+  remove()
   if (!errors.length) return
   const box = document.createElement('div')
   box.id = 'synjs-overlay'
@@ -36,18 +41,21 @@ function show(errors: string[]) {
 }
 
 // The bundler's own socket. It sends the current errors on connecting, and again after each build.
-function watch() {
+function watch(attempt = 0) {
   const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/turbopack-hmr`)
+  socket.onopen = () => (attempt = 0)
   socket.onmessage = (event) => {
     const errors = buildErrors(String(event.data))
     if (errors) show(errors)
   }
-  socket.onclose = () => setTimeout(watch, 2000)
+  socket.onclose = () => setTimeout(() => watch(attempt + 1), retryDelay(attempt))
 }
 
 // The entry runs again when routes change, and one socket is enough.
 const page = globalThis as { document?: unknown; synjsOverlay?: boolean }
 if (page.document && !page.synjsOverlay) {
   page.synjsOverlay = true
+  // The error covers every page until it is fixed, so it can be put away.
+  document.addEventListener('keydown', (event) => event.key === 'Escape' && remove())
   watch()
 }

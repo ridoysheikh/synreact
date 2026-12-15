@@ -33,10 +33,10 @@ with `srcset`. The width and height keep the page from jumping while the image l
 ## Where the sizes are made
 
 - **Server build and dev:** on request, at `/_synjs/image`, then kept in a cache on disk
-  (500 MB). Two at a time at most, and the rest wait, so a rush of visitors does not
-  fill the memory. Needs [sharp](https://sharp.pixelplumbing.com), which is installed with SynJS.
+  (500 MB). Two at a time at most, and up to 100 more wait, so a rush of visitors does not
+  fill the memory. Past that, the server answers 503. Needs [sharp](https://sharp.pixelplumbing.com), which is installed with SynJS.
 - **Static and app builds:** at build time, for every image in the imports and in `public/`.
-  There is nothing to run afterwards.
+  There is nothing to run afterwards. Pictures from other hosts are not resized there.
 
 A picture from another host is resized only when the host is in `images.remoteHosts`
 in the [config](config.md). Others are shown as they are.
@@ -45,7 +45,7 @@ in the [config](config.md). Others are shown as they are.
 
 - PNG, JPEG, WebP and AVIF are resized. SVG and GIF are shown as they are, and so is an
   animated WebP.
-- A file over 50 megapixels is shown as it is.
+- A server shows a file over 50 megapixels as it is. A build resizes your own files of any size.
 - `new URL('./photo.png', import.meta.url)` does not give the image's address. Use
   `import url from './photo.png?url'` for a plain address.
 - A static build makes sizes for all of `public/`'s images, used or not.

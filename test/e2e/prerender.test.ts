@@ -23,7 +23,9 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   assert.match(read('_shell.html'), /<div id="root"><\/div>/)
   for (const file of ['missing.html', 'hidden.html', 'old.html', 'local.html', 'data.html', 'relative.html']) assert.ok(!exists(file), file)
   const redirects = read('_redirects')
-  assert.match(redirects, /^\/products\/:id \/_shell\.html 200$/m)
+  // Would hide products/1.html on Cloudflare. 404.html, the shell, serves other ids there.
+  assert.doesNotMatch(redirects, /^\/products/m)
+  assert.equal(read('404.html'), read('_shell.html'))
   assert.match(redirects, /^\/missing \/_shell\.html 200$/m)
   assert.doesNotMatch(redirects, /^\/server /m)
 })

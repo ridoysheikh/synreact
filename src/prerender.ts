@@ -30,10 +30,9 @@ export function outputFile(pattern: string, params: Params) {
   return file
 }
 
-// Writes each known URL's page, and returns the fixed routes that got one.
+// Writes each known URL's page.
 export async function prerender(bundle: ServerBundle, out: string, assets: Assets) {
   const jobs = (await bundle.urls()).map(({ pattern, params }) => ({
-    pattern,
     file: outputFile(pattern, params),
     url: new URL(`http://localhost/${urlParts(pattern, params).map((p) => p.replace(/[%?#]/g, encodeURIComponent)).join('/')}`),
   }))
@@ -45,8 +44,7 @@ export async function prerender(bundle: ServerBundle, out: string, assets: Asset
     taken.add(file)
   }
 
-  const written = new Set<string>()
-  async function write({ pattern, file, url }: (typeof jobs)[number]) {
+  async function write({ file, url }: (typeof jobs)[number]) {
     const result = await renderWithin(bundle.render, url, loadTimeout())
     if (result.kind === 'redirect') return console.log(`${url.pathname}: redirects, left to the browser`)
     if (result.kind === 'shell') {
@@ -63,7 +61,6 @@ export async function prerender(bundle: ServerBundle, out: string, assets: Asset
     const target = path.join(out, file)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.writeFileSync(target, before + (await new Response(result.body).text()) + after)
-    if (!pattern.includes('[')) written.add(pattern)
   }
 
   // A few at a time, so that a large site is not all in memory at once.
@@ -75,5 +72,4 @@ export async function prerender(bundle: ServerBundle, out: string, assets: Asset
     }),
   )
   if (failure) throw failure
-  return written
 }

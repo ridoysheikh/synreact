@@ -25,7 +25,7 @@ test('nginx serves a real file before the app', () => {
 })
 
 test('writes a _redirects line per pattern', () => {
-  const { redirects } = hostRules(['/', '/about', '/done', '/products/[id]', '/docs/[[...slug]]'], new Set(['/done']))
+  const { redirects } = hostRules(['/', '/about', '/done', '/products/[id]', '/docs/[[...slug]]'], ['done.html'])
   assert.deepEqual(redirects.trim().split('\n'), [
     '/_synjs/* /404.html 404',
     '/about /_shell.html 200',
@@ -33,6 +33,17 @@ test('writes a _redirects line per pattern', () => {
     '/docs /_shell.html 200',
     '/docs/* /_shell.html 200',
   ])
+})
+
+// Cloudflare follows a rule even where a file answers the same address.
+test('leaves out a _redirects rule that would hide a built file', () => {
+  const rules = (patterns: string[], files: string[]) => hostRules(patterns, files).redirects.trim().split('\n').slice(1)
+  const files = ['_synjs/client.js', 'about.html', 'products/1.html', 'robots.txt', 'index.html', 'blog/index.html']
+  assert.deepEqual(rules(['/about', '/products/[id]', '/users/[id]', '/blog'], files), ['/users/:id /_shell.html 200'])
+  // Scripts are two parts deep, and a catch-all matches everything.
+  assert.deepEqual(rules(['/[a]/[b]', '/[[...rest]]'], ['_synjs/client.js']), [])
+  assert.deepEqual(rules(['/[page]'], ['_synjs/client.js']), ['/:page /_shell.html 200'])
+  assert.deepEqual(hostRules(['/about', '/products/[id]', '/users/[id]'], files).hiding, ['/products/[id]'])
 })
 
 test('nginx looks for the prerendered page without the trailing slash', () => {

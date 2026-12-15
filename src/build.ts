@@ -43,8 +43,12 @@ function readAssets(assetDir: string, scan: Scan, rootDir: string) {
   return routeAssets(stats, code.map((f) => fs.readFileSync(path.join(assetDir, f), 'utf8')), scan, rootDir)
 }
 
-function writeHostFiles(out: string, patterns: string[], written: Set<string>, shell: string) {
-  const { nginx, redirects } = hostRules(patterns, written)
+function writeHostFiles(out: string, patterns: string[], shell: string) {
+  const files = fs.readdirSync(out, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f !== '_redirects' && fs.statSync(path.join(out, f)).isFile())
+  const { nginx, redirects, hiding } = hostRules(patterns, files.map((f) => f.split(path.sep).join('/')))
+  for (const pattern of hiding)
+    console.log(`${pattern}: no _redirects rule, as it would hide built files. Static hosts serve 404.html, with status 404, for its other addresses.`)
   fs.writeFileSync(path.join(out, '_shell.html'), shell)
   fs.writeFileSync(path.join(out, '404.html'), shell)
   // The project's own rules, copied from public/, come first and so win.
@@ -101,12 +105,12 @@ export async function buildSite(projectDir: string, target: Target) {
   if (kind === 'static') {
     // The bundle is CommonJS, also inside an ESM project.
     fs.writeFileSync(path.join(scratch, 'package.json'), '{"type":"commonjs"}')
-    const written = await prerender(loadServer(scratch), out, rendered!).catch((error) => {
+    await prerender(loadServer(scratch), out, rendered!).catch((error) => {
       // Not left half written, where it could be deployed.
       fs.rmSync(out, { recursive: true, force: true })
       throw error
     })
-    writeHostFiles(out, scan.routes.map((r) => r.pattern), written, shell)
+    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell)
     fs.rmSync(scratch, { recursive: true, force: true })
   }
   const index = path.join(out, 'index.html')

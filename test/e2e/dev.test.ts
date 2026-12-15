@@ -144,6 +144,36 @@ test('a mistake in one page leaves the others rendering', async () => {
   edit(data, '<h1', '<h1>')
 })
 
+test('runs the proxies, building the page a rewrite leads to', async () => {
+  const serverProxy = file('proxy.server.ts')
+  fs.writeFileSync(
+    serverProxy,
+    `import { redirect } from 'synjs'
+
+export default ({ url, responseHeaders }: any) => {
+  responseHeaders.set('x-proxy', 'ran')
+  if (url.pathname === '/gone') redirect('/server')
+  if (url.pathname === '/hang') return new Promise(() => {})
+}
+`,
+  )
+  try {
+    await until(async () => (await fetch(`${origin}/server`)).headers.get('x-proxy') === 'ran', 10000)
+    // /unsafe has not been visited, and is found only through the proxy.
+    const response = await fetch(`${origin}/peek`)
+    assert.equal(response.headers.get('x-proxy'), 'ran')
+    assert.match(await response.text(), /"rewrite":"\/unsafe"/)
+    const asked = await fetch(`${origin}/gone`, { headers: { 'x-synjs-proxy': '1' } })
+    assert.deepEqual(await asked.json(), { redirect: '/server' })
+    process.env.SYNJS_LOAD_TIMEOUT = '500'
+    const hung = await fetch(`${origin}/hang`, { signal: AbortSignal.timeout(8000) })
+    assert.equal(hung.status, 500)
+  } finally {
+    delete process.env.SYNJS_LOAD_TIMEOUT
+    fs.rmSync(serverProxy)
+  }
+})
+
 test('a page that cannot run on the server leaves the others rendering', async () => {
   fs.mkdirSync(path.dirname(about), { recursive: true })
   fs.writeFileSync(about, `const width = window.innerWidth\n\nexport default function About() {\n  return <h1>Wide {width > 0 && 'page'}</h1>\n}\n`)

@@ -2,7 +2,8 @@ import path from 'node:path'
 import type { Scan } from './scan.ts'
 
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
-export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server' }
+// `server` says that one will answer the browser. Dev has one.
+export type EntryOptions = { seen?: ReadonlySet<string>; side?: 'browser' | 'server'; server?: boolean }
 
 export function specifierFor(entryDir: string, file: string) {
   const relative = path.relative(entryDir, file).split(path.sep).join('/')
@@ -11,16 +12,16 @@ export function specifierFor(entryDir: string, file: string) {
 
 const browserStub = "() => Promise.resolve({ render: 'browser' })"
 
-export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser' }: EntryOptions = {}) {
+export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser', server }: EntryOptions = {}) {
   const imports = new Map<string, string>()
   const compiled = new Set<string>()
   // `stub` stands in for a file the bundle must not import.
-  const load = (file: string, stub?: string) => {
+  const load = (file: string, stub?: string, always = false) => {
     const found = specifierFor(entryDir, file)
     const specifier = JSON.stringify(found)
     const lazy = stub ?? `() => import(${specifier})`
     if (!seen) return lazy
-    if (!seen.has(found)) return `compile(${specifier})`
+    if (!always && !seen.has(found)) return `compile(${specifier})`
     compiled.add(specifier)
     // The server bundle holds all it imports, and still runs a file only when asked for it.
     if (side === 'server') return lazy
@@ -36,11 +37,15 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)} },`,
   )
   const register = side === 'server' ? 'register' : 'start'
+  // Every page needs the proxy, so dev does not wait for it to be asked for.
+  const proxy = (name: string, file?: string) => (file ? `\n  ${name}: ${load(file, undefined, true)},` : '')
+  const remote = scan.serverProxy && (seen || server) ? '\n  remoteProxy: true,' : ''
+  const proxies = proxy('proxy', scan.proxy) + (side === 'server' ? proxy('serverProxy', scan.serverProxy) : remote)
   const manifest = `{
   routes: [
 ${routes.join('\n')}
   ],
-  layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},
+  layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},${proxies}
 }`
   // Dev says which files the server bundle has, so it is known when a page can be rendered.
   const has = seen && side === 'server' ? `, [${[...compiled].join(', ')}]` : ''

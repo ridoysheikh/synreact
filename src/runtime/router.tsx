@@ -7,12 +7,20 @@ import type { Params } from '../routes/match.ts'
 import { applyHead, metaOf } from './head.ts'
 import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
+import { runProxy } from './proxy.ts'
 import { preload, resolve, runLoad, type Route } from './resolve.ts'
 import { NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
 
-export type View = Route & { url: URL; id: number; data?: unknown; pending?: boolean }
+export type View = Route & {
+  url: URL
+  id: number
+  data?: unknown
+  pending?: boolean
+  // On a page made without the proxy: the URL it was made from.
+  unproxied?: URL
+}
 type Scroll = { y: number; hash: string }
 type Navigate = { replace?: boolean }
 
@@ -98,14 +106,20 @@ export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
     current.current = url
     wanted.current = position
     const id = ++renders.current
-    const route = await resolve(appRef.current, url)
+    const proxied = await runProxy(appRef.current, url)
+    if (signal.aborted) return
+    const route = await resolve(appRef.current, proxied.target)
     if (signal.aborted) return
     const chunkFailed = !route.page && !route.NotFound && route.thrown instanceof Error
     if (chunkFailed && reloadOnce(url)) return
     if (route.page && stored(reloadMark) === url.href) store(reloadMark, null)
 
-    if (route.page?.load && route.Loading) setView({ ...route, url, id, pending: true })
-    let { data, thrown } = await runLoad(route, url, { fetch: apiFetch, signal })
+    const stopped = proxied.thrown
+    if (stopped === undefined && route.page?.load && route.Loading) setView({ ...route, url, id, pending: true })
+    let { data, thrown } =
+      stopped === undefined
+        ? await runLoad(route, proxied.target, { fetch: apiFetch, signal })
+        : { data: undefined, thrown: stopped }
     if (signal.aborted) return
     if (thrown instanceof Redirect) {
       if (++redirects.current <= maxRedirects) return navigateRef.current(thrown.href, { replace: true })
@@ -156,6 +170,15 @@ export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
       removeEventListener('pagehide', onLeave)
     }
   }, [show])
+
+  // A prerendered page was made without the proxy, so the browser asks it now.
+  useEffect(() => {
+    const madeFor = initial?.unproxied
+    if (!madeFor || !hydrated) return
+    void runProxy(app, current.current).then(({ target, thrown }) => {
+      if (thrown !== undefined || !samePage(target, madeFor)) void show(current.current, wanted.current)
+    })
+  }, [])
 
   // Also runs when the dev server changes the routes.
   useEffect(() => {
@@ -221,12 +244,14 @@ export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
 export async function serverView(app: AppManifest): Promise<View | undefined> {
   const written = document.getElementById(payloadId)?.textContent
   if (!written) return
-  const { path, search, data, notFound } = JSON.parse(written) as Payload
+  const { path, search, data, notFound, proxied, rewrite } = JSON.parse(written) as Payload
   const url = new URL(location.origin + path + search)
-  const route = await resolve(app, url)
+  const target = rewrite ? new URL(rewrite, url) : url
+  const route = await resolve(app, target)
   // Its code did not load: rendering afresh reports that, or reloads.
   if (!route.page && !notFound) return
-  return { ...route, url, data, thrown: notFound ? new NotFoundSignal() : undefined, id: 0 }
+  const thrown = notFound ? new NotFoundSignal() : undefined
+  return { ...route, url, data, thrown, id: 0, unproxied: proxied ? undefined : target }
 }
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

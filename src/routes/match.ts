@@ -1,9 +1,12 @@
 export type Params = Record<string, string | string[]>
 
+// The segments routes are matched by. Throws on a broken escape.
+export const pathParts = (pathname: string) => pathname.split('/').filter(Boolean).map(decodeURIComponent)
+
 export function matchRoute(patterns: string[], pathname: string): { index: number; params: Params } | null {
   let parts: string[]
   try {
-    parts = pathname.split('/').filter(Boolean).map(decodeURIComponent)
+    parts = pathParts(pathname)
   } catch {
     return null
   }

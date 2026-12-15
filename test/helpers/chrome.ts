@@ -53,7 +53,8 @@ export async function startChrome() {
     if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }, sessionId)
     await send('Page.navigate', { url }, sessionId)
     const run = async (expression: string) =>
-      (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result?.value
+      // Undefined while the page is being replaced.
+      (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId))?.result?.value
     await until(async () => (await run('document.readyState')) === 'complete')
     return { run, requests, errors, close: () => send('Target.closeTarget', { targetId }) }
   }

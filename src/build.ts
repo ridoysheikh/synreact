@@ -20,11 +20,17 @@ export function findRoot(dir: string): string {
   return findRoot(parent)
 }
 
+const proxyNames = (name: 'proxy' | 'proxy.server') => [`${name}.ts`, `${name}.tsx`]
+const proxyFile = (projectDir: string, name: 'proxy' | 'proxy.server') =>
+  proxyNames(name).map((file) => path.join(projectDir, file)).find((f) => fs.existsSync(f))
+export const isProxyFile = (name: string) => [...proxyNames('proxy'), ...proxyNames('proxy.server')].includes(name)
+
 export function writeEntry(projectDir: string, options: EntryOptions = {}) {
   const appDir = path.join(projectDir, 'app')
   if (!fs.existsSync(appDir)) throw new Error(`No app/ folder in ${projectDir}`)
   const file = path.join(projectDir, entryFile(options.seen !== undefined, options.side))
-  const scan = scanRoutes(appDir)
+  const proxies = { proxy: proxyFile(projectDir, 'proxy'), serverProxy: proxyFile(projectDir, 'proxy.server') }
+  const scan = { ...scanRoutes(appDir), ...proxies }
   const source = generateEntry(scan, path.dirname(file), options)
   // Writing unchanged text would trigger a needless rebuild.
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) {
@@ -80,8 +86,14 @@ export async function buildSite(projectDir: string, target: Target) {
   const reserved = ['index.html', publicPath.replaceAll('/', ''), ...own]
   const clash = reserved.find((name) => fs.existsSync(path.join(publicDir, name)))
   if (clash) throw new Error(`public/${clash} would be overwritten by the build. Rename it.`)
+  const config = await loadConfig(projectDir)
+  if (kind !== 'server' && !config.static?.ignoreServerProxy && proxyFile(projectDir, 'proxy.server'))
+    throw new Error(
+      'proxy.server.ts needs a server, which this build does not have. ' +
+        'Remove it, or set static: { ignoreServerProxy: true } in synjs.config.ts.',
+    )
   fs.rmSync(out, { recursive: true, force: true })
-  const scan = writeEntry(projectDir)
+  const scan = writeEntry(projectDir, { server: kind === 'server' })
   // A static build needs the server bundle only to prerender with it.
   const scratch = path.join(projectDir, '.synjs/prerender')
   const serverDir = kind === 'server' ? out : kind === 'static' ? scratch : undefined
@@ -89,7 +101,7 @@ export async function buildSite(projectDir: string, target: Target) {
     writeEntry(projectDir, { side: 'server' })
     fs.rmSync(scratch, { recursive: true, force: true })
   }
-  const { apiBase } = await loadConfig(projectDir)
+  const { apiBase } = config
   const platform = 'app' in target ? target.app : 'web'
   const rootDir = findRoot(projectDir)
   await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, serverDir })

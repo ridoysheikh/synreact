@@ -48,7 +48,7 @@ test('renders the page, its title and its data', async () => {
   assert.match(product.body, /<title data-synjs>Product 7<\/title>/)
   const page = await get('/server')
   assert.match(page.body, /Server: (<!-- -->)?server data/)
-  assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data"\}<\/script>/)
+  assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data","proxied":true\}<\/script>/)
 })
 
 test('a load the server cannot resolve is left to the browser, and the log says what to set', async () => {

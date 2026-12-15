@@ -2,8 +2,8 @@ import type { Params } from './routes/match.ts'
 
 export type { Config, Platform } from './config.ts'
 export type { Params } from './routes/match.ts'
-export type { LoadContext, Meta, MetaContext } from './runtime/manifest.ts'
-export { notFound, redirect } from './runtime/signals.ts'
+export type { LoadContext, Meta, MetaContext, ProxyContext, ServerProxyContext } from './runtime/manifest.ts'
+export { notFound, redirect, rewrite } from './runtime/signals.ts'
 export type { ErrorProps } from './runtime/states.tsx'
 export { platform } from './runtime/platform.ts'
 export {

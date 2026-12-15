@@ -1,14 +1,18 @@
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
+import { answerProxy, runProxy } from '../runtime/proxy.ts'
 import { serve } from '../serve.ts'
 import { renderPage } from './page.tsx'
 
 // The server bundle cannot export, so it registers on the global.
 export function register(app: AppManifest, compiled: string[] = []) {
   const apiBase = process.env.SYNJS_API_BASE
-  const render = (url: URL, signal: AbortSignal) => renderPage(app, url, { apiBase, signal })
-  const listen = (dir: string) => serve(dir, render)
-  Object.assign(globalThis, { __synjs: { render, listen, urls: () => knownUrls(app), compiled } })
+  const render = (url: URL, signal: AbortSignal, headers?: Headers) => renderPage(app, url, { apiBase, signal, headers })
+  // Dev asks, so as to build the page a rewrite leads to.
+  const target = async (url: URL, headers: Headers) => (await runProxy(app, url, headers)).target
+  const answer = (url: URL, headers: Headers) => answerProxy(app, url, headers)
+  const listen = (dir: string) => serve(dir, render, answer)
+  Object.assign(globalThis, { __synjs: { render, target, answer, listen, urls: () => knownUrls(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.

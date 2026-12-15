@@ -4,14 +4,16 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import v8 from 'node:v8'
 import { moduleName } from './assets.ts'
-import { findRoot, readStats, writeEntry } from './build.ts'
+import { findRoot, isProxyFile, readStats, writeEntry } from './build.ts'
 import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath } from './config.ts'
 import { htmlPage } from './html.ts'
 import { loadServer } from './load-server.ts'
 import { specifierFor } from './routes/generate.ts'
 import { matchRoute } from './routes/match.ts'
-import { headers, loadTimeout, renderedPage } from './serve.ts'
+import {
+  headers, isAsk, loadTimeout, proxyAnswer, renderedPage, requestHeaders, requestURL, within,
+} from './serve.ts'
 import { startServer } from './server.ts'
 
 // Else V8 keeps every server bundle it has compiled.
@@ -78,8 +80,9 @@ export async function startDev(projectDir: string, port = 0) {
     refresh()
   }
 
-  async function page(req: http.IncomingMessage, res: http.ServerResponse) {
-    const found = matchRoute(scan.routes.map((r) => r.pattern), req.url!.split('?')[0]!)
+  // The route and the files that the page at a path is made of.
+  function routeAt(pathname: string) {
+    const found = matchRoute(scan.routes.map((r) => r.pattern), pathname)
     const route = found && scan.routes[found.index]
     const files = (
       route
@@ -88,14 +91,31 @@ export async function startDev(projectDir: string, port = 0) {
     ).filter((file) => file !== undefined)
     const wanted = files.map((file) => specifierFor(entryDir, file))
     wanted.forEach(compile)
+    return { route, files, wanted }
+  }
 
+  async function page(req: http.IncomingMessage, res: http.ServerResponse) {
+    if (isAsk(req)) {
+      const bundle = server()
+      if (!bundle) return res.writeHead(503).end()
+      return proxyAnswer(bundle.answer, loadTimeout())(req, res)
+    }
+    const url = requestURL(req)
+    let { route } = routeAt(url.pathname)
+
+    let target: URL | undefined
     // Both bundles, or the browser could not take over what the server rendered.
     for (const end = Date.now() + buildLimit; Date.now() < end && !res.destroyed; await sleep(50)) {
       const browser = client()
       const bundle = server()
       if (!browser || !bundle) continue
-      if (!files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
-      if (!wanted.every((file) => bundle.compiled.includes(file))) continue
+      // A rewrite may lead to a page that is not built yet.
+      // Asked once, as a proxy may count or call out. One that hangs is left to the render, which fails.
+      target ??= await within(loadTimeout(), bundle.target(url, requestHeaders(req))).catch(() => url)
+      const there = routeAt(target.pathname)
+      route = there.route
+      if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
+      if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
       const assets = { scripts: browser.scripts, styles: {} }
       return renderedPage(bundle.render, assets, loadTimeout())(req, res)
     }
@@ -112,11 +132,14 @@ export async function startDev(projectDir: string, port = 0) {
     throw error
   })
 
-  const watcher = fs.watch(path.join(projectDir, 'app'), { recursive: true }, refresh)
+  const watchers = [
+    fs.watch(path.join(projectDir, 'app'), { recursive: true }, refresh),
+    fs.watch(projectDir, (_, name) => isProxyFile(String(name)) && refresh()),
+  ]
 
   async function close() {
     clearTimeout(timer)
-    watcher.close()
+    watchers.forEach((watcher) => watcher.close())
     httpServer.close()
     await bundler.close()
   }

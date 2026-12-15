@@ -11,7 +11,14 @@ export type RouteFiles = {
   // The page sets `render = 'browser'`.
   browser?: true
 }
-export type Scan = { routes: RouteFiles[]; layouts: string[]; notFound?: string }
+export type Scan = {
+  routes: RouteFiles[]
+  layouts: string[]
+  notFound?: string
+  // Beside app/, so the caller adds them.
+  proxy?: string
+  serverProxy?: string
+}
 
 type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'browser'>
 

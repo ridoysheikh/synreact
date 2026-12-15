@@ -4,7 +4,11 @@ import { pathToFileURL } from 'node:url'
 
 export { publicPath } from './paths.ts'
 export type Platform = 'web' | 'android' | 'ios' | 'windows'
-export type Config = { apiBase?: string }
+export type Config = {
+  apiBase?: string
+  // Builds without a server although proxy.server.ts, which they drop, exists.
+  static?: { ignoreServerProxy?: boolean }
+}
 
 export const defineConfig = (config: Config) => config
 

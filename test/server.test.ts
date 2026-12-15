@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { startServer } from '../src/server.ts'
+import { tree } from './helpers/files.ts'
+
+let server: Awaited<ReturnType<typeof startServer>>
+before(async () => {
+  const root = tree({
+    'secret.txt': 'secret',
+    'site/index.html': 'app',
+    'site/404.html': 'missing',
+    'site/files/readme.txt': 'a real file',
+  })
+  server = await startServer({ dir: path.join(root, 'site'), patterns: ['/', '/files/[name]'] })
+})
+after(() => server.close())
+
+// `http.get` sends the path as written; `fetch` would tidy it first.
+const get = (url: string) =>
+  new Promise<[number, string]>((resolve) => {
+    http.get({ host: 'localhost', port: server.port, path: url }, (res) => {
+      let body = ''
+      res.on('data', (d) => (body += d))
+      res.on('end', () => resolve([res.statusCode!, body]))
+    })
+  })
+
+test('answers a file, then the app for a known route, then 404', async () => {
+  assert.deepEqual(await get('/files/readme.txt'), [200, 'a real file'])
+  assert.deepEqual(await get('/files/other?x=1'), [200, 'app'])
+  assert.deepEqual(await get('/'), [200, 'app'])
+  assert.deepEqual(await get('/nope'), [404, 'missing'])
+  assert.deepEqual(await get('/files/%'), [404, 'missing'])
+})
+
+test('never reads outside its folder', async () => {
+  for (const url of ['/../secret.txt', '/..%2fsecret.txt', '/%2e%2e%2fsecret.txt', '/files/..%2f..%2fsecret.txt']) {
+    const [, body] = await get(url)
+    assert.notEqual(body, 'secret', url)
+  }
+})

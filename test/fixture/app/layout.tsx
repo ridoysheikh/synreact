@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, usePathname } from 'synjs'
+import { Link, platform, usePathname } from 'synjs'
 import './globals.css'
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -20,6 +20,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         Layout count {count}
       </button>
       <p id="path">{usePathname()}</p>
+      <p id="platform">{platform}</p>
       {children}
     </main>
   )

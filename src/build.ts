@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { buildBundle, entryFile } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
+import { hostRules } from './hosting.ts'
 import { htmlPage } from './html.ts'
 import { generateEntry } from './routes/generate.ts'
 import { scanRoutes } from './routes/scan.ts'
@@ -33,15 +34,27 @@ export function writeEntry(projectDir: string) {
 export const clientFiles = (assetDir: string): string[] =>
   JSON.parse(fs.readFileSync(path.join(assetDir, 'stats.json'), 'utf8')).entrypoints.client.chunks
 
+function writeHostFiles(out: string, patterns: string[], html: string) {
+  const { nginx, redirects } = hostRules(patterns)
+  fs.writeFileSync(path.join(out, '404.html'), html)
+  fs.writeFileSync(path.join(out, '_redirects'), redirects)
+  // Beside the site, so that the host does not serve its own config.
+  fs.writeFileSync(path.join(out, '../nginx.conf'), nginx)
+}
+
 export async function buildSite(projectDir: string, target: Target) {
   const out = path.join(projectDir, 'dist', 'app' in target ? 'app' : 'static')
   const assets = path.join(out, publicPath)
   fs.rmSync(out, { recursive: true, force: true })
-  writeEntry(projectDir)
+  const scan = writeEntry(projectDir)
   const { apiBase } = await loadConfig(projectDir)
   const platform = 'app' in target ? target.app : 'web'
   await buildBundle({ projectDir, rootDir: findRoot(projectDir), outDir: assets, platform, apiBase })
-  fs.writeFileSync(path.join(out, 'index.html'), htmlPage(clientFiles(assets)))
+  const publicDir = path.join(projectDir, 'public')
+  if (fs.existsSync(publicDir)) fs.cpSync(publicDir, out, { recursive: true })
+  const html = htmlPage(clientFiles(assets))
+  fs.writeFileSync(path.join(out, 'index.html'), html)
   fs.rmSync(path.join(assets, 'stats.json'))
+  if ('static' in target) writeHostFiles(out, scan.routes.map((r) => r.pattern), html)
   return out
 }

@@ -45,5 +45,5 @@ test('the docs app builds static, and an unknown id gets the app', async () => {
   assert.match(fs.readFileSync(path.join(out, 'products/1.html'), 'utf8'), /Tea/)
   assert.ok(!fs.existsSync(path.join(out, 'products/9.html')))
   assert.ok(fs.existsSync(path.join(out, '_shell.html')))
-  assert.ok(fs.existsSync(path.join(out, '../nginx.conf')))
+  assert.ok(fs.existsSync(path.join(out, '../routes.json')))
 })

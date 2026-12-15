@@ -32,9 +32,8 @@ export default function DashboardPage() {
 ```
 
 - A standalone server sends them with the page. [`proxy.ts`](proxy.md) runs first, and its headers win.
-- An export has no server. The fixed headers of each route go in `dist/static/_headers` (Netlify and
-  Cloudflare Pages) and in `dist/nginx.conf`, and the build says which functions it left out.
-  A `_headers` file in `public/` comes first.
+- An export has no server. The fixed headers of each route go in `dist/routes.json` (see
+  [Builds](builds.md#export-to-the-web-synjs-export)), for a host to send, and the build says which functions it left out.
 - A page that renders in the browser has no headers of its own, as the server never loads it. Its layouts' headers apply.
 
 ## `cookies()`

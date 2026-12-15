@@ -3,7 +3,7 @@ import path from 'node:path'
 import { routeAssets, type Assets, type Stats } from './assets.ts'
 import { buildBundle, entryFile } from './bundler.ts'
 import { loadConfig, publicPath, type Config, type Platform } from './config.ts'
-import { hostRules } from './hosting.ts'
+import { routesManifest } from './hosting.ts'
 import { htmlPage } from './html.ts'
 import { buildVariants, publicImages } from './images/resize.ts'
 import { resizable, type ImageSettings } from './images/url.ts'
@@ -79,27 +79,13 @@ function readAssets(assetDir: string, scan: Scan, rootDir: string) {
 type HeaderRules = Awaited<ReturnType<ServerBundle['headerRules']>>
 
 function writeHostFiles(out: string, patterns: string[], shell: string, headerRules: HeaderRules) {
-  const files = fs.readdirSync(out, { recursive: true, encoding: 'utf8' })
-    .filter((f) => f !== '_redirects' && f !== '_headers' && fs.statSync(path.join(out, f)).isFile())
   const rules = Object.fromEntries(headerRules.map(({ pattern, headers }) => [pattern, headers]))
-  const { nginx, redirects, headers, hiding } = hostRules(patterns, files.map((f) => f.split(path.sep).join('/')), rules)
   for (const { pattern, dynamic } of headerRules)
-    if (dynamic) console.log(`${pattern}: headers is a function, which a host cannot send. Only its fixed headers are in _headers and nginx.conf.`)
-  for (const pattern of hiding)
-    console.log(`${pattern}: no _redirects rule, as it would hide built files. Static hosts serve 404.html, with status 404, for its other addresses.`)
+    if (dynamic) console.log(`${pattern}: headers is a function, which a host cannot send. Only its fixed headers are in routes.json.`)
   fs.writeFileSync(path.join(out, '_shell.html'), shell)
   fs.writeFileSync(path.join(out, '404.html'), shell)
-  // The project's own rules, copied from public/, come first and so win.
-  const file = path.join(out, '_redirects')
-  const own = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\n?$/, '\n') : ''
-  fs.writeFileSync(file, own + redirects)
-  if (headers) {
-    const ownHeaders = path.join(out, '_headers')
-    const first = fs.existsSync(ownHeaders) ? fs.readFileSync(ownHeaders, 'utf8').replace(/\n?$/, '\n\n') : ''
-    fs.writeFileSync(ownHeaders, first + headers)
-  }
-  // Beside the site, so that the host does not serve its own config.
-  fs.writeFileSync(path.join(out, '../nginx.conf'), nginx)
+  // Beside the site, so that the host does not serve it.
+  fs.writeFileSync(path.join(out, '../routes.json'), JSON.stringify(routesManifest(patterns, rules), null, 2) + '\n')
 }
 
 // What `synjs start` needs beside the server bundle.

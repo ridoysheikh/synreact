@@ -33,5 +33,5 @@ test('the web build has the landing page and not the phone page', async () => {
   const out = await buildSite(project, { static: true })
   assert.ok(fs.existsSync(path.join(out, 'landing.html')))
   assert.ok(!fs.existsSync(path.join(out, 'phone.html')))
-  assert.doesNotMatch(fs.readFileSync(path.join(out, '_redirects'), 'utf8'), /^\/phone /m)
+  assert.ok(!fs.readFileSync(path.join(out, '../routes.json'), 'utf8').includes('/phone'))
 })

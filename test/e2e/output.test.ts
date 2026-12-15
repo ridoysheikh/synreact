@@ -5,6 +5,7 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
 import { startChrome, until } from '../helpers/chrome.ts'
+import { nginxConf } from '../helpers/nginx.ts'
 import { click, hydrated, openSite, project, text } from '../helpers/site.ts'
 
 let out: string
@@ -15,10 +16,12 @@ const docker = (...args: string[]) => execFileSync('docker', args, { encoding: '
 
 before(async () => {
   out = await buildSite(project, { static: true })
+  const conf = path.join(out, '../nginx.test.conf')
+  fs.writeFileSync(conf, nginxConf(out))
   container = docker(
     'run', '-d', '--rm', '-p', '127.0.0.1::80',
     '-v', `${out}:/usr/share/nginx/html:ro`,
-    '-v', `${path.join(out, '../nginx.conf')}:/etc/nginx/conf.d/default.conf:ro`,
+    '-v', `${conf}:/etc/nginx/conf.d/default.conf:ro`,
     'nginx:alpine',
   )
   origin = `http://${docker('port', container, '80')}`
@@ -67,14 +70,13 @@ test('on Nginx a prerendered page arrives rendered, and works with any query', a
 })
 
 // These rebuild, so they come after the Nginx tests.
-test('keeps the redirects of public/ and refuses files it would overwrite', async () => {
+test('copies the files of public/ and refuses ones it would overwrite', async () => {
   const own = path.join(project, 'public/_redirects')
   const page = path.join(project, 'public/index.html')
   try {
     fs.writeFileSync(own, '/old-blog/* /blog/:splat 301')
     const built = await buildSite(project, { static: true })
-    const rules = fs.readFileSync(path.join(built, '_redirects'), 'utf8').split('\n')
-    assert.deepEqual(rules.slice(0, 2), ['/old-blog/* /blog/:splat 301', '/_synjs/* /404.html 404'])
+    assert.equal(fs.readFileSync(path.join(built, '_redirects'), 'utf8'), '/old-blog/* /blog/:splat 301')
     fs.writeFileSync(page, 'mine')
     await assert.rejects(buildSite(project, { static: true }), /public\/index\.html/)
   } finally {
@@ -86,7 +88,7 @@ test('keeps the redirects of public/ and refuses files it would overwrite', asyn
 test('an app build has one page, its platform, and no host rules', async () => {
   const app = await buildSite(project, { app: 'android' })
   const files = fs.readdirSync(app)
-  assert.deepEqual(files.filter((f) => ['404.html', '_redirects'].includes(f)), [])
+  assert.deepEqual(files.filter((f) => ['404.html', 'routes.json'].includes(f)), [])
   assert.ok(files.includes('index.html') && files.includes('files'))
   const site = await openSite(app)
   try {

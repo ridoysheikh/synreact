@@ -18,8 +18,24 @@ rendered to HTML, with its `load` data in it. The dynamic pages:
 - an address in `staticParams` gets its own HTML file,
 - any other address gets the app, and the browser runs `load` and shows the page.
 
-A host must send that app for addresses it has no file for. The build writes what hosts
-ask for: `_redirects` (Netlify and Cloudflare Pages), and `dist/nginx.conf` for nginx.
+A host must send that app for addresses it has no file for. SynJS writes no config for any host.
+It writes `dist/routes.json`, beside the folder so that it is not served, and a host's rules are
+made from it:
+
+```
+{
+  "shell": "/_shell.html",
+  "notFound": "/404.html",
+  "assets": "/_synjs/",
+  "routes": [{ "pattern": "/products/[id]", "headers": { "x-frame-options": "DENY" } }]
+}
+```
+
+For a URL, a host answers the file of that name, then the same name with `.html`. If neither
+exists and a route's `pattern` matches the URL, it answers `shell` with status 200. Any other URL gets
+`notFound` with status 404, and so does a missing file under `assets`. The patterns are in priority
+order, and are written as the folders of `app/` are, so `[id]` is one segment and `[...slug]` is
+the rest. `headers` are the fixed headers of the route, for the host to send.
 `404.html` is the app too, and works where a host only has a 404 page.
 
 `synjs preview` serves the folder, to look at it first.

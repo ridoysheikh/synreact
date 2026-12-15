@@ -23,16 +23,16 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   assert.match(read('_shell.html'), /<div id="root"><\/div><div id="synjs-loader"><p id="boot">Starting<\/p><\/div>/)
   assert.doesNotMatch(read('index.html'), /synjs-loader/)
   for (const file of ['server.html', 'missing.html', 'hidden.html', 'old.html', 'local.html', 'data.html', 'relative.html']) assert.ok(!exists(file), file)
-  const redirects = read('_redirects')
-  // Would hide products/1.html on Cloudflare. 404.html, the shell, serves other ids there.
-  assert.doesNotMatch(redirects, /^\/products/m)
   assert.equal(read('404.html'), read('_shell.html'))
-  assert.match(redirects, /^\/missing \/_shell\.html 200$/m)
-  // An export has no server, so a page that would render on one is left to the browser.
-  assert.match(redirects, /^\/server \/_shell\.html 200$/m)
+  const manifest = JSON.parse(read('../routes.json'))
+  const routes = manifest.routes.map((r: { pattern: string }) => r.pattern)
+  assert.deepEqual([manifest.shell, manifest.notFound, manifest.assets], ['/_shell.html', '/404.html', '/_synjs/'])
+  // An export has no server, so a page that would render on one is left to the browser, and the shell serves it.
+  for (const pattern of ['/products/[id]', '/missing', '/server']) assert.ok(routes.includes(pattern), pattern)
   // A host gets the fixed headers. The child's function needs a request, so only the layout's are there.
-  assert.match(read('_headers'), /^\/seo\n {2}x-seo: layout\n {2}x-both: layout\n\/seo\/child\n {2}x-seo: layout\n {2}x-both: layout\n/m)
-  assert.match(read('../nginx.conf'), /add_header x-seo "layout" always;/)
+  const header = (pattern: string) => manifest.routes.find((r: { pattern: string }) => r.pattern === pattern).headers
+  assert.deepEqual(header('/seo'), { 'x-seo': 'layout', 'x-both': 'layout' })
+  assert.deepEqual(header('/seo/child'), { 'x-seo': 'layout', 'x-both': 'layout' })
 })
 
 test('a failing load stops the build, and no half-written site is left', async () => {
@@ -48,7 +48,7 @@ test('a static page with a load is baked, and a server page is left to the brows
   const out = await buildSite(project, { static: true })
   assert.match(fs.readFileSync(path.join(out, 'zz.html'), 'utf8'), /BAKED_DATA/)
   assert.ok(!fs.existsSync(path.join(out, 'zz/later.html')))
-  assert.match(fs.readFileSync(path.join(out, '_redirects'), 'utf8'), /^\/zz\/later \/_shell\.html 200$/m)
+  assert.ok(JSON.parse(fs.readFileSync(path.join(out, '../routes.json'), 'utf8')).routes.some((r: { pattern: string }) => r.pattern === '/zz/later'))
 })
 
 test('a static page whose load cannot run at build time stops the build', async () => {

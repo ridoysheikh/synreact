@@ -4,11 +4,11 @@ import {
 } from 'react'
 import { payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
-import { applyHead, metaOf } from './head.ts'
+import { MetaSink, SinkContext } from './head.ts'
 import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
 import { runProxy } from './proxy.ts'
-import { preload, resolve, runLoad, type Route } from './resolve.ts'
+import { preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
 import { NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
@@ -73,7 +73,9 @@ function anchorFor(hash: string) {
 }
 
 // `initial` is the page as the server renders it, and as the browser hydrates it.
-export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
+// The server passes its `sink`, to read what the page's components say.
+export function Router({ app, initial, sink }: { app: AppManifest; initial?: View; sink?: MetaSink }) {
+  const [meta] = useState(() => sink ?? new MetaSink())
   const browser = typeof window !== 'undefined'
   const [view, setView] = useState<View | null>(initial ?? null)
   const current = useRef(browser ? new URL(location.href) : initial!.url)
@@ -187,8 +189,9 @@ export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
 
   useEffect(() => {
     if (!view || view.pending) return
-    applyHead(view.thrown === undefined ? metaOf(view.page, { data: view.data, params: view.params }) : {})
-  }, [view])
+    meta.base = view.thrown === undefined ? routeMeta(view, { data: view.data, params: view.params }) : []
+    meta.flush()
+  }, [view, meta])
 
   useLayoutEffect(() => {
     const target = scroll.current
@@ -235,7 +238,9 @@ export function Router({ app, initial }: { app: AppManifest; initial?: View }) {
     )
   return (
     <Context value={state}>
-      {view.layouts.reduceRight<ReactNode>((child, Layout, depth) => <Layout key={depth}>{child}</Layout>, content)}
+      <SinkContext value={meta}>
+        {view.layouts.reduceRight<ReactNode>((child, Layout, depth) => <Layout key={depth}>{child}</Layout>, content)}
+      </SinkContext>
     </Context>
   )
 }

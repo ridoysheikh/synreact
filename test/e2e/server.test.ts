@@ -51,6 +51,27 @@ test('renders the page, its title and its data', async () => {
   assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data","proxied":true\}<\/script>/)
 })
 
+test('the head is merged from layouts, the page and its components', async () => {
+  const home = (await get('/seo')).body
+  assert.match(home, /<title data-synjs>Seo Shop<\/title>/)
+  assert.match(home, /name="description" content="From the layout"/)
+  assert.match(home, /name="keywords" content="from,component"/)
+  const child = (await get('/seo/child')).body
+  assert.match(child, /<title data-synjs>Child \| Seo Shop<\/title>/)
+  assert.match(child, /name="description" content="From the page"/)
+  assert.match(child, /property="og:site_name" content="Seo Shop"/)
+  const browser = await chrome.open(`${origin}/seo`)
+  await until(async () => (await browser.run('document.title')) === 'Seo Shop')
+  assert.equal(await browser.run("document.querySelector('meta[name=keywords]')?.content"), 'from,component')
+  await until(async () => !!(await browser.run("!!document.querySelector('#child')")))
+  await browser.run("document.querySelector('#child').click()")
+  await until(async () => (await browser.run('document.title')) === 'Child | Seo Shop', 5000)
+  assert.equal(await browser.run("document.querySelector('meta[name=description]')?.content"), 'From the page')
+  assert.equal(await browser.run("document.querySelector('meta[name=keywords]')?.content ?? null"), null)
+  assert.deepEqual(browser.errors, [])
+  await browser.close()
+})
+
 test('a static page is rendered once, and a query or a server page is not kept', async () => {
   const first = await get('/once')
   const second = await get('/once')

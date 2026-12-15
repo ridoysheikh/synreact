@@ -3,12 +3,28 @@ import type { Params } from '../routes/match.ts'
 import type { Mode } from '../routes/scan.ts'
 
 export type LoadContext = { params: Params; search: URLSearchParams; fetch: typeof fetch; signal: AbortSignal }
-export type Meta = { title?: string; description?: string; image?: string; canonical?: string }
+export type Meta = {
+  // A template, such as '%s | Shop', applies to the titles under it. `default` shows if none is set.
+  title?: string | { default?: string; template?: string }
+  description?: string
+  canonical?: string
+  image?: string
+  robots?: string | { index?: boolean; follow?: boolean }
+  keywords?: string[]
+  themeColor?: string
+  icons?: { icon?: string; apple?: string }
+  openGraph?: { type?: string; siteName?: string; locale?: string; url?: string }
+  twitter?: { card?: 'summary' | 'summary_large_image'; site?: string; creator?: string }
+  // Other languages of the page, by language code.
+  alternates?: Record<string, string>
+  jsonLd?: object | object[]
+}
 export type MetaContext<Data = unknown> = { data: Data; params: Params }
+export type MetaExport = Meta | ((context: MetaContext<any>) => Meta)
 export type PageModule = {
   default: ComponentType<any>
   load?: (context: LoadContext) => unknown
-  meta?: (context: MetaContext<any>) => Meta
+  meta?: MetaExport
   // The URLs of a dynamic route that the static build renders.
   staticParams?: () => Params[] | Promise<Params[]>
 }

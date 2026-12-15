@@ -1,9 +1,9 @@
 import { renderToReadableStream } from 'react-dom/server'
-import { headTags, metaOf } from '../runtime/head.ts'
+import { headTags, MetaSink } from '../runtime/head.ts'
 import { createFetch } from '../runtime/load.ts'
 import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
-import { resolve, runLoad } from '../runtime/resolve.ts'
+import { resolve, routeMeta, runLoad } from '../runtime/resolve.ts'
 import { Router } from '../runtime/router.tsx'
 import { NotFoundSignal, Redirect } from '../runtime/signals.ts'
 import type { Payload } from './payload.ts'
@@ -68,8 +68,12 @@ async function renderProxied(
       if (thrown !== undefined && !notFound) return failed(thrown)
       try {
         const initial = { ...route, url, data, thrown, id: 0 }
-        const body = await renderToReadableStream(<Router app={app} initial={initial} />, { signal, onError: () => {} })
-        const head = notFound ? '' : headTags(metaOf(route.page, { data, params: route.params }))
+        const sink = new MetaSink()
+        const body = await renderToReadableStream(<Router app={app} initial={initial} sink={sink} />, { signal, onError: () => {} })
+        // Components say what they want in the head as they render.
+        await body.allReady
+        sink.base = routeMeta(route, { data, params: route.params })
+        const head = notFound ? '' : headTags(sink.all())
         const payload: Payload = {
           path: url.pathname,
           search: url.search,

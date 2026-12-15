@@ -91,8 +91,51 @@ so crawlers see none of it.
 
 ## `meta`
 
-`meta({ data, params })` gives `title`, `description`, `image` and `canonical`. They are in the HTML
-the server sends and change as the visitor moves.
+`export const meta` on a page or a layout is an object, or a function of `{ data, params }`.
+The tags are in the HTML the server sends, and change as the visitor moves. Layouts come first,
+so what is deeper wins:
+
+```tsx title="app/blog/layout.tsx"
+import type { ReactNode } from 'react'
+
+// A layout's meta applies to every page under it. A page's own meta wins.
+export const meta = {
+  title: { template: '%s | The Blog', default: 'The Blog' },
+  description: 'Notes on tea.',
+  openGraph: { siteName: 'The Blog' },
+}
+
+export default function BlogLayout({ children }: { children: ReactNode }) {
+  return <main>{children}</main>
+}
+```
+
+A page that sets `title: 'Tea'` gets `Tea | The Blog`. A page that sets none gets the `default`.
+
+The fields are `title`, `description`, `canonical`, `image`, `robots` (a string, or `{ index, follow }`),
+`keywords`, `themeColor`, `icons` (`icon`, `apple`), `openGraph` (`type`, `siteName`, `locale`, `url`),
+`twitter` (`card`, `site`, `creator`), `alternates` (a URL for each language) and `jsonLd`.
+Objects merge by key and `jsonLd` adds up.
+
+Any component can add to the head, for what only it knows. `<Head />` takes the same fields,
+and `useMeta(meta)` is the hook. They are read in the order of rendering, so the deepest wins:
+
+```tsx title="app/blog/page.tsx"
+import { Head } from 'synjs'
+
+export default function Blog() {
+  return (
+    <>
+      {/* Any component can add to the head. The deepest one wins. */}
+      <Head robots={{ index: true }} />
+      <h1>Blog</h1>
+    </>
+  )
+}
+```
+
+The server waits for the page to finish rendering before it writes the head. A page that renders in
+the browser has its head made after the JS loads, as an export has no server to make it.
 
 ## `staticParams`
 

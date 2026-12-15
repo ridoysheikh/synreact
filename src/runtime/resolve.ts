@@ -2,7 +2,8 @@ import type { ComponentType } from 'react'
 import { matchRoute, type Params } from '../routes/match.ts'
 import type { Mode } from '../routes/scan.ts'
 import { orBroken } from './broken.ts'
-import type { AppManifest, Loader, PageModule } from './manifest.ts'
+import { evaluate } from './head.ts'
+import type { AppManifest, Loader, Meta, MetaContext, MetaExport, PageModule } from './manifest.ts'
 import { NotFoundSignal } from './signals.ts'
 
 export type Route = {
@@ -11,6 +12,7 @@ export type Route = {
   mode?: Mode
   params: Params
   layouts: ComponentType<any>[]
+  layoutMeta?: (MetaExport | undefined)[]
   page?: PageModule
   Loading?: ComponentType
   ErrorPage?: ComponentType<any>
@@ -25,6 +27,11 @@ function find(app: AppManifest, url: URL) {
 
 const component = async (load?: Loader) => (await load?.())?.default
 const components = (loaders: Loader[]) => Promise.all(loaders.map(component)) as Promise<ComponentType<any>[]>
+const modules = (loaders: Loader[]) => Promise.all(loaders.map((load) => load()))
+
+// What the layouts and the page say, root first.
+export const routeMeta = ({ layoutMeta = [], page }: Route, context: MetaContext): Meta[] =>
+  [...layoutMeta, page?.meta].map((source) => evaluate(source, context))
 
 // The code for a URL. A failed download is kept in `thrown`.
 export async function resolve(app: AppManifest, url: URL): Promise<Route> {
@@ -35,16 +42,17 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
   }
   const { route, params } = found
   try {
-    const [page, layouts, Loading, ErrorPage, NotFound] = await orBroken(
+    const [page, layoutModules, Loading, ErrorPage, NotFound] = await orBroken(
       Promise.all([
         route.page(),
-        components(route.layouts),
+        modules(route.layouts),
         component(route.loading),
         component(route.error),
         component(route.notFound),
       ]),
     )
-    return { pattern: route.pattern, mode: route.mode, params, page, layouts, Loading, ErrorPage, NotFound }
+    const layouts = layoutModules.map((module) => module.default)
+    return { pattern: route.pattern, mode: route.mode, params, page, layouts, layoutMeta: layoutModules.map((m) => m.meta), Loading, ErrorPage, NotFound }
   } catch (thrown) {
     const [layouts, ErrorPage] = await Promise.all([
       orBroken(components(route.layouts)).catch(() => []),

@@ -39,14 +39,16 @@ const sampler = setInterval(() => (peak = Math.max(peak, memory())), 100)
 async function underLoad(origin: string, idle: number, atOnce: number) {
   const rounds = Number(process.env.ROUNDS ?? 20)
   let failed = 0
+  const from = Date.now()
   const request = async (i: number) => {
     const response = await fetch(origin + urls[i % urls.length]!)
     await response.arrayBuffer()
     if (response.status >= 500) failed++
   }
   for (let round = 0; round < rounds; round++) await Promise.all(Array.from({ length: atOnce }, (_, i) => request(i)))
+  const seconds = (Date.now() - from) / 1000
   await sleep(10000)
-  console.log(JSON.stringify({ idle, requests: rounds * atOnce, afterLoad: memory(), peak, failed }))
+  console.log(JSON.stringify({ idle, requests: rounds * atOnce, seconds, afterLoad: memory(), peak, failed }))
 }
 
 async function developing(origin: string, idle: number) {
@@ -67,14 +69,17 @@ async function developing(origin: string, idle: number) {
     const visited = memory()
 
     let missed = 0
+    // Tells growth that levels off from a leak.
+    const curve: number[] = []
     const edits = Number(process.env.EDITS ?? 20)
     for (let i = 1; i <= edits; i++) {
       fs.writeFileSync(page, original.replace('SynJS home', `SynJS edit ${i}`))
       if (!(await until(async () => (await home.run(heading)) === `SynJS edit ${i}`, 20000))) missed++
       await (await fetch(`${origin}/`)).text()
+      if (i % 100 === 0) curve.push(memory())
     }
     await sleep(10000)
-    console.log(JSON.stringify({ idle, visited, edits, afterEdits: memory(), peak, missed }))
+    console.log(JSON.stringify({ idle, visited, edits, afterEdits: memory(), peak, missed, curve }))
   } finally {
     fs.writeFileSync(page, original)
     await chrome.close()

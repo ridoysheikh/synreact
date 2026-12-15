@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type http from 'node:http'
 import path from 'node:path'
 import { pipeline, Readable } from 'node:stream'
+import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
 import { htmlPage, htmlParts } from './html.ts'
 import type { Rendered } from './render/page.tsx'
@@ -76,6 +77,8 @@ export function renderedPage(render: Render, assets: Assets, timeout: number) {
 }
 
 export async function serve(dir: string, render: Render) {
+  // A burst of requests would else grow V8's young space, a third more memory at the peak.
+  v8.setFlagsFromString('--semi-space-growth-factor=1')
   const assets: Assets = JSON.parse(fs.readFileSync(path.join(dir, 'assets.json'), 'utf8'))
   const host = process.env.HOST ?? '0.0.0.0'
   const server = await startServer({
@@ -86,4 +89,5 @@ export async function serve(dir: string, render: Render) {
     page: renderedPage(render, assets, loadTimeout()),
   })
   console.log(`http://${host === '0.0.0.0' ? 'localhost' : host}:${server.port}`)
+  return server
 }

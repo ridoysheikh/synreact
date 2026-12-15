@@ -66,8 +66,10 @@ test('synjs dev from the installed package renders a page and serves the browser
     for (const script of scripts) {
       const code = await fetch(new URL(script, `http://localhost:${port}`))
       assert.equal(code.status, 200, script)
-      assert.ok(!/Module not found|Cannot find|Can't resolve/.test(await code.text()), script)
+      await code.text()
     }
+    // A failed import is reported by the bundler, not in the code it serves.
+    assert.doesNotMatch(log, /Module not found|Can't resolve/)
   } finally {
     dev.kill()
   }

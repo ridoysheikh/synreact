@@ -15,12 +15,13 @@ import { startServer } from './server.ts'
 const usage = `Usage: synjs create <folder>
        synjs add android|ios|windows [folder]
        synjs dev [--port 3000] [--app android|ios|windows] [folder]
-       synjs build [--static | --app android|ios|windows [--release]] [folder]
+       synjs build [folder]
+       synjs export [--target web|android|ios|windows [--release]] [folder]
        synjs start [--port 3000] [folder]
        synjs preview [--port 4000] [folder]`
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { static: { type: 'boolean' }, app: { type: 'string' }, release: { type: 'boolean' }, port: { type: 'string' } },
+  options: { app: { type: 'string' }, target: { type: 'string' }, release: { type: 'boolean' }, port: { type: 'string' } },
 })
 const [command, ...rest] = positionals
 // `add` has the platform before the folder.
@@ -30,12 +31,16 @@ const project = path.resolve(folder)
 const isApp = (name?: string): name is AppPlatform => name === 'android' || name === 'ios' || name === 'windows'
 
 function target(): Target {
-  const { app } = values
-  if (values.release && app === undefined) throw new Error('--release goes with --app')
-  if (values.static && app === undefined) return { static: true }
-  if (!values.static && app === undefined) return { server: true }
-  if (!values.static && isApp(app)) return { app }
-  throw new Error(usage)
+  const { target: name = 'web' } = values
+  if (values.app !== undefined && command !== 'dev') throw new Error('--app is for dev. Export takes --target')
+  if (command === 'build') {
+    if (values.target !== undefined || values.release) throw new Error('--target and --release are for export')
+    return { server: true }
+  }
+  if (isApp(name)) return { app: name }
+  if (name !== 'web') throw new Error(usage)
+  if (values.release) throw new Error('--release goes with an app target')
+  return { static: true }
 }
 
 async function start() {
@@ -52,7 +57,7 @@ async function preview() {
 }
 
 try {
-  if (command === 'build') {
+  if (command === 'build' || command === 'export') {
     const goal = target()
     // Without a Tauri project, only the web files are made.
     const wrap = 'app' in goal && fs.existsSync(path.join(project, 'src-tauri'))
@@ -64,7 +69,7 @@ try {
   } else if (command === 'add') {
     if (!isApp(platform)) throw new Error(usage)
     addPlatform(project, platform, await loadConfig(project))
-    console.log(`Added ${platform}. Next: npm install && npx synjs build --app ${platform}`)
+    console.log(`Added ${platform}. Next: npm install && npx synjs export --target ${platform}`)
   } else if (command === 'create') {
     if (rest.length < 1) throw new Error(usage)
     createApp(project)
@@ -72,7 +77,7 @@ try {
     console.log(`Created ${project}\nNext: ${next}npm install && npx synjs dev`)
   } else if (command === 'dev') {
     const { app } = values
-    if (values.release || values.static) throw new Error('--release and --static are for build')
+    if (values.release || values.target !== undefined) throw new Error('--release and --target are for export')
     if (app !== undefined && !isApp(app)) throw new Error(usage)
     // The Tauri dev mode shows the dev server, and runs until it is stopped.
     if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synjs add ${app}\` first.`)

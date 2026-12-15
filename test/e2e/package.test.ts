@@ -48,7 +48,7 @@ test('its types serve a project that uses it', () => {
 })
 
 test('an installed SynJS builds both ways, and the server answers with a resized image', async () => {
-  run('build', '--static')
+  run('export')
   assert.ok(fs.existsSync(path.join(app, 'dist/static/pictures.html')))
   run('build')
   // It was built from the package, not from the repository's source.
@@ -78,7 +78,7 @@ test('an installed SynJS builds both ways, and the server answers with a resized
 test('a created app builds with it', () => {
   const made = path.join(home, 'made')
   execFileSync(process.execPath, [cli, 'create', made], { stdio: 'pipe' })
-  execFileSync(process.execPath, [cli, 'build', '--static', made], { stdio: 'pipe' })
+  execFileSync(process.execPath, [cli, 'export', made], { stdio: 'pipe' })
   assert.match(fs.readFileSync(path.join(made, 'dist/static/index.html'), 'utf8'), /<h1>/)
   assert.ok(fs.existsSync(path.join(made, 'dist/static/products/1.html')))
   // The starter's gallery has its pictures resized, from a file it imports and one in public/.

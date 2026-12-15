@@ -1,7 +1,7 @@
 # Apps
 
 The same pages run as an Android, iOS or Windows app. The app is the output of
-`synjs build --app`, packed into [Tauri 2](https://v2.tauri.app/), so there is no server
+`synjs export --target`, packed into [Tauri 2](https://v2.tauri.app/), so there is no server
 and no address to host.
 
 Only Android has been run by us, in an emulator. The Windows and iOS projects are made
@@ -15,14 +15,14 @@ Give the app an id in `synjs.config.ts`, as `app: { id: 'com.example.shop', name
 ```sh
 npx synjs add android
 npm install
-npx synjs build --app android
+npx synjs export --target android
 ```
 
 `add` writes a `src-tauri/` folder (keep it in git), and puts the Tauri CLI in your
 `devDependencies`. A second `add` for another platform keeps `src-tauri/` as you edited it. The id and name are written
 once: change them later in `src-tauri/tauri.conf.json`. The version is read from `package.json`.
 The icons are Tauri's own: make yours with `npx tauri icon my-logo.png`.
-`build --app` builds the web files into `dist/app`, then has Tauri make the app. First it checks
+`export --target` builds the web files into `dist/app`, then has Tauri make the app. First it checks
 Rust, Java, the Android SDK and NDK and the Tauri CLI, and says what is missing. Other gaps, such as
 the Rust Android targets, Xcode or the Windows C++ Build Tools, show when Tauri runs.
 Without `src-tauri/`, it stops after the web files.

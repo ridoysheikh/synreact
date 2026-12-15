@@ -7,12 +7,16 @@ import { tree } from './helpers/files.ts'
 const cli = path.resolve(import.meta.dirname, '../src/cli.ts')
 const synjs = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' })
 
-test('--release belongs to an app build, and is refused elsewhere instead of being ignored', () => {
+test('--release and --target belong to an app export, and are refused elsewhere instead of being ignored', () => {
   const dir = tree([])
-  for (const args of [['build', '--release', dir], ['build', '--static', '--release', dir]]) {
+  for (const [args, message] of [
+    [['build', '--release', dir], /for export/],
+    [['export', '--release', dir], /goes with an app target/],
+    [['export', '--app', 'android', dir], /Export takes --target/],
+  ] as const) {
     const run = synjs(...args)
     assert.equal(run.status, 1, args.join(' '))
-    assert.match(run.stderr, /--release goes with --app/)
+    assert.match(run.stderr, message)
   }
 })
 
@@ -32,11 +36,11 @@ test('dev for an app needs a known platform and a Tauri project', () => {
   assert.match(bare.stderr, /synjs add android/)
 })
 
-test('dev takes neither --release nor --static, which are for a build', () => {
+test('dev takes neither --release nor --target, which are for an export', () => {
   const dir = tree([])
-  for (const flag of ['--release', '--static']) {
+  for (const flag of ['--release', '--target=web']) {
     const run = synjs('dev', '--app', 'android', flag, dir)
     assert.equal(run.status, 1, flag)
-    assert.match(run.stderr, /are for build/)
+    assert.match(run.stderr, /are for export/)
   }
 })

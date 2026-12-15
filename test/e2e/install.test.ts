@@ -76,7 +76,7 @@ test('synjs dev from the installed package renders a page and serves the browser
 })
 
 test('the installed package builds both ways and starts an app project', () => {
-  synjs('build', '--static')
+  synjs('export')
   assert.ok(fs.existsSync(path.join(app, 'dist/static/products/1.html')))
   synjs('build')
   assert.ok(fs.existsSync(path.join(app, 'dist/server/index.js')))

@@ -28,9 +28,9 @@ Open <http://localhost:3000>. Edit `app/page.tsx` and save.
 |---|---|
 | `synjs dev [--port 3000] [--app android\|ios\|windows]` | Dev server. Build errors show over the page. With `--app`, in the app on a device (reopen the app to see edits). |
 | `synjs build` | A Node server in `dist/server`. Run it with `synjs start`. |
-| `synjs build --static` | Plain files in `dist/static`, for any file host. |
+| `synjs export` | Plain files in `dist/static`, for any file host. |
 | `synjs add android\|ios\|windows` | The project an app is made from, in `src-tauri/`. |
-| `synjs build --app android\|ios\|windows` | The web files in `dist/app`, then the app. |
+| `synjs export --target android\|ios\|windows` | The web files in `dist/app`, then the app. |
 | `synjs preview [--port 4000]` | Serves `dist/static` to look at it. |
 
 SynJS is not published to npm yet, so `npx synjs` works after its first release.

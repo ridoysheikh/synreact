@@ -29,7 +29,7 @@ after(() => fs.rmSync(home, { recursive: true, force: true }))
 test('the package has no source that Node refuses to run, and a command', () => {
   const dir = path.join(modules, 'synjs')
   const files = fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })
-  assert.deepEqual(files.filter((f) => /(?<!\.d)\.tsx?$/.test(f)), [])
+  assert.deepEqual(files.filter((f) => /(?<!\.d)\.tsx?$/.test(f) && !f.startsWith('templates/')), [])
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
   assert.equal(info.bin.synjs, './cli.js')
   assert.deepEqual(info.exports['./start'], { types: './runtime/start.d.ts', default: './runtime/start.js' })
@@ -69,4 +69,12 @@ test('an installed SynJS builds both ways, and the server answers with a resized
   } finally {
     server.kill()
   }
+})
+
+test('a created app builds with it', () => {
+  const made = path.join(home, 'made')
+  execFileSync(process.execPath, [cli, 'create', made], { stdio: 'pipe' })
+  execFileSync(process.execPath, [cli, 'build', '--static', made], { stdio: 'pipe' })
+  assert.match(fs.readFileSync(path.join(made, 'dist/static/index.html'), 'utf8'), /<h1>/)
+  assert.ok(fs.existsSync(path.join(made, 'dist/static/products/1.html')))
 })

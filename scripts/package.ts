@@ -19,10 +19,11 @@ export function buildPackage(out = path.join(root, 'dist')) {
   fs.rmSync(out, { recursive: true, force: true })
   const tsc = path.join(root, 'node_modules/typescript/bin/tsc')
   execFileSync(process.execPath, [tsc, '-p', path.join(root, 'tsconfig.build.json'), '--outDir', out], { stdio: 'inherit' })
+  fs.cpSync(path.join(root, 'templates'), path.join(out, 'templates'), { recursive: true })
   // Types that are only declarations are not compiled, so they are copied, as `.js` imports.
   fs.writeFileSync(path.join(out, 'env.d.ts'), fs.readFileSync(path.join(root, 'src/env.d.ts'), 'utf8').replaceAll(".ts'", ".js'"))
-  const { name, version, type, exports, engines, dependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-  const info = { name, version, type, bin: { synjs: './cli.js' }, exports: exportsOf(exports), engines, dependencies }
+  const { name, version, type, exports, engines, dependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  const info = { name, version, type, bin: { synjs: './cli.js' }, exports: exportsOf(exports), engines, dependencies, devDependencies }
   fs.writeFileSync(path.join(out, 'package.json'), `${JSON.stringify(info, null, 2)}\n`)
   return out
 }

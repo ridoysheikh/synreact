@@ -4,11 +4,13 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { buildSite, type Target } from './build.ts'
+import { createApp } from './create.ts'
 import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
 import { startServer } from './server.ts'
 
-const usage = `Usage: synjs dev [--port 3000] [folder]
+const usage = `Usage: synjs create <folder>
+       synjs dev [--port 3000] [folder]
        synjs build [--static | --app android|ios|windows] [folder]
        synjs start [--port 3000] [folder]
        synjs preview [--port 4000] [folder]`
@@ -44,6 +46,11 @@ try {
   if (command === 'build') {
     console.log(`Built ${await buildSite(project, target())}`)
     process.exit(0)
+  } else if (command === 'create') {
+    if (positionals.length < 2) throw new Error(usage)
+    createApp(project)
+    const next = folder === '.' ? '' : `cd ${folder} && `
+    console.log(`Created ${project}\nNext: ${next}npm install && npx synjs dev`)
   } else if (command === 'dev') {
     const dev = await startDev(project, Number(values.port ?? 3000))
     console.log(`http://localhost:${dev.port}`)

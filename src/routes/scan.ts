@@ -8,10 +8,15 @@ export type RouteFiles = {
   loading?: string
   error?: string
   notFound?: string
+  // The page sets `render = 'browser'`.
+  browser?: true
 }
 export type Scan = { routes: RouteFiles[]; layouts: string[]; notFound?: string }
 
-type Inherited = Omit<RouteFiles, 'pattern' | 'page'>
+type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'browser'>
+
+// Read from the source, as importing the page may already need a browser.
+const browserOnly = /^export const render(\s*:[^=\n]+)?\s*=\s*['"]browser['"]/m
 
 export function scanRoutes(appDir: string): Scan {
   const routes: RouteFiles[] = []
@@ -43,7 +48,8 @@ export function scanRoutes(appDir: string): Scan {
       const rest = segments.findIndex((s) => s.includes('...'))
       if (rest >= 0 && rest < segments.length - 1) throw new Error(`A catch-all segment must be last: ${pattern}`)
       seen.set(shape, page)
-      routes.push({ pattern, page, ...here })
+      const browser = browserOnly.test(fs.readFileSync(page, 'utf8'))
+      routes.push({ pattern, page, ...here, ...(browser && { browser }) })
     }
 
     for (const entry of entries) {

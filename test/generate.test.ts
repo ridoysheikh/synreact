@@ -39,6 +39,25 @@ test('the server entry registers the same routes', () => {
   assert.match(source, /page: \(\) => import\("\.\.\/app\/page\.tsx"\)/)
 })
 
+test('the server never imports a page that renders only in the browser', () => {
+  const root = tree({
+    'app/page.tsx': "// export const render = 'browser'\n",
+    'app/a/page.tsx': "import x from 'browser-only'\nexport const render = 'browser'\n",
+  })
+  const scan = scanRoutes(path.join(root, 'app'))
+  const server = generateEntry(scan, path.join(root, '.synjs'), { side: 'server' })
+  assert.match(server, /pattern: "\/a", page: \(\) => Promise\.resolve\(\{ render: 'browser' \}\)/)
+  assert.doesNotMatch(server, /app\/a\/page/)
+  assert.match(server, /app\/page\.tsx/)
+  assert.match(generateEntry(scan, path.join(root, '.synjs')), /import\("\.\.\/app\/a\/page\.tsx"\)/)
+
+  const seen = new Set(['../../app/a/page.tsx'])
+  const dev = generateEntry(scan, path.join(root, '.synjs/dev'), { seen, side: 'server' })
+  assert.doesNotMatch(dev, /import\("\.\.\/\.\.\/app\/a/)
+  // Still counted as built, or a request for it would wait for ever.
+  assert.match(dev, /, \["\.\.\/\.\.\/app\/a\/page\.tsx"\]\)/)
+})
+
 test('stays valid source when a path has a quote', () => {
   const source = generate([`app/it's/page.tsx`])
   assert.doesNotThrow(() => new Function(source.replace(/^import.*$/m, '')))

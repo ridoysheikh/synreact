@@ -9,13 +9,16 @@ export function specifierFor(entryDir: string, file: string) {
   return relative.startsWith('.') ? relative : `./${relative}`
 }
 
+const browserStub = "() => Promise.resolve({ render: 'browser' })"
+
 export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'browser' }: EntryOptions = {}) {
   const imports = new Map<string, string>()
   const compiled = new Set<string>()
-  const load = (file: string) => {
+  // `stub` stands in for a file the bundle must not import.
+  const load = (file: string, stub?: string) => {
     const found = specifierFor(entryDir, file)
     const specifier = JSON.stringify(found)
-    const lazy = `() => import(${specifier})`
+    const lazy = stub ?? `() => import(${specifier})`
     if (!seen) return lazy
     if (!seen.has(found)) return `compile(${specifier})`
     compiled.add(specifier)
@@ -26,10 +29,10 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
     return `() => Promise.resolve(${name})`
   }
   const field = (name: string, file?: string) => (file ? `, ${name}: ${load(file)}` : '')
-  const list = (files: string[]) => `[${files.map(load).join(', ')}]`
+  const list = (files: string[]) => `[${files.map((file) => load(file)).join(', ')}]`
   const routes = scan.routes.map(
     (r) =>
-      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page)}, layouts: ${list(r.layouts)}` +
+      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && r.browser ? browserStub : undefined)}, layouts: ${list(r.layouts)}` +
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)} },`,
   )
   const register = side === 'server' ? 'register' : 'start'

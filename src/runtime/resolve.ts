@@ -50,6 +50,19 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
   }
 }
 
+type Loaded = { data?: unknown; thrown?: unknown }
+
+// The page's data, or what stopped it from having any.
+export async function runLoad(route: Route, url: URL, context: { fetch: typeof fetch; signal: AbortSignal }): Promise<Loaded> {
+  if (!route.page?.load) return { thrown: route.thrown }
+  try {
+    const search = new URLSearchParams(url.search)
+    return { data: await route.page.load({ ...context, params: route.params, search }) }
+  } catch (thrown) {
+    return { thrown }
+  }
+}
+
 export function preload(app: AppManifest, url: URL) {
   const route = find(app, url)?.route
   // Not in dev, where it would compile a page the user may never open.

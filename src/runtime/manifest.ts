@@ -2,7 +2,13 @@ import type { ComponentType } from 'react'
 import type { Params } from '../routes/match.ts'
 
 export type LoadContext = { params: Params; search: URLSearchParams; fetch: typeof fetch; signal: AbortSignal }
-export type PageModule = { default: ComponentType<any>; load?: (context: LoadContext) => unknown }
+export type Meta = { title?: string; description?: string; image?: string; canonical?: string }
+export type MetaContext<Data = unknown> = { data: Data; params: Params }
+export type PageModule = {
+  default: ComponentType<any>
+  load?: (context: LoadContext) => unknown
+  meta?: (context: MetaContext<any>) => Meta
+}
 export type Loader = () => Promise<PageModule>
 
 export type RouteManifest = {

@@ -4,9 +4,10 @@ import {
 } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Params } from '../routes/match.ts'
+import { applyHead, metaOf } from './head.ts'
 import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
-import { preload, resolve, type Route } from './resolve.ts'
+import { preload, resolve, runLoad, type Route } from './resolve.ts'
 import { Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
@@ -69,7 +70,7 @@ function Router({ app }: { app: AppManifest }) {
   const appRef = useRef(app)
   appRef.current = app
   const request = useRef<AbortController>(null)
-  const [start] = useState(() => {
+  const [restored] = useState(() => {
     const positions = readPositions()
     const key: string = history.state?.key ?? newKey()
     const y = positions.get(key)
@@ -77,11 +78,11 @@ function Router({ app }: { app: AppManifest }) {
       y !== undefined ? { y, hash: '' } : location.hash ? { y: 0, hash: location.hash } : undefined
     return { positions, key, at }
   })
-  const positions = useRef(start.positions)
-  const entry = useRef(start.key)
+  const positions = useRef(restored.positions)
+  const entry = useRef(restored.key)
   const scroll = useRef<Scroll>(null)
   // Kept until the page shows, as a new manifest can restart the navigation.
-  const wanted = useRef(start.at)
+  const wanted = useRef(restored.at)
   const renders = useRef(0)
   const redirects = useRef(0)
 
@@ -98,18 +99,9 @@ function Router({ app }: { app: AppManifest }) {
     if (chunkFailed && reloadOnce(url)) return
     if (route.page && stored(reloadMark) === url.href) store(reloadMark, null)
 
-    let { thrown } = route
-    let data: unknown
-    if (route.page?.load) {
-      if (route.Loading) setView({ ...route, url, id, pending: true })
-      try {
-        const context = { params: route.params, search: new URLSearchParams(url.search), fetch: apiFetch, signal }
-        data = await route.page.load(context)
-      } catch (error) {
-        thrown = error
-      }
-      if (signal.aborted) return
-    }
+    if (route.page?.load && route.Loading) setView({ ...route, url, id, pending: true })
+    let { data, thrown } = await runLoad(route, url, { fetch: apiFetch, signal })
+    if (signal.aborted) return
     if (thrown instanceof Redirect) {
       if (++redirects.current <= maxRedirects) return navigateRef.current(thrown.href, { replace: true })
       thrown = new Error('Too many redirects')
@@ -162,6 +154,11 @@ function Router({ app }: { app: AppManifest }) {
 
   // Also runs when the dev server changes the routes.
   useEffect(() => void show(current.current, wanted.current), [app, show])
+
+  useEffect(() => {
+    if (!view || view.pending) return
+    applyHead(view.thrown === undefined ? metaOf(view.page, { data: view.data, params: view.params }) : {})
+  }, [view])
 
   useLayoutEffect(() => {
     const target = scroll.current

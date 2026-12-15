@@ -111,3 +111,18 @@ test('a URL with a hash opens at its anchor', async () => {
   await page.see(text('h1'), 'SynJS home')
   await page.see('scrollY > 1000', true)
 })
+
+test('meta sets the title and description, and navigating away resets them', async () => {
+  const description = `document.querySelector('meta[name="description"]')?.content ?? null`
+  const page = await visit('/')
+  await page.see(text('h1'), 'SynJS home')
+  await page.run(click('a[href="/products/7"]'))
+  await page.see('document.title', 'Product 7')
+  await page.see(description, 'Product number 7')
+  await page.run(click('#next'))
+  await page.see('document.title', 'Product 8')
+  assert.equal(await page.run(`document.querySelectorAll('meta[name="description"]').length`), 1)
+  await page.run(click('a[href="/"]'))
+  await page.see('document.title', '')
+  await page.see(description, null)
+})

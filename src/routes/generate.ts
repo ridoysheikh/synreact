@@ -7,9 +7,10 @@ export function generateEntry(scan: Scan, entryDir: string) {
     return `() => import(${JSON.stringify(relative.startsWith('.') ? relative : `./${relative}`)})`
   }
   const field = (name: string, file?: string) => (file ? `, ${name}: ${load(file)}` : '')
+  const list = (files: string[]) => `[${files.map(load).join(', ')}]`
   const routes = scan.routes.map(
     (r) =>
-      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page)}, layouts: [${r.layouts.map(load).join(', ')}]` +
+      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page)}, layouts: ${list(r.layouts)}` +
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)} },`,
   )
   return `import { start } from 'synjs'
@@ -17,7 +18,8 @@ export function generateEntry(scan: Scan, entryDir: string) {
 start({
   routes: [
 ${routes.join('\n')}
-  ]${field('notFound', scan.notFound)},
+  ],
+  layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},
 })
 `
 }

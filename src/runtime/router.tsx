@@ -1,12 +1,16 @@
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
-  type AnchorHTMLAttributes, type ComponentType, type ReactNode,
+  type AnchorHTMLAttributes, type ReactNode,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { matchRoute, type Params } from '../routes/match.ts'
+import type { Params } from '../routes/match.ts'
+import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
+import { preload, resolve, type Route } from './resolve.ts'
+import { Redirect } from './signals.ts'
+import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
 
-type View = { url: URL; params: Params; layouts: ComponentType<any>[]; Page: ComponentType<any> }
+type View = Route & { url: URL; id: number; data?: unknown; pending?: boolean }
 type Scroll = { y: number; hash: string }
 type Navigate = { replace?: boolean }
 
@@ -25,21 +29,18 @@ const useRouterState = () => {
   return state
 }
 
-const NotFound = () => <h1>Not found</h1>
 const newKey = () => Math.random().toString(36).slice(2)
 const samePage = (a: URL, b: URL) => a.pathname === b.pathname && a.search === b.search
+const apiFetch = createFetch(process.env.SYNJS_API_BASE)
+const reloadMark = 'synjs:reloaded'
+const maxRedirects = 10
 
-function find(app: AppManifest, url: URL) {
-  const match = matchRoute(app.routes.map((r) => r.pattern), url.pathname)
-  return match && { route: app.routes[match.index]!, params: match.params }
-}
-
-async function load(app: AppManifest, url: URL): Promise<View> {
-  const found = find(app, url)
-  if (!found) return { url, params: {}, layouts: [], Page: NotFound }
-  const { route, params } = found
-  const [page, ...layouts] = await Promise.all([route.page(), ...route.layouts.map((l) => l())])
-  return { url, params, layouts: layouts.map((l) => l!.default), Page: page!.default }
+// After a new deploy an open tab asks for code that is gone. Reload once to get the new build.
+function reloadOnce(url: URL) {
+  if (sessionStorage.getItem(reloadMark) === url.href) return false
+  sessionStorage.setItem(reloadMark, url.href)
+  location.reload()
+  return true
 }
 
 function Router({ app }: { app: AppManifest }) {
@@ -51,21 +52,46 @@ function Router({ app }: { app: AppManifest }) {
   const positions = useRef(new Map<string, number>())
   const entry = useRef<string>(history.state?.key ?? newKey())
   const scroll = useRef<Scroll>(null)
+  const renders = useRef(0)
+  const redirects = useRef(0)
 
   const show = useCallback(async (url: URL, position?: Scroll) => {
     request.current?.abort()
     const controller = (request.current = new AbortController())
+    const { signal } = controller
     current.current = url
-    const next = await load(appRef.current, url)
-    if (controller.signal.aborted) return
+    const id = ++renders.current
+    const route = await resolve(appRef.current, url)
+    if (signal.aborted) return
+    const chunkFailed = !route.page && !route.NotFound && route.thrown instanceof Error
+    if (chunkFailed && reloadOnce(url)) return
+    if (route.page && sessionStorage.getItem(reloadMark) === url.href) sessionStorage.removeItem(reloadMark)
+
+    let { thrown } = route
+    let data: unknown
+    if (route.page?.load) {
+      if (route.Loading) setView({ ...route, url, id, pending: true })
+      try {
+        const context = { params: route.params, search: new URLSearchParams(url.search), fetch: apiFetch, signal }
+        data = await route.page.load(context)
+      } catch (error) {
+        thrown = error
+      }
+      if (signal.aborted) return
+    }
+    if (thrown instanceof Redirect) {
+      if (++redirects.current <= maxRedirects) return navigateRef.current(thrown.href, { replace: true })
+      thrown = new Error('Too many redirects')
+    }
+    redirects.current = 0
     scroll.current = position ?? null
-    setView(next)
+    setView({ ...route, url, id, data, thrown })
   }, [])
 
   const navigate = useCallback(
     (href: string, { replace }: Navigate = {}) => {
       const url = new URL(href, location.href)
-      if (url.origin !== location.origin) return location.assign(url)
+      if (url.origin !== location.origin) return void location[replace ? 'replace' : 'assign'](url)
       positions.current.set(entry.current, scrollY)
       if (!replace) entry.current = newKey()
       history[replace ? 'replaceState' : 'pushState']({ key: entry.current }, '', url)
@@ -73,6 +99,9 @@ function Router({ app }: { app: AppManifest }) {
     },
     [show],
   )
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  const redirect = useCallback((href: string) => navigate(href, { replace: true }), [navigate])
 
   useEffect(() => {
     history.scrollRestoration = 'manual'
@@ -110,21 +139,33 @@ function Router({ app }: { app: AppManifest }) {
         refresh: () => void show(current.current),
         prefetch: (href) => {
           const url = new URL(href, location.href)
-          const found = url.origin === location.origin && find(appRef.current, url)
-          // A failed preload is left for the navigation to report.
-          if (found) void Promise.all([found.route.page(), ...found.route.layouts.map((l) => l())]).catch(() => {})
+          if (url.origin === location.origin) preload(appRef.current, url)
         },
       },
     [view, navigate, show],
   )
 
   if (!view || !state) return null
+  const { page, Loading, ErrorPage = DefaultError, NotFound = DefaultNotFound } = view
+  const content =
+    view.pending && Loading ? (
+      <Loading />
+    ) : (
+      // A new navigation gets a fresh boundary, so an old error does not stick.
+      <Boundary
+        key={`${view.url.pathname} ${view.thrown ? view.id : ''}`}
+        thrown={view.thrown}
+        ErrorPage={ErrorPage}
+        NotFound={NotFound}
+        retry={state.refresh}
+        redirect={redirect}
+      >
+        {page && <page.default params={view.params} data={view.data} />}
+      </Boundary>
+    )
   return (
     <Context value={state}>
-      {view.layouts.reduceRight<ReactNode>(
-        (child, Layout, depth) => <Layout key={depth}>{child}</Layout>,
-        <view.Page key={view.url.pathname} params={view.params} />,
-      )}
+      {view.layouts.reduceRight<ReactNode>((child, Layout, depth) => <Layout key={depth}>{child}</Layout>, content)}
     </Context>
   )
 }

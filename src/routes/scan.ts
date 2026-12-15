@@ -9,14 +9,14 @@ export type RouteFiles = {
   error?: string
   notFound?: string
 }
-export type Scan = { routes: RouteFiles[]; notFound?: string }
+export type Scan = { routes: RouteFiles[]; layouts: string[]; notFound?: string }
 
 type Inherited = Omit<RouteFiles, 'pattern' | 'page'>
 
 export function scanRoutes(appDir: string): Scan {
   const routes: RouteFiles[] = []
   const seen = new Map<string, string>()
-  let rootNotFound: string | undefined
+  let root: Inherited = { layouts: [] }
 
   function walk(dir: string, segments: string[], above: Inherited) {
     const entries = fs.readdirSync(dir, { withFileTypes: true })
@@ -31,7 +31,7 @@ export function scanRoutes(appDir: string): Scan {
       error: file('error') ?? above.error,
       notFound: file('not-found') ?? above.notFound,
     }
-    if (dir === appDir) rootNotFound = here.notFound
+    if (dir === appDir) root = here
 
     const page = file('page')
     if (page) {
@@ -55,7 +55,7 @@ export function scanRoutes(appDir: string): Scan {
 
   walk(appDir, [], { layouts: [] })
   routes.sort((a, b) => compare(a.pattern, b.pattern))
-  return { routes, notFound: rootNotFound }
+  return { routes, layouts: root.layouts, notFound: root.notFound }
 }
 
 function compare(a: string, b: string) {

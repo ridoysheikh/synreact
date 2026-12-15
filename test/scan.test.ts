@@ -28,7 +28,7 @@ test('groups stay out of the URL and private folders are not routed', () => {
 })
 
 test('lists layouts root first and takes the nearest state files', () => {
-  const { routes, notFound, rel } = scan([
+  const { routes, layouts, notFound, rel } = scan([
     'layout.tsx', 'loading.tsx', 'not-found.tsx', 'a/layout.tsx', 'a/error.tsx', 'a/loading.tsx', 'a/b/page.tsx',
   ])
   const [route] = routes
@@ -37,6 +37,7 @@ test('lists layouts root first and takes the nearest state files', () => {
   assert.equal(rel(route!.error), 'a/error.tsx')
   assert.equal(rel(route!.notFound), 'not-found.tsx')
   assert.equal(rel(notFound), 'not-found.tsx')
+  assert.deepEqual(layouts.map((f) => rel(f)), ['layout.tsx'])
 })
 
 test('two pages for one URL is an error', () => {

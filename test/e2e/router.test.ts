@@ -1,37 +1,18 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
-import { startChrome, until } from '../helpers/chrome.ts'
-import { serveAll } from '../helpers/serve.ts'
+import { until } from '../helpers/chrome.ts'
+import { click, openSite, project, text, type Site } from '../helpers/site.ts'
 
-const project = path.resolve(import.meta.dirname, '../../test/fixture')
 let out: string
-let server: Awaited<ReturnType<typeof serveAll>>
-let chrome: Awaited<ReturnType<typeof startChrome>>
-
+let site: Site
 before(async () => {
   out = await buildSite(project, { static: true })
-  server = await serveAll(out)
-  chrome = await startChrome()
+  site = await openSite(out)
 })
-after(async () => {
-  await chrome?.close()
-  server?.close()
-})
-
-const text = (selector: string) => `document.querySelector('${selector}')?.textContent`
-const click = (selector: string) => `document.querySelector('${selector}').click()`
-
-async function visit(url: string) {
-  const page = await chrome.open(server.origin + url)
-  const see = async (expression: string, wanted: unknown) => {
-    await until(async () => (await page.run(expression)) === wanted, 5000)
-    assert.equal(await page.run(expression), wanted)
-  }
-  return { ...page, see }
-}
+after(() => site?.close())
+const visit = (url: string) => site.visit(url)
 
 test('the output has no source maps or bundler stats', () => {
   const files = fs.readdirSync(out, { recursive: true }).map(String)

@@ -1,0 +1,54 @@
+import type { ComponentType } from 'react'
+import { matchRoute, type Params } from '../routes/match.ts'
+import type { AppManifest, Loader, PageModule } from './manifest.ts'
+import { NotFoundSignal } from './signals.ts'
+
+export type Route = {
+  params: Params
+  layouts: ComponentType<any>[]
+  page?: PageModule
+  Loading?: ComponentType
+  ErrorPage?: ComponentType<any>
+  NotFound?: ComponentType
+  thrown?: unknown
+}
+
+function find(app: AppManifest, url: URL) {
+  const match = matchRoute(app.routes.map((r) => r.pattern), url.pathname)
+  return match && { route: app.routes[match.index]!, params: match.params }
+}
+
+const component = async (load?: Loader) => (await load?.())?.default
+const components = (loaders: Loader[]) => Promise.all(loaders.map(component)) as Promise<ComponentType<any>[]>
+
+// The code for a URL. A failed download is kept in `thrown`.
+export async function resolve(app: AppManifest, url: URL): Promise<Route> {
+  const found = find(app, url)
+  if (!found) {
+    const [layouts, NotFound] = await Promise.all([components(app.layouts), component(app.notFound)])
+    return { params: {}, layouts, NotFound, thrown: new NotFoundSignal() }
+  }
+  const { route, params } = found
+  try {
+    const [page, layouts, Loading, ErrorPage, NotFound] = await Promise.all([
+      route.page(),
+      components(route.layouts),
+      component(route.loading),
+      component(route.error),
+      component(route.notFound),
+    ])
+    return { params, page, layouts, Loading, ErrorPage, NotFound }
+  } catch (thrown) {
+    const [layouts, ErrorPage] = await Promise.all([
+      components(route.layouts).catch(() => []),
+      component(route.error).catch(() => undefined),
+    ])
+    return { params, layouts, ErrorPage, thrown: new Error('Loading this page failed', { cause: thrown }) }
+  }
+}
+
+export function preload(app: AppManifest, url: URL) {
+  const route = find(app, url)?.route
+  // A failed preload is left for the navigation to report.
+  if (route) void Promise.all([route.page(), components(route.layouts)]).catch(() => {})
+}

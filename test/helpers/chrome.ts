@@ -37,7 +37,7 @@ export async function startChrome() {
       socket.send(JSON.stringify({ id, method, params, sessionId }))
     })
 
-  async function open(url: string, { scripts = true } = {}) {
+  async function open(url: string, { scripts = true, init = '' } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const requests: string[] = []
@@ -50,6 +50,7 @@ export async function startChrome() {
     })
     for (const domain of ['Runtime', 'Network', 'Page']) await send(`${domain}.enable`, {}, sessionId)
     await send('Emulation.setScriptExecutionDisabled', { value: !scripts }, sessionId)
+    if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }, sessionId)
     await send('Page.navigate', { url }, sessionId)
     const run = async (expression: string) =>
       (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result?.value

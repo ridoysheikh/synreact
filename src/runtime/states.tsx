@@ -12,7 +12,8 @@ export const DefaultError = ({ error, retry }: ErrorProps) => (
   </>
 )
 
-type Props = ErrorHandlers & { children?: ReactNode; thrown?: unknown }
+// `view` counts navigations and retries.
+type Props = ErrorHandlers & { children?: ReactNode; thrown?: unknown; view: number }
 type ErrorHandlers = {
   ErrorPage: ComponentType<ErrorProps>
   NotFound: ComponentType
@@ -30,6 +31,11 @@ export class Boundary extends Component<Props, { caught?: unknown }> {
   state: { caught?: unknown } = {}
   static getDerivedStateFromError(caught: unknown) {
     return { caught }
+  }
+  // A retry renders the children again. Only an error already shown is cleared, so that
+  // one thrown by this very update is not thrown twice.
+  componentDidUpdate(previous: Props, before: { caught?: unknown }) {
+    if (previous.view !== this.props.view && before.caught !== undefined) this.setState({ caught: undefined })
   }
   render() {
     const { thrown = this.state.caught, ErrorPage, NotFound, retry, redirect, children } = this.props

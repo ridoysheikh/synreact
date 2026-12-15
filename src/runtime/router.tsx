@@ -8,6 +8,7 @@ import { createFetch } from './load.ts'
 import type { AppManifest } from './manifest.ts'
 import { preload, resolve, type Route } from './resolve.ts'
 import { Redirect } from './signals.ts'
+import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
 
 type View = Route & { url: URL; id: number; data?: unknown; pending?: boolean }
@@ -33,14 +34,33 @@ const newKey = () => Math.random().toString(36).slice(2)
 const samePage = (a: URL, b: URL) => a.pathname === b.pathname && a.search === b.search
 const apiFetch = createFetch(process.env.SYNJS_API_BASE)
 const reloadMark = 'synjs:reloaded'
+const scrollMark = 'synjs:scroll'
 const maxRedirects = 10
 
 // After a new deploy an open tab asks for code that is gone. Reload once to get the new build.
 function reloadOnce(url: URL) {
-  if (sessionStorage.getItem(reloadMark) === url.href) return false
-  sessionStorage.setItem(reloadMark, url.href)
+  // Without the mark it could reload for ever.
+  if (stored(reloadMark) === url.href || !store(reloadMark, url.href)) return false
   location.reload()
   return true
+}
+
+// Scroll positions by history entry, kept for a reload.
+function readPositions() {
+  try {
+    return new Map<string, number>(JSON.parse(stored(scrollMark) ?? '[]'))
+  } catch {
+    return new Map<string, number>()
+  }
+}
+
+function anchorFor(hash: string) {
+  const id = hash.slice(1)
+  try {
+    return document.getElementById(decodeURIComponent(id))
+  } catch {
+    return document.getElementById(id)
+  }
 }
 
 function Router({ app }: { app: AppManifest }) {
@@ -49,11 +69,19 @@ function Router({ app }: { app: AppManifest }) {
   const appRef = useRef(app)
   appRef.current = app
   const request = useRef<AbortController>(null)
-  const positions = useRef(new Map<string, number>())
-  const entry = useRef<string>(history.state?.key ?? newKey())
+  const [start] = useState(() => {
+    const positions = readPositions()
+    const key: string = history.state?.key ?? newKey()
+    const y = positions.get(key)
+    const at: Scroll | undefined =
+      y !== undefined ? { y, hash: '' } : location.hash ? { y: 0, hash: location.hash } : undefined
+    return { positions, key, at }
+  })
+  const positions = useRef(start.positions)
+  const entry = useRef(start.key)
   const scroll = useRef<Scroll>(null)
   // Kept until the page shows, as a new manifest can restart the navigation.
-  const wanted = useRef<Scroll>(undefined)
+  const wanted = useRef(start.at)
   const renders = useRef(0)
   const redirects = useRef(0)
 
@@ -68,7 +96,7 @@ function Router({ app }: { app: AppManifest }) {
     if (signal.aborted) return
     const chunkFailed = !route.page && !route.NotFound && route.thrown instanceof Error
     if (chunkFailed && reloadOnce(url)) return
-    if (route.page && sessionStorage.getItem(reloadMark) === url.href) sessionStorage.removeItem(reloadMark)
+    if (route.page && stored(reloadMark) === url.href) store(reloadMark, null)
 
     let { thrown } = route
     let data: unknown
@@ -120,8 +148,16 @@ function Router({ app }: { app: AppManifest }) {
       if (!event.state) history.replaceState({ key: entry.current }, '')
       else if (y !== undefined) scrollTo(0, y)
     }
+    const onLeave = () => {
+      positions.current.set(entry.current, scrollY)
+      store(scrollMark, JSON.stringify([...positions.current].slice(-50)))
+    }
     addEventListener('popstate', onPop)
-    return () => removeEventListener('popstate', onPop)
+    addEventListener('pagehide', onLeave)
+    return () => {
+      removeEventListener('popstate', onPop)
+      removeEventListener('pagehide', onLeave)
+    }
   }, [show])
 
   // Also runs when the dev server changes the routes.
@@ -131,7 +167,7 @@ function Router({ app }: { app: AppManifest }) {
     const target = scroll.current
     if (!view || !target) return
     scroll.current = null
-    const anchor = target.hash && document.getElementById(target.hash.slice(1))
+    const anchor = target.hash && anchorFor(target.hash)
     if (anchor) anchor.scrollIntoView()
     else scrollTo(0, target.y)
   }, [view])
@@ -161,6 +197,7 @@ function Router({ app }: { app: AppManifest }) {
       <Boundary
         key={`${view.url.pathname} ${view.thrown ? view.id : ''}`}
         thrown={view.thrown}
+        view={view.id}
         ErrorPage={ErrorPage}
         NotFound={NotFound}
         retry={state.refresh}

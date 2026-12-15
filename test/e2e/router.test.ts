@@ -98,3 +98,16 @@ test('Tailwind and CSS Modules style pages, each page loading its own', async ()
   await page.see(style('color'), 'rgb(200, 0, 100)')
   assert.equal(await page.run(sheets), 2)
 })
+
+test('a reload keeps the scroll position', async () => {
+  const page = await visit('/')
+  await page.see(text('h1'), 'SynJS home')
+  await page.run('window.marker = 1; scrollTo(0, 900); location.reload()')
+  await page.see('window.marker === undefined && scrollY', 900)
+})
+
+test('a URL with a hash opens at its anchor', async () => {
+  const page = await visit('/#deep')
+  await page.see(text('h1'), 'SynJS home')
+  await page.see('scrollY > 1000', true)
+})

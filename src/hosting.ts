@@ -37,6 +37,7 @@ export function hostRules(patterns: string[]) {
       locations.join('') +
       '  location / { try_files $uri =404; }\n' +
       '}\n',
-    redirects: redirects.map((from) => `${from} /index.html 200\n`).join(''),
+    // Cloudflare ignores the first line; the runtime copes with a page sent for a script there.
+    redirects: `${publicPath}* /404.html 404\n` + redirects.map((from) => `${from} /index.html 200\n`).join(''),
   }
 }

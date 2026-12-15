@@ -56,6 +56,8 @@ export async function startServer({ dir, patterns, port = 0, dev }: ServerOption
     if (dev && pathname.startsWith(publicPath)) return forward(req, res, dev.upstream)
     const file = fileFor(pathname)
     if (file) return send(res, 200, file)
+    // A missing asset must not be answered by a route, or an old tab runs a page as a script.
+    if (pathname.startsWith(publicPath)) return send(res, 404, path.join(root, '404.html'))
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
     const status = known ? 200 : 404
     if (dev) return res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(dev.html())

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
@@ -91,4 +92,48 @@ test('a page whose code is gone reloads once, then shows error.tsx', async () =>
   } finally {
     await stale.close()
   }
+})
+
+test('a host that answers a missing script with a page: one reload, then error.tsx', async () => {
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-stale-'))
+  fs.cpSync(out, copy, { recursive: true })
+  const assets = path.join(copy, '_synjs')
+  fs.readdirSync(assets)
+    .filter((f) => fs.readFileSync(path.join(assets, f), 'utf8').includes('PRODUCT_PAGE'))
+    .forEach((f) => fs.rmSync(path.join(assets, f)))
+  const stale = await openSite(copy)
+  try {
+    const page = await stale.visit('/')
+    await page.see(text('h1'), 'SynJS home')
+    // A pointer reaches a link before it clicks, so the preload fails first.
+    await page.run(`document.querySelector('a[href="/products/7"]').focus()`)
+    await sleep(500)
+    await page.run(click('a[href="/products/7"]'))
+    await page.see(text('h1'), 'Failed: Loading this page failed')
+    await sleep(1500)
+    assert.equal(stale.requests.filter((u) => u === '/products/7').length, 1)
+  } finally {
+    await stale.close()
+    fs.rmSync(copy, { recursive: true, force: true })
+  }
+})
+
+test('works when the browser blocks site data', async () => {
+  const init = `Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('blocked', 'SecurityError') } })`
+  const page = await site.visit('/products/5', { init })
+  await page.see(text('h1'), 'PRODUCT_PAGE 5')
+  await page.run(click('a[href="/"]'))
+  await page.see(text('h1'), 'SynJS home')
+  assert.deepEqual(page.errors, [])
+})
+
+test('retry renders a page again after it threw while rendering', async () => {
+  const page = await site.visit('/flaky')
+  await page.see(text('h1'), 'Failed: not yet')
+  await page.run(click('#retry'))
+  await sleep(300)
+  await page.see(text('h1'), 'Failed: not yet')
+  await page.run('window.allow = true')
+  await page.run(click('#retry'))
+  await page.see(text('h1'), 'Flaky page')
 })

@@ -11,8 +11,8 @@ export async function openSite(dir: string, broken?: (file: string) => boolean) 
   const server = await serveAll(dir, broken)
   const chrome = await startChrome()
 
-  async function visit(url: string) {
-    const page = await chrome.open(server.origin + url)
+  async function visit(url: string, options?: { init?: string }) {
+    const page = await chrome.open(server.origin + url, options)
     const see = async (expression: string, wanted: unknown) => {
       await until(async () => (await page.run(expression)) === wanted, 5000)
       assert.equal(await page.run(expression), wanted)

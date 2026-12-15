@@ -27,6 +27,7 @@ test('nginx serves a real file before the app', () => {
 test('writes a _redirects line per pattern', () => {
   const { redirects } = hostRules(['/', '/about', '/products/[id]', '/docs/[[...slug]]'])
   assert.deepEqual(redirects.trim().split('\n'), [
+    '/_synjs/* /404.html 404',
     '/about /index.html 200',
     '/products/:id /index.html 200',
     '/docs /index.html 200',

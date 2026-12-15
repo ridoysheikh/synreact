@@ -55,7 +55,23 @@ test('Nginx answers 404 for unknown URLs and a real file before a route', async 
   assert.match(await (await fetch(`${origin}/files/other`)).text(), /id="root"/)
 })
 
-// Last: it rebuilds into dist/app.
+// These rebuild, so they come after the Nginx tests.
+test('keeps the redirects of public/ and refuses files it would overwrite', async () => {
+  const own = path.join(project, 'public/_redirects')
+  const page = path.join(project, 'public/index.html')
+  try {
+    fs.writeFileSync(own, '/old-blog/* /blog/:splat 301')
+    const built = await buildSite(project, { static: true })
+    const rules = fs.readFileSync(path.join(built, '_redirects'), 'utf8').split('\n')
+    assert.deepEqual(rules.slice(0, 2), ['/old-blog/* /blog/:splat 301', '/_synjs/* /404.html 404'])
+    fs.writeFileSync(page, 'mine')
+    await assert.rejects(buildSite(project, { static: true }), /public\/index\.html/)
+  } finally {
+    fs.rmSync(own, { force: true })
+    fs.rmSync(page, { force: true })
+  }
+})
+
 test('an app build has one page, its platform, and no host rules', async () => {
   const app = await buildSite(project, { app: 'android' })
   const files = fs.readdirSync(app)

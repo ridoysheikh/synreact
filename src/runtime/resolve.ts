@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { matchRoute, type Params } from '../routes/match.ts'
+import { orBroken } from './broken.ts'
 import type { AppManifest, Loader, PageModule } from './manifest.ts'
 import { NotFoundSignal } from './signals.ts'
 
@@ -30,18 +31,20 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
   }
   const { route, params } = found
   try {
-    const [page, layouts, Loading, ErrorPage, NotFound] = await Promise.all([
-      route.page(),
-      components(route.layouts),
-      component(route.loading),
-      component(route.error),
-      component(route.notFound),
-    ])
+    const [page, layouts, Loading, ErrorPage, NotFound] = await orBroken(
+      Promise.all([
+        route.page(),
+        components(route.layouts),
+        component(route.loading),
+        component(route.error),
+        component(route.notFound),
+      ]),
+    )
     return { params, page, layouts, Loading, ErrorPage, NotFound }
   } catch (thrown) {
     const [layouts, ErrorPage] = await Promise.all([
-      components(route.layouts).catch(() => []),
-      component(route.error).catch(() => undefined),
+      orBroken(components(route.layouts)).catch(() => []),
+      orBroken(component(route.error)).catch(() => undefined),
     ])
     return { params, layouts, ErrorPage, thrown: new Error('Loading this page failed', { cause: thrown }) }
   }

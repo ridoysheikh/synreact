@@ -1,0 +1,66 @@
+# Start
+
+```sh
+npx synjs create my-app
+```
+
+makes a folder with a working app. Then `npm install` and `npx synjs dev`.
+
+## What is in it
+
+```
+my-app/
+  app/                 pages and layouts
+    layout.tsx
+    page.tsx
+    products/[id]/page.tsx
+  public/              files served as they are (add it when you need it)
+  proxy.ts             optional, see Proxy
+  synjs.config.ts      optional, see Config
+  env.d.ts             types for images and CSS
+```
+
+Every folder under `app/` is an address, and a `page.tsx` in it is the page.
+The layout wraps all pages below it:
+
+```tsx title="app/layout.tsx"
+import type { ReactNode } from 'react'
+import { Link } from 'synjs'
+import './globals.css'
+
+export default function Layout({ children }: { children: ReactNode }) {
+  return (
+    <main>
+      <nav>
+        <Link href="/">Home</Link>
+        <Link href="/products/1">Product 1</Link>
+        <Link href="/products/2">Product 2</Link>
+      </nav>
+      {children}
+    </main>
+  )
+}
+```
+
+`Link` moves between pages without loading the site again. A plain `<a>`
+works too, and loads the page.
+
+## CSS
+
+Import a `.css` file, or a `.module.css` file for names that stay in the file
+that imports it. For Tailwind, install `tailwindcss` and `@tailwindcss/postcss`,
+put `{ "plugins": { "@tailwindcss/postcss": {} } }` in `postcss.config.json`, and start
+a CSS file with `@import 'tailwindcss';`.
+
+## Dev
+
+`synjs dev` compiles a page when it is first visited, so a big app starts fast
+and stays small in memory. A mistake in a file shows over the page, with the
+file and line, and goes away when you fix it. Other pages keep working.
+
+## Hooks
+
+`useRouter`, `usePathname`, `useParams`, `useSearchParams`, `useMounted`,
+`ClientOnly` and `platform` (`'web'`, `'android'`, `'ios'` or `'windows'`) come
+from `'synjs'`. Code that needs the browser belongs in an effect, or inside
+`ClientOnly`, as the page may first render on the server.

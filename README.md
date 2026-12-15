@@ -1,0 +1,44 @@
+# SynJS
+
+A React framework for the frontend. Pages are files, they render on the server
+for SEO and in the browser after that, and the same app builds to a Node server,
+to plain static files, or to the web files of a native app.
+
+- Built on Turbopack, so `dev` compiles a page only when it is visited.
+- File routes, `load` for data, `proxy.ts` for redirects and rewrites.
+- Built-in image optimizer.
+- Static builds handle dynamic routes with ids that are not known when you build.
+- Very little to configure. Written in TypeScript.
+
+## Start
+
+```sh
+npx synjs create my-app
+cd my-app
+npm install
+npx synjs dev
+```
+
+Open <http://localhost:3000>. Edit `app/page.tsx` and save.
+
+| Command | What it does |
+|---|---|
+| `synjs dev [--port 3000]` | Dev server. Build errors show over the page. |
+| `synjs build` | A Node server in `dist/server`. Run it with `synjs start`. |
+| `synjs build --static` | Plain files in `dist/static`, for any file host. |
+| `synjs build --app android\|ios\|windows` | The web files for an app, in `dist/app`. |
+| `synjs preview [--port 4000]` | Serves `dist/static` to look at it. |
+
+It needs Node 22.18 or newer.
+
+## Guide
+
+1. [Start](docs/start.md): a project, and what is in it
+2. [Routing](docs/routing.md): pages, layouts, loading, errors
+3. [Data](docs/data.md): `load`, `meta` and `staticParams`
+4. [Proxy](docs/proxy.md): redirects and rewrites
+5. [Images](docs/images.md): the `Image` component and the optimizer
+6. [Builds](docs/builds.md): server, static and app
+7. [Config](docs/config.md): `synjs.config.ts`
+
+The code in the guide is in [test/docs-app](test/docs-app), and a test keeps the two the same.

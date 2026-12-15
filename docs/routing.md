@@ -1,0 +1,63 @@
+# Routing
+
+A page is a `page.tsx` under `app/`. Its folders are its address.
+
+| File | Address |
+|---|---|
+| `app/page.tsx` | `/` |
+| `app/about/page.tsx` | `/about` |
+| `app/products/[id]/page.tsx` | `/products/1`, `/products/tea` |
+| `app/docs/[...slug]/page.tsx` | `/docs/a`, `/docs/a/b` |
+| `app/docs/[[...slug]]/page.tsx` | `/docs`, `/docs/a`, `/docs/a/b` |
+| `app/(shop)/cart/page.tsx` | `/cart` |
+
+A folder in parentheses groups files and is not in the address. A folder that starts with `_` is
+not a route. When two pages could take an address, the more exact one wins.
+A catch-all `[...slug]` must be the last segment, and gives `params.slug` as a list.
+
+## Layouts
+
+A `layout.tsx` wraps its folder's pages and everything below. It keeps its
+state, such as a count in a menu, while you move between the pages inside it.
+
+## Loading, errors and not found
+
+These files apply to their folder and below. A deeper one wins.
+
+```tsx title="app/products/[id]/loading.tsx"
+export default function Loading() {
+  return <p>Loading the product…</p>
+}
+```
+
+Shown while the next page's `load` is running.
+
+```tsx title="app/error.tsx"
+import type { ErrorProps } from 'synjs'
+
+export default function ErrorPage({ error, retry }: ErrorProps) {
+  return (
+    <>
+      <h1>Something went wrong</h1>
+      <p>{error.message}</p>
+      <button onClick={retry}>Try again</button>
+    </>
+  )
+}
+```
+
+Shown when a page or its `load` throws. On a server, the visitor gets
+status 500 and a message that does not name the cause; the error is in the server log.
+
+```tsx title="app/not-found.tsx"
+export default function NotFound() {
+  return <h1>Nothing here</h1>
+}
+```
+
+Shown for an address with no page, and when `load` calls `notFound()`. The status is 404.
+
+## Reading the address
+
+`useParams()` gives the `[name]` parts, `usePathname()` the path, `useSearchParams()` the
+query, and `useRouter()` has `push`, `replace`, `back` and `forward`.

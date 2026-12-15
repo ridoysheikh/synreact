@@ -6,6 +6,7 @@ import { loaderId, payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { MetaSink, SinkContext } from './head.ts'
 import { createFetch } from './load.ts'
+import { seedStores } from './store.ts'
 import type { AppManifest } from './manifest.ts'
 import { hasLoad, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
 import { NotFoundSignal, Redirect } from './signals.ts'
@@ -241,7 +242,8 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 export async function serverView(app: AppManifest): Promise<View | undefined> {
   const written = document.getElementById(payloadId)?.textContent
   if (!written) return
-  const { path, search, data, layoutData, notFound, rewrite } = JSON.parse(written) as Payload
+  const { path, search, data, layoutData, stores, notFound, rewrite } = JSON.parse(written) as Payload
+  if (stores) seedStores(stores)
   const url = new URL(location.origin + path + search)
   const target = rewrite ? new URL(rewrite, url) : url
   const route = await resolve(app, target)

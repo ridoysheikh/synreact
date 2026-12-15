@@ -3,6 +3,7 @@ import { headTags, MetaSink } from '../runtime/head.ts'
 import { createFetch } from '../runtime/load.ts'
 import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
+import { currentJar } from '../runtime/cookies.ts'
 import { routeHeaders } from '../runtime/response-headers.ts'
 import { resolve, routeMeta, runLoad } from '../runtime/resolve.ts'
 import { Router } from '../runtime/router.tsx'
@@ -102,6 +103,7 @@ async function renderProxied(
           search: url.search,
           data,
           ...(layoutData && { layoutData }),
+          ...(currentJar()?.state.size && { stores: Object.fromEntries(currentJar()!.state) }),
           ...(notFound && { notFound }),
           ...(target.href !== url.href && { rewrite: target.pathname + target.search }),
         }

@@ -49,9 +49,11 @@ export function cookieText(name: string, value: string, { path = '/', ...options
 }
 
 // What a request has, and what the response will set. The server provides it for each request.
-export type Jar = { request: Record<string, string>; response: Headers }
+// `state` is what the request's stores hold.
+export type Jar = { request: Record<string, string>; response: Headers; state: Map<string, unknown> }
 let provider: () => Jar | undefined = () => undefined
 export const provideJar = (get: () => Jar | undefined) => void (provider = get)
+export const currentJar = () => provider()
 
 const removal = (name: string, options?: Pick<CookieOptions, 'path' | 'domain'>) =>
   cookieText(name, '', { ...options, maxAge: 0, expires: new Date(0) })

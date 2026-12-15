@@ -16,7 +16,7 @@ provideJar(() => requests.getStore())
 // `cookies()` sees the request's cookies while `work` runs, and what it sets goes back in the headers.
 function withCookies<T extends { headers?: Headers }>(request: Headers | undefined, work: () => Promise<T>) {
   if (!request) return work()
-  const jar: Jar = { request: cookiesOf(request.get('cookie')), response: new Headers() }
+  const jar: Jar = { request: cookiesOf(request.get('cookie')), response: new Headers(), state: new Map() }
   return requests.run(jar, async () => {
     const result = await work()
     const headers = new Headers(result.headers)

@@ -15,7 +15,7 @@ test('reads a cookie header, and writes a cookie as Set-Cookie wants it', () => 
 })
 
 test('on a server it reads the request, and what it sets goes in the response', () => {
-  const jar: Jar = { request: { user: 'ann' }, response: new Headers() }
+  const jar: Jar = { request: { user: 'ann' }, response: new Headers(), state: new Map() }
   provideJar(() => jar)
   assert.equal(cookies().get('user'), 'ann')
   cookies().set('seen', '1', { httpOnly: true })

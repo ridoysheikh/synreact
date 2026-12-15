@@ -5,6 +5,8 @@ export type Payload = {
   data?: unknown
   // Of the layouts that have a `load`, root first.
   layoutData?: unknown[]
+  // What the stores held on the server.
+  stores?: Record<string, unknown>
   notFound?: boolean
   // Where the proxy rewrote to.
   rewrite?: string

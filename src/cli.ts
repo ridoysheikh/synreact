@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { addPlatform } from './app-project.ts'
-import { buildApp, checkApp } from './app-build.ts'
+import { buildApp, checkApp, devApp } from './app-build.ts'
 import { buildSite, type Target } from './build.ts'
 import { loadConfig, type AppPlatform } from './config.ts'
 import { createApp } from './create.ts'
@@ -14,7 +14,7 @@ import { startServer } from './server.ts'
 
 const usage = `Usage: synjs create <folder>
        synjs add android|ios|windows [folder]
-       synjs dev [--port 3000] [folder]
+       synjs dev [--port 3000] [--app android|ios|windows] [folder]
        synjs build [--static | --app android|ios|windows [--release]] [folder]
        synjs start [--port 3000] [folder]
        synjs preview [--port 4000] [folder]`
@@ -71,8 +71,18 @@ try {
     const next = folder === '.' ? '' : `cd ${folder} && `
     console.log(`Created ${project}\nNext: ${next}npm install && npx synjs dev`)
   } else if (command === 'dev') {
-    const dev = await startDev(project, Number(values.port ?? 3000))
-    console.log(`http://localhost:${dev.port}`)
+    const { app } = values
+    if (app !== undefined && !isApp(app)) throw new Error(usage)
+    // On a device, the Tauri dev mode shows the dev server and runs until it is stopped.
+    if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synjs add ${app}\` first.`)
+    const env = app === undefined ? {} : checkApp(project, app)
+    const dev = await startDev(project, Number(values.port ?? 3000), app)
+    const url = `http://localhost:${dev.port}`
+    console.log(url)
+    if (app !== undefined) {
+      await devApp(project, app, url, env).finally(dev.close)
+      process.exit(0)
+    }
   } else if (command === 'preview') await preview()
   else if (command === 'start') await start()
   else throw new Error(usage)

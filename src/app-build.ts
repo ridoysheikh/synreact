@@ -57,14 +57,19 @@ export function appEnvironment(projectDir: string, platform: AppPlatform, env: E
   return { problems, env: found }
 }
 
-// Android and iOS projects are made by the Tauri CLI, once.
-export function tauriCommands(projectDir: string, platform: AppPlatform, release: boolean) {
-  const flags = release ? [] : ['--debug']
-  if (platform === 'windows') return [['build', ...flags]]
-  const made = fs.existsSync(path.join(projectDir, 'src-tauri/gen', platform))
-  const build = [platform, 'build', ...flags, ...(platform === 'android' ? ['--apk'] : [])]
-  return made ? [build] : [[platform, 'init', '--ci'], build]
+// Android and iOS projects are made by the Tauri CLI, once. Windows has none.
+function steps(projectDir: string, platform: AppPlatform, command: string, ...flags: string[]) {
+  if (platform === 'windows') return [[command, ...flags]]
+  const run = [platform, command, ...flags]
+  return fs.existsSync(path.join(projectDir, 'src-tauri/gen', platform)) ? [run] : [[platform, 'init', '--ci'], run]
 }
+
+export const tauriCommands = (projectDir: string, platform: AppPlatform, release: boolean) =>
+  steps(projectDir, platform, 'build', ...(release ? [] : ['--debug']), ...(platform === 'android' ? ['--apk'] : []))
+
+// Tauri's dev mode shows the dev server at `url`, which is already running.
+export const tauriDevCommands = (projectDir: string, platform: AppPlatform, url: string) =>
+  steps(projectDir, platform, 'dev', '--config', JSON.stringify({ build: { devUrl: url } }))
 
 const run = (projectDir: string, args: string[], env: Env) =>
   new Promise<void>((resolve, reject) => {
@@ -83,4 +88,9 @@ export function checkApp(projectDir: string, platform: AppPlatform) {
 // The app, made from the web files already built in dist/app.
 export async function buildApp(projectDir: string, platform: AppPlatform, release: boolean, env: Env) {
   for (const args of tauriCommands(projectDir, platform, release)) await run(projectDir, args, env)
+}
+
+// The app on a device, until it is stopped.
+export async function devApp(projectDir: string, platform: AppPlatform, url: string, env: Env) {
+  for (const args of tauriDevCommands(projectDir, platform, url)) await run(projectDir, args, env)
 }

@@ -21,3 +21,13 @@ test('an unknown command prints the usage', () => {
   assert.equal(run.status, 1)
   assert.match(run.stderr, /Usage: synjs create/)
 })
+
+test('dev for an app needs a known platform and a Tauri project', () => {
+  const dir = tree([])
+  const unknown = synjs('dev', '--app', 'toaster', dir)
+  assert.equal(unknown.status, 1)
+  assert.match(unknown.stderr, /Usage: synjs create/)
+  const bare = synjs('dev', '--app', 'android', dir)
+  assert.equal(bare.status, 1)
+  assert.match(bare.stderr, /synjs add android/)
+})

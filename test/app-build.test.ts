@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { appEnvironment, tauriCommands, tauriEntry } from '../src/app-build.ts'
+import { appEnvironment, tauriCommands, tauriDevCommands, tauriEntry } from '../src/app-build.ts'
 import { tree } from './helpers/files.ts'
 
 // A project that has what a build needs, and a toolchain on the path.
@@ -65,4 +65,12 @@ test('the Tauri commands: set up the platform once, then build, a debug build un
   assert.deepEqual(tauriCommands(tree([]), 'android', false), [['android', 'init', '--ci'], ['android', 'build', '--debug', '--apk']])
   assert.deepEqual(tauriCommands(tree([]), 'ios', true), [['ios', 'init', '--ci'], ['ios', 'build']])
   assert.deepEqual(tauriCommands(tree([]), 'windows', false), [['build', '--debug']])
+})
+
+test('the dev commands run the Tauri dev mode against the dev server that is already running', () => {
+  const config = '{"build":{"devUrl":"http://localhost:3000"}}'
+  const made = tree(['src-tauri/gen/android/.keep'])
+  assert.deepEqual(tauriDevCommands(made, 'android', 'http://localhost:3000'), [['android', 'dev', '--config', config]])
+  assert.deepEqual(tauriDevCommands(tree([]), 'android', 'http://localhost:3000'), [['android', 'init', '--ci'], ['android', 'dev', '--config', config]])
+  assert.deepEqual(tauriDevCommands(tree([]), 'windows', 'http://localhost:3000'), [['dev', '--config', config]])
 })

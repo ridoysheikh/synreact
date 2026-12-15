@@ -24,7 +24,7 @@ Open <http://localhost:3000>. Edit `app/page.tsx` and save.
 
 | Command | What it does |
 |---|---|
-| `synjs dev [--port 3000]` | Dev server. Build errors show over the page. |
+| `synjs dev [--port 3000] [--app android\|ios\|windows]` | Dev server. Build errors show over the page. With `--app`, in the app on a device (reload to see edits). |
 | `synjs build` | A Node server in `dist/server`. Run it with `synjs start`. |
 | `synjs build --static` | Plain files in `dist/static`, for any file host. |
 | `synjs add android\|ios\|windows` | The project an app is made from, in `src-tauri/`. |

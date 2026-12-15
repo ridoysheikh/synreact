@@ -6,7 +6,7 @@ import v8 from 'node:v8'
 import { moduleName } from './assets.ts'
 import { findRoot, imageSettings, isProxyFile, readStats, writeEntry } from './build.ts'
 import { entryFile, serveBundle } from './bundler.ts'
-import { loadConfig, publicPath } from './config.ts'
+import { loadConfig, publicPath, type Platform } from './config.ts'
 import { htmlPage } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import { loadServer } from './load-server.ts'
@@ -41,7 +41,7 @@ function latest<T>(file: string, read: () => T) {
   }
 }
 
-export async function startDev(projectDir: string, port = 0) {
+export async function startDev(projectDir: string, port = 0, platform: Platform = 'web') {
   const rootDir = findRoot(projectDir)
   const devDir = path.join(projectDir, '.synjs/dev')
   const outDir = path.join(devDir, publicPath)
@@ -56,7 +56,7 @@ export async function startDev(projectDir: string, port = 0) {
   let scan = writeEntries()
   const config = await loadConfig(projectDir)
   const images = imageSettings(config, 'server')
-  const bundler = await serveBundle({ projectDir, rootDir, outDir, apiBase: config.apiBase, images, serverDir })
+  const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, serverDir })
 
   const client = latest(path.join(outDir, 'stats.json'), () => {
     const stats = readStats(outDir)

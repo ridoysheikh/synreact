@@ -1,0 +1,53 @@
+type Frame = { action?: string; errors?: { message: string }[] }
+
+const colours = /\u001b\[[0-9;]*m/g
+
+// The errors a bundler message leaves on screen. None means the message changes nothing.
+export function buildErrors(data: string): string[] | undefined {
+  let frame: Frame
+  try {
+    frame = JSON.parse(data)
+  } catch {
+    return undefined
+  }
+  if (frame.action !== 'built' && frame.action !== 'sync') return undefined
+  return (frame.errors ?? []).map((error) => error.message.replace(colours, '').trim())
+}
+
+function show(errors: string[]) {
+  document.getElementById('synjs-overlay')?.remove()
+  if (!errors.length) return
+  const box = document.createElement('div')
+  box.id = 'synjs-overlay'
+  box.setAttribute('role', 'alert')
+  box.style.cssText =
+    'position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px;background:rgba(20,0,0,.92);color:#fff;font:14px/1.5 ui-monospace,monospace'
+  const title = document.createElement('h2')
+  title.textContent = errors.length > 1 ? `${errors.length} build errors` : 'Build error'
+  title.style.cssText = 'margin:0 0 16px;color:#ff6b6b;font:inherit;font-weight:700'
+  box.append(title)
+  for (const message of errors) {
+    const item = document.createElement('pre')
+    item.textContent = message
+    item.style.cssText = 'margin:0 0 16px;white-space:pre-wrap'
+    box.append(item)
+  }
+  document.body.append(box)
+}
+
+// The bundler's own socket. It sends the current errors on connecting, and again after each build.
+function watch() {
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/turbopack-hmr`)
+  socket.onmessage = (event) => {
+    const errors = buildErrors(String(event.data))
+    if (errors) show(errors)
+  }
+  socket.onclose = () => setTimeout(watch, 2000)
+}
+
+// The entry runs again when routes change, and one socket is enough.
+const page = globalThis as { document?: unknown; synjsOverlay?: boolean }
+if (page.document && !page.synjsOverlay) {
+  page.synjsOverlay = true
+  watch()
+}

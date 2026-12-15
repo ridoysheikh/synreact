@@ -31,6 +31,15 @@ test('in dev imports only the files the browser has asked for', () => {
   assert.match(source, /^import\.meta\.turbopackHot\?\.accept\(\)$/m)
 })
 
+test('only the browser entry in dev shows build errors', () => {
+  const root = tree(['app/page.tsx'])
+  const scan = scanRoutes(path.join(root, 'app'))
+  const entry = path.join(root, '.synjs/dev')
+  assert.match(generateEntry(scan, entry, { seen: new Set() }), /^import 'synjs\/overlay'$/m)
+  assert.doesNotMatch(generateEntry(scan, entry, { seen: new Set(), side: 'server' }), /overlay/)
+  assert.doesNotMatch(generateEntry(scan, entry), /overlay/)
+})
+
 test('the server entry registers the same routes', () => {
   const root = tree(['app/page.tsx'])
   const source = generateEntry(scanRoutes(path.join(root, 'app')), path.join(root, '.synjs'), { side: 'server' })

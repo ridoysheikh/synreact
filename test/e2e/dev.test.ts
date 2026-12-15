@@ -144,6 +144,21 @@ test('a mistake in one page leaves the others rendering', async () => {
   edit(data, '<h1', '<h1>')
 })
 
+test('a mistake in a page shows over it with its place, and goes when fixed', async () => {
+  const overlay = `document.getElementById('synjs-overlay')?.textContent ?? ''`
+  const page = await visit('/')
+  await page.see(`${overlay}`, '')
+  edit(home, 'export default', 'const broken = {\nexport default')
+  await until(async () => /app\/page\.tsx:\d+:\d+/.test(String(await page.run(overlay))), 20000)
+  assert.match(String(await page.run(overlay)), /Unexpected token/)
+  // A page opened while the mistake is there shows it too.
+  const later = await chrome.open(origin + '/data')
+  await until(async () => /page\.tsx/.test(String(await later.run(overlay))), 20000)
+  edit(home, 'const broken = {\nexport default', 'export default')
+  await page.see(overlay, '')
+  await until(async () => (await later.run(overlay)) === '', 20000)
+})
+
 test('runs the proxies, building the page a rewrite leads to', async () => {
   const serverProxy = file('proxy.server.ts')
   fs.writeFileSync(

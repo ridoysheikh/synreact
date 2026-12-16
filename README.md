@@ -56,3 +56,7 @@ The code in the guide is in [test/docs-app](test/docs-app), and a test keeps the
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, what a change has to follow, and how a release is made. Changes by version are in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)

@@ -4,7 +4,7 @@ import type { Meta, MetaContext, MetaExport } from './manifest.ts'
 type Tag = { name: 'title' | 'meta' | 'link' | 'script'; attributes?: Record<string, string>; text?: string; raw?: boolean }
 type Resolved = Omit<Meta, 'title'> & { title?: string }
 
-const marker = 'data-synjs'
+const marker = 'data-synreact'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

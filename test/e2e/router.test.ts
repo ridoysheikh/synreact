@@ -30,7 +30,7 @@ test('an id unknown at build time opens directly', async () => {
 
 test('a link changes the page without reloading, and the layout keeps its state', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('window.marker = 1')
   await page.run(click('#count'))
   await page.run(click('a[href="/products/7"]'))
@@ -43,7 +43,7 @@ test('a link changes the page without reloading, and the layout keeps its state'
 
 test('leaves modified clicks and other origins to the browser', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   // Runs after React's handler, records its choice, then stops the browser.
   await page.run('addEventListener("click", (e) => { window.taken = e.defaultPrevented; e.preventDefault() })')
   const press = (selector: string, keys: string) =>
@@ -55,13 +55,13 @@ test('leaves modified clicks and other origins to the browser', async () => {
 
 test('back restores the scroll position, a new page starts at the top', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('scrollTo(0, 900)')
   await page.run(click('#deep'))
   await page.see(text('h1'), 'PRODUCT_PAGE 8')
   await page.see('scrollY', 0)
   await page.run('history.back()')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.see('scrollY', 900)
   await page.run('history.forward()')
   await page.see(text('h1'), 'PRODUCT_PAGE 8')
@@ -81,7 +81,7 @@ test('useRouter pushes, replaces and goes back', async () => {
 
 test('focusing a link loads its page code without leaving', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   const before = page.requests.length
   await page.run(`document.querySelector('#deep').focus({ preventScroll: true })`)
   assert.ok(await until(() => page.requests.length > before, 5000))
@@ -101,21 +101,21 @@ test('Tailwind and CSS Modules style pages, each page loading its own', async ()
 
 test('a reload keeps the scroll position', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('window.marker = 1; scrollTo(0, 900); location.reload()')
   await page.see('window.marker === undefined && scrollY', 900)
 })
 
 test('a URL with a hash opens at its anchor', async () => {
   const page = await visit('/#deep')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.see('scrollY > 1000', true)
 })
 
 test('meta sets the title and description, and navigating away resets them', async () => {
   const description = `document.querySelector('meta[name="description"]')?.content ?? null`
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run(click('a[href="/products/7"]'))
   await page.see('document.title', 'Product 7')
   await page.see(description, 'Product number 7')

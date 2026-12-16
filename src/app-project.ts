@@ -22,7 +22,7 @@ export function addPlatform(projectDir: string, platform: AppPlatform, config: C
   const id = config.app?.id
   if (!id || !validId(id))
     throw new Error(
-      `Set app.id in synjs.config.ts to your own reverse domain, such as 'com.example.shop' (${platform} needs it). ` +
+      `Set app.id in synreact.config.ts to your own reverse domain, such as 'com.example.shop' (${platform} needs it). ` +
         'Parts are letters, digits and hyphens, there are at least two, and none is a Java keyword.',
     )
   const packageFile = path.join(projectDir, 'package.json')

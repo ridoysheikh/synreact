@@ -21,7 +21,7 @@ export default function Dashboard({ children }: { children: ReactNode }) {
 ```
 
 ```tsx title="app/dashboard/page.tsx"
-import type { HeadersContext } from 'synjs'
+import type { HeadersContext } from 'synreact'
 
 // A function gets what the page loaded. A host cannot run it, so an export leaves it out.
 export const headers = ({ params }: HeadersContext) => ({ 'x-page': params.id ?? 'dashboard' })
@@ -33,7 +33,7 @@ export default function DashboardPage() {
 
 - A standalone server sends them with the page. [`proxy.ts`](proxy.md) runs first, and its headers win.
 - An export has no server. The fixed headers of each route go in `dist/routes.json` (see
-  [Builds](builds.md#export-to-the-web-synjs-export)), for a host to send, and the build says which functions it left out.
+  [Builds](builds.md#export-to-the-web-synreact-export)), for a host to send, and the build says which functions it left out.
 - A page that renders in the browser has no headers of its own, as the server never loads it. Its layouts' headers apply.
 
 ## `cookies()`
@@ -42,7 +42,7 @@ export default function DashboardPage() {
 and while a page renders:
 
 ```tsx title="app/visits/page.tsx"
-import { cookies } from 'synjs'
+import { cookies } from 'synreact'
 
 // On the server this reads the request and sets the response. In the browser it uses document.cookie.
 export function load() {

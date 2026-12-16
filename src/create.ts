@@ -27,8 +27,8 @@ export function createApp(dir: string) {
     name: path.basename(path.resolve(dir)),
     private: true,
     type: 'module',
-    scripts: { dev: 'synjs dev', build: 'synjs build', export: 'synjs export', start: 'synjs start' },
-    dependencies: { synjs: `^${version}`, ...pick({ ...dependencies, ...peerDependencies }, ['react', 'react-dom']) },
+    scripts: { dev: 'synreact dev', build: 'synreact build', export: 'synreact export', start: 'synreact start' },
+    dependencies: { synreact: `^${version}`, ...pick({ ...dependencies, ...peerDependencies }, ['react', 'react-dom']) },
     devDependencies: pick(devDependencies, ['typescript', '@types/node', '@types/react', '@types/react-dom']),
   }
   writeJson(path.join(dir, 'package.json'), info)

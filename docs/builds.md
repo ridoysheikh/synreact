@@ -1,16 +1,16 @@
 # Builds
 
-One app, two modes: **standalone** (`synjs build`) and **export** (`synjs export`). They write to `dist/`.
+One app, two modes: **standalone** (`synreact build`) and **export** (`synreact export`). They write to `dist/`.
 
-## Server: `synjs build`
+## Server: `synreact build`
 
 `dist/server` holds a Node server that renders `server` pages on request, keeps `static` pages once rendered, resizes images, and runs
-`proxy.ts`. Start it with `synjs start`, or `node dist/server/index.js`. It is
+`proxy.ts`. Start it with `synreact start`, or `node dist/server/index.js`. It is
 a folder to copy: sharp, which it needs for images, is inside it.
 
 Set `PORT` (default 3000) and `HOST` (default 0.0.0.0).
 
-## Export to the web: `synjs export`
+## Export to the web: `synreact export`
 
 `dist/static` holds plain files for any file host. Every page with a known address is
 rendered to HTML, with its `load` data in it. The dynamic pages:
@@ -18,7 +18,7 @@ rendered to HTML, with its `load` data in it. The dynamic pages:
 - an address in `staticParams` gets its own HTML file,
 - any other address gets the app, and the browser runs `load` and shows the page.
 
-A host must send that app for addresses it has no file for. SynJS writes no config for any host.
+A host must send that app for addresses it has no file for. SynReact writes no config for any host.
 It writes `dist/routes.json`, beside the folder so that it is not served, and a host's rules are
 made from it:
 
@@ -26,7 +26,7 @@ made from it:
 {
   "shell": "/_shell.html",
   "notFound": "/404.html",
-  "assets": "/_synjs/",
+  "assets": "/_synreact/",
   "routes": [{ "pattern": "/products/[id]", "headers": { "x-frame-options": "DENY" } }]
 }
 ```
@@ -38,15 +38,15 @@ order, and are written as the folders of `app/` are, so `[id]` is one segment an
 the rest. `headers` are the fixed headers of the route, for the host to send.
 `404.html` is the app too, and works where a host only has a 404 page.
 
-`synjs preview` serves the folder, to look at it first.
+`synreact preview` serves the folder, to look at it first.
 
 Only `static` pages are rendered at build time, as an export has no server. A `server` page is
-left to the browser, and `synjs export` lists each route with its mode. A `static` page whose
+left to the browser, and `synreact export` lists each route with its mode. A `static` page whose
 `load` fetches a path such as `/items` needs `apiBase` to be a full URL, or the build stops.
 See [Render modes](data.md#render-modes).
 
-## Export to an app: `synjs export --target android|ios|windows`
+## Export to an app: `synreact export --target android|ios|windows`
 
 `dist/app` holds the web files for a native shell, with `platform` set to the target. Its
 pages all render in the browser. It has no server, so `proxy.ts` stops it, as in any export.
-Beside a Tauri project (`synjs add`), `export --target` goes on to make the installable app. See [Apps](apps.md).
+Beside a Tauri project (`synreact add`), `export --target` goes on to make the installable app. See [Apps](apps.md).

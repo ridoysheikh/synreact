@@ -19,7 +19,7 @@ let chrome: Awaited<ReturnType<typeof startChrome>>
 let origin: string
 
 before(async () => {
-  fs.rmSync(file('.synjs/dev'), { recursive: true, force: true })
+  fs.rmSync(file('.synreact/dev'), { recursive: true, force: true })
   // As some shells have it. Dev must still render.
   process.env.NODE_ENV = 'production'
   dev = await startDev(project)
@@ -45,9 +45,9 @@ async function visit(url: string) {
 }
 
 const compiled = (marker: string) =>
-  fs.readdirSync(file('.synjs/dev'), { recursive: true }).map(String)
+  fs.readdirSync(file('.synreact/dev'), { recursive: true }).map(String)
     .filter((f) => f.endsWith('.js'))
-    .some((f) => fs.readFileSync(file(`.synjs/dev/${f}`), 'utf8').includes(marker))
+    .some((f) => fs.readFileSync(file(`.synreact/dev/${f}`), 'utf8').includes(marker))
 
 test('a page is compiled only when visited', async () => {
   assert.equal(compiled('PRODUCT_PAGE'), false)
@@ -59,7 +59,7 @@ test('a page is compiled only when visited', async () => {
 
 test('a first visit by link compiles then, without a reload, and starts at the top', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('window.marker = 1; document.body.style.minHeight = "3000px"; scrollTo(0, 500); document.querySelector(\'a[href="/slow"]\').focus({ preventScroll: true })')
   await sleep(1000)
   assert.equal(compiled('slowAborted'), false)
@@ -79,20 +79,20 @@ test('serves public files and answers 404 with the app for unknown URLs', async 
 
 test('editing a page updates it and keeps state', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('window.marker = 1')
   await page.run(click('#count'))
-  edit(home, 'SynJS home', 'SynJS edited')
-  await page.see(text('h1'), 'SynJS edited')
+  edit(home, 'SynReact home', 'SynReact edited')
+  await page.see(text('h1'), 'SynReact edited')
   await page.see(text('#count'), 'Layout count 1')
   await page.see('window.marker', 1)
 })
 
 test('editing a page that has load keeps state too', async () => {
   const page = await visit('/')
-  await page.see(text('h1'), 'SynJS edited')
+  await page.see(text('h1'), 'SynReact edited')
   // Stubs the API only, as the page also asks the dev server to compile.
-  await page.run('const real = fetch; window.fetch = async (input, init) => String(input).startsWith("/_synjs/") ? real(input, init) : new Response(JSON.stringify("x"))')
+  await page.run('const real = fetch; window.fetch = async (input, init) => String(input).startsWith("/_synreact/") ? real(input, init) : new Response(JSON.stringify("x"))')
   await page.run(click('#count'))
   await page.run(click('a[href="/data"]'))
   await page.see(text('h1'), 'Data: x')
@@ -124,7 +124,7 @@ test('renders a page on the server, and does not load it again in the browser', 
   assert.match(body, /Server: (<!-- -->)?server data/)
   assert.match(body, /<link rel="stylesheet"/)
   // Node loads React once. Built into the bundle, it was a megabyte again at every change.
-  assert.doesNotMatch(fs.readFileSync(file('.synjs/dev/server/server.js'), 'utf8'), /react-dom-(client|server)/)
+  assert.doesNotMatch(fs.readFileSync(file('.synreact/dev/server/server.js'), 'utf8'), /react-dom-(client|server)/)
   const page = await visit('/server')
   await page.see(text('h1'), 'Server: server data')
   await page.see('window.loads ?? 0', 0)
@@ -145,7 +145,7 @@ test('a mistake in one page leaves the others rendering', async () => {
 })
 
 test('a mistake in a page shows over it with its place, and goes when fixed', async () => {
-  const overlay = `document.getElementById('synjs-overlay')?.textContent ?? ''`
+  const overlay = `document.getElementById('synreact-overlay')?.textContent ?? ''`
   const page = await visit('/')
   await page.see(`${overlay}`, '')
   edit(home, 'export default', 'const broken = {\nexport default')
@@ -168,7 +168,7 @@ test('runs the proxy, building the page a rewrite leads to', async () => {
   const original = fs.readFileSync(proxy, 'utf8')
   fs.writeFileSync(
     proxy,
-    `import { redirect, rewrite } from 'synjs'
+    `import { redirect, rewrite } from 'synreact'
 
 export default ({ url, responseHeaders }: any) => {
   responseHeaders.set('x-proxy', 'ran')
@@ -186,11 +186,11 @@ export default ({ url, responseHeaders }: any) => {
     assert.match(await response.text(), /"rewrite":"\/unsafe"/)
     const gone = await fetch(`${origin}/gone`, { redirect: 'manual' })
     assert.equal(gone.headers.get('location'), '/server')
-    process.env.SYNJS_LOAD_TIMEOUT = '500'
+    process.env.SYNREACT_LOAD_TIMEOUT = '500'
     const hung = await fetch(`${origin}/hang`, { signal: AbortSignal.timeout(8000) })
     assert.equal(hung.status, 500)
   } finally {
-    delete process.env.SYNJS_LOAD_TIMEOUT
+    delete process.env.SYNREACT_LOAD_TIMEOUT
     fs.writeFileSync(proxy, original)
   }
 })

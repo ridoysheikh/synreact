@@ -88,14 +88,14 @@ function writeHostFiles(out: string, patterns: string[], shell: string, headerRu
   fs.writeFileSync(path.join(out, '../routes.json'), JSON.stringify(routesManifest(patterns, rules), null, 2) + '\n')
 }
 
-// What `synjs start` needs beside the server bundle.
+// What `synreact start` needs beside the server bundle.
 function writeServerFiles(out: string, assets: Assets) {
   for (const file of fs.readdirSync(out))
     if (file.endsWith('.css') || file.endsWith('.map') || file === 'stats.json') fs.rmSync(path.join(out, file))
   fs.writeFileSync(path.join(out, 'assets.json'), JSON.stringify(assets))
   // The bundle is CommonJS, also inside an ESM project.
   fs.writeFileSync(path.join(out, 'package.json'), '{"type":"commonjs"}')
-  fs.writeFileSync(path.join(out, 'index.js'), "require('./server.js')\nglobalThis.__synjs.listen(__dirname)\n")
+  fs.writeFileSync(path.join(out, 'index.js'), "require('./server.js')\nglobalThis.__synreact.listen(__dirname)\n")
 }
 
 // Each route and the mode it has in this build: an export has no server.
@@ -124,7 +124,7 @@ export async function buildSite(projectDir: string, target: Target) {
   if (kind !== 'server' && !config.export?.ignoreProxy && proxyFile(projectDir))
     throw new Error(
       'proxy.ts needs a server, which an export does not have. ' +
-        'Move what it guards into a layout, or set export: { ignoreProxy: true } in synjs.config.ts.',
+        'Move what it guards into a layout, or set export: { ignoreProxy: true } in synreact.config.ts.',
     )
   fs.rmSync(out, { recursive: true, force: true })
   const exported = kind !== 'server'
@@ -132,7 +132,7 @@ export async function buildSite(projectDir: string, target: Target) {
   const entry = platform === 'web' ? undefined : config.app?.entry
   const scan = writeEntry(projectDir, { exported, platform, entry })
   // A static build needs the server bundle only to prerender with it.
-  const scratch = path.join(projectDir, '.synjs/prerender')
+  const scratch = path.join(projectDir, '.synreact/prerender')
   // An app has no pages to prerender, and needs the bundle only to draw the loader.
   const serverDir = kind === 'server' ? out : kind === 'static' || scan.loader ? scratch : undefined
   if (serverDir) {

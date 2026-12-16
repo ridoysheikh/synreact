@@ -17,7 +17,7 @@ after(() => site?.close())
 
 test('shows loading inside the layouts until load resolves', async () => {
   const page = await site.visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run(click('#count'))
   await page.run(click('a[href="/slow"]'))
   await page.see(text('h1'), 'Loading slow')
@@ -27,7 +27,7 @@ test('shows loading inside the layouts until load resolves', async () => {
 
 test('a newer navigation aborts a slow load and keeps its own page', async () => {
   const page = await site.visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run(click('a[href="/slow"]'))
   await page.see(text('h1'), 'Loading slow')
   await page.run(click('a[href="/products/7"]'))
@@ -39,7 +39,7 @@ test('a newer navigation aborts a slow load and keeps its own page', async () =>
 
 test('load gets a fetch that uses the configured API base', async () => {
   const page = await site.visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('window.fetch = async (url) => new Response(JSON.stringify(String(url)))')
   await page.run(click('a[href="/data"]'))
   await page.see(text('h1'), 'Data: https://api.example.test/items')
@@ -47,13 +47,13 @@ test('load gets a fetch that uses the configured API base', async () => {
 
 test('a failed load shows error.tsx, and retry or navigation recovers', async () => {
   const page = await site.visit('/')
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run(click('a[href="/broken"]'))
   await page.see(text('h1'), 'Failed: boom')
   await page.run(click('#retry'))
   await page.see(text('h1'), 'Recovered')
   await page.run(click('a[href="/"]'))
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
 })
 
 test('notFound() and unknown URLs show not-found.tsx inside the root layout', async () => {
@@ -68,7 +68,7 @@ test('redirect() replaces the history entry', async () => {
   const page = await site.visit('/products/5')
   await page.see(text('h1'), 'PRODUCT_PAGE 5')
   await page.run(click('a[href="/old"]'))
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   await page.run('history.back()')
   await page.see(text('h1'), 'PRODUCT_PAGE 5')
 })
@@ -79,12 +79,12 @@ test('a redirect loop ends in the error page', async () => {
 })
 
 test('a page whose code is gone reloads once, then shows error.tsx', async () => {
-  const assets = path.join(out, '_synjs')
+  const assets = path.join(out, '_synreact')
   const chunk = fs.readdirSync(assets).find((f) => fs.readFileSync(path.join(assets, f), 'utf8').includes('PRODUCT_PAGE'))!
   const stale = await openSite(out, (file) => file.endsWith(chunk))
   try {
     const page = await stale.visit('/')
-    await page.see(text('h1'), 'SynJS home')
+    await page.see(text('h1'), 'SynReact home')
     await page.run(click('a[href="/products/7"]'))
     await page.see(text('h1'), 'Failed: Loading this page failed')
     await sleep(1000)
@@ -95,16 +95,16 @@ test('a page whose code is gone reloads once, then shows error.tsx', async () =>
 })
 
 test('a host that answers a missing script with a page: one reload, then error.tsx', async () => {
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-stale-'))
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-stale-'))
   fs.cpSync(out, copy, { recursive: true })
-  const assets = path.join(copy, '_synjs')
+  const assets = path.join(copy, '_synreact')
   fs.readdirSync(assets)
     .filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(assets, f), 'utf8').includes('PRODUCT_PAGE'))
     .forEach((f) => fs.rmSync(path.join(assets, f)))
   const stale = await openSite(copy)
   try {
     const page = await stale.visit('/')
-    await page.see(text('h1'), 'SynJS home')
+    await page.see(text('h1'), 'SynReact home')
     // A pointer reaches a link before it clicks, so the preload fails first.
     await page.run(`document.querySelector('a[href="/products/7"]').focus()`)
     await sleep(500)
@@ -123,7 +123,7 @@ test('works when the browser blocks site data', async () => {
   const page = await site.visit('/products/5', { init })
   await page.see(text('h1'), 'PRODUCT_PAGE 5')
   await page.run(click('a[href="/"]'))
-  await page.see(text('h1'), 'SynJS home')
+  await page.see(text('h1'), 'SynReact home')
   assert.deepEqual(page.errors, [])
 })
 

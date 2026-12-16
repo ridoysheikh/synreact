@@ -1,4 +1,4 @@
-import { cookies } from 'synjs'
+import { cookies } from 'synreact'
 
 // On the server this reads the request and sets the response. In the browser it uses document.cookie.
 export function load() {

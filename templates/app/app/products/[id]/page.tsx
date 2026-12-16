@@ -1,4 +1,4 @@
-import { notFound, type LoadContext, type PageProps } from 'synjs'
+import { notFound, type LoadContext, type PageProps } from 'synreact'
 
 type Product = { id: string; name: string }
 

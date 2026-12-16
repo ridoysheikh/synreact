@@ -1,7 +1,7 @@
 # Apps
 
 The same pages run as an Android, iOS or Windows app. The app is the output of
-`synjs export --target`, packed into [Tauri 2](https://v2.tauri.app/), so there is no server
+`synreact export --target`, packed into [Tauri 2](https://v2.tauri.app/), so there is no server
 and no address to host.
 
 Only Android has been run by us, in an emulator. The Windows and iOS projects are made
@@ -9,13 +9,13 @@ the same way, but have not been built or run.
 
 ## Make one
 
-Give the app an id in `synjs.config.ts`, as `app: { id: 'com.example.shop', name: 'Shop' }`
+Give the app an id in `synreact.config.ts`, as `app: { id: 'com.example.shop', name: 'Shop' }`
 (see [Config](config.md)). The id is a domain of yours, written backwards. Then:
 
 ```sh
-npx synjs add android
+npx synreact add android
 npm install
-npx synjs export --target android
+npx synreact export --target android
 ```
 
 `add` writes a `src-tauri/` folder (keep it in git), and puts the Tauri CLI in your
@@ -40,14 +40,14 @@ landing page stays on the web. An app that has no `/` page opens on `app.entry` 
 ## On a device while you work
 
 ```sh
-npx synjs dev --app android
+npx synreact dev --app android
 ```
 
 starts the dev server and shows it in the app on the Android emulator that is running. `platform` is the app's.
 Stop it with Ctrl+C. An edit shows when the app loads the page again, so close and open the app: the live
 update of the browser does not reach it, as Tauri's dev proxy does not pass WebSockets, and neither does
 the build error overlay. A phone or tablet was not tried. Run one dev server for a project at a time,
-this one or `synjs dev`, as both write to the project's `.synjs` folder.
+this one or `synreact dev`, as both write to the project's `.synreact` folder.
 
 ## What you need
 
@@ -73,6 +73,6 @@ A debug build holds all four processor types and is large (about 500 MB); it is 
 
 ## Limits
 
-- Notifications, camera helpers, biometrics and other device features are not part of SynJS yet.
+- Notifications, camera helpers, biometrics and other device features are not part of SynReact yet.
 - Apple can refuse an app that is only a website. It needs app-like features, such as working offline.
 - A web view is weaker than native UI for heavy animation and very long lists.

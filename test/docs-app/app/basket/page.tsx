@@ -1,4 +1,4 @@
-import { createStore } from 'synjs'
+import { createStore } from 'synreact'
 
 // On a server the state belongs to the request, and the page hands it to the browser.
 // `persist` keeps it between visits: in a cookie, so that the server knows it too.

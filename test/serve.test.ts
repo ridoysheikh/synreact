@@ -7,7 +7,7 @@ import v8 from 'node:v8'
 import { serve } from '../src/serve.ts'
 
 const site = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-serve-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-serve-'))
   fs.writeFileSync(path.join(dir, 'assets.json'), '{"scripts":[],"styles":{}}')
   process.env.PORT = '0'
   process.env.HOST = '127.0.0.1'

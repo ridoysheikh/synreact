@@ -1,4 +1,4 @@
-import { useCookie, useLocalStorage, useMediaQuery, useOnline } from 'synjs'
+import { useCookie, useLocalStorage, useMediaQuery, useOnline } from 'synreact'
 
 // These render on the server too: there they give the first value, and the real one comes after the page loads.
 export default function Settings() {

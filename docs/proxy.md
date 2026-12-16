@@ -6,10 +6,10 @@ a server for it to run on.
 
 ## `proxy.ts`
 
-Beside `app/`. It runs on the server, in `dev` and in a build from `synjs build`, before the page.
+Beside `app/`. It runs on the server, in `dev` and in a build from `synreact build`, before the page.
 
 ```ts title="proxy.ts"
-import { redirect, rewrite, type ProxyContext } from 'synjs'
+import { redirect, rewrite, type ProxyContext } from 'synreact'
 
 // Runs on the server, before the page, for a first load. Moving between pages in the browser skips it.
 export default function proxy({ url, cookies, responseHeaders }: ProxyContext) {

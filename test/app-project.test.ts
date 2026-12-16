@@ -6,7 +6,7 @@ import { addPlatform } from '../src/app-project.ts'
 import { tree } from './helpers/files.ts'
 
 const read = (dir: string, file: string) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))
-const shop = () => tree({ 'package.json': '{"name":"shop","version":"1.2.0","scripts":{"dev":"synjs dev"}}' })
+const shop = () => tree({ 'package.json': '{"name":"shop","version":"1.2.0","scripts":{"dev":"synreact dev"}}' })
 
 test('writes the Tauri project, named and identified from the config', () => {
   const dir = shop()
@@ -33,7 +33,7 @@ test('the package gets the Tauri command Gradle runs, and keeps its own scripts'
   addPlatform(dir, 'android', { app: { id: 'com.example.shop' } })
   const info = read(dir, 'package.json')
   assert.equal(info.scripts.tauri, 'tauri')
-  assert.equal(info.scripts.dev, 'synjs dev')
+  assert.equal(info.scripts.dev, 'synreact dev')
   assert.match(info.devDependencies['@tauri-apps/cli'], /^\^2\./)
 })
 

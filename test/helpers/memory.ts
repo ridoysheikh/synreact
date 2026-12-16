@@ -73,8 +73,8 @@ async function developing(origin: string, idle: number) {
     const curve: number[] = []
     const edits = Number(process.env.EDITS ?? 20)
     for (let i = 1; i <= edits; i++) {
-      fs.writeFileSync(page, original.replace('SynJS home', `SynJS edit ${i}`))
-      if (!(await until(async () => (await home.run(heading)) === `SynJS edit ${i}`, 20000))) missed++
+      fs.writeFileSync(page, original.replace('SynReact home', `SynReact edit ${i}`))
+      if (!(await until(async () => (await home.run(heading)) === `SynReact edit ${i}`, 20000))) missed++
       await (await fetch(`${origin}/`)).text()
       if (i % 100 === 0) curve.push(memory())
     }

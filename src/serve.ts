@@ -36,7 +36,7 @@ const aborted = (signal: AbortSignal) =>
 
 export const within = <T>(ms: number, work: Promise<T>) => Promise.race([work, aborted(AbortSignal.timeout(ms))])
 
-export const loadTimeout = () => Number(process.env.SYNJS_LOAD_TIMEOUT ?? 10_000)
+export const loadTimeout = () => Number(process.env.SYNREACT_LOAD_TIMEOUT ?? 10_000)
 
 // A failure, or a `load` that never answers, becomes a shell.
 export async function renderWithin(
@@ -63,7 +63,7 @@ export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, 
 
 export const needsOrigin = (address: string) =>
   `load() fetches "${address}", which only the browser can resolve. ` +
-  'To render such pages on the server, set apiBase in synjs.config.ts to a full URL.'
+  'To render such pages on the server, set apiBase in synreact.config.ts to a full URL.'
 
 // Said once: the one setting mends every page.
 let toldOfOrigin = false

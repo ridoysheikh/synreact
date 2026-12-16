@@ -18,7 +18,7 @@ let chrome: Awaited<ReturnType<typeof startChrome>>
 before(async () => {
   fs.writeFileSync(
     proxyFile,
-    `import { redirect, rewrite, type ProxyContext } from 'synjs'
+    `import { redirect, rewrite, type ProxyContext } from 'synreact'
 
 export default function proxy({ url, cookies, responseHeaders }: ProxyContext) {
   responseHeaders.set('x-proxy', 'ran')
@@ -105,7 +105,7 @@ test('a rewritten page hydrates as the server rendered it', async () => {
 })
 
 test('an export refuses to drop proxy.ts unless told to', async () => {
-  const config = path.join(project, 'synjs.config.ts')
+  const config = path.join(project, 'synreact.config.ts')
   const kept = fs.readFileSync(config, 'utf8')
   fs.writeFileSync(config, "export default { apiBase: 'https://api.example.test' }\n")
   try {

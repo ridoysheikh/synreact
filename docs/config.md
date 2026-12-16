@@ -1,9 +1,9 @@
 # Config
 
-`synjs.config.ts` beside `app/`. Every field is optional, and so is the file.
+`synreact.config.ts` beside `app/`. Every field is optional, and so is the file.
 
-```ts title="synjs.config.ts"
-import { defineConfig } from 'synjs/config'
+```ts title="synreact.config.ts"
+import { defineConfig } from 'synreact/config'
 
 export default defineConfig({
   // Needed for apps, see Apps. The id is a domain that is yours, written backwards.
@@ -18,7 +18,7 @@ export default defineConfig({
 
 | Field | Meaning |
 |---|---|
-| `app.id`, `app.name` | The app's id, and its name on the device, used when `synjs add` makes the app. See [Apps](apps.md) |
+| `app.id`, `app.name` | The app's id, and its name on the device, used when `synreact add` makes the app. See [Apps](apps.md) |
 | `app.entry` | The page an app opens on, when `/` is not one of its pages |
 | `apiBase` | The address `fetch('/path')` in `load` goes to. The browser asks the same address |
 | `images.remoteHosts` | Hosts whose pictures may be resized. By host name: any port, and plain http |
@@ -32,5 +32,5 @@ export default defineConfig({
 | `app/**/page.tsx` | Pages |
 | `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `loader.tsx` | See [Routing](routing.md) |
 | `proxy.ts` | See [Proxy](proxy.md) |
-| `public/` | Files served as they are. `index.html` and `_synjs` are reserved, and so are `404.html` and `_shell.html` in a static build |
+| `public/` | Files served as they are. `index.html` and `_synreact` are reserved, and so are `404.html` and `_shell.html` in a static build |
 | `postcss.config.json` | PostCSS plugins, such as Tailwind |

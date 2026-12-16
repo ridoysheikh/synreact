@@ -11,5 +11,5 @@ export function loadServer(dir: string) {
   const run = vm.compileFunction(fs.readFileSync(file, 'utf8'), names, { filename: file })
   const module = { exports: {} }
   run(createRequire(file), module, module.exports, file, dir)
-  return (globalThis as unknown as { __synjs: ServerBundle }).__synjs
+  return (globalThis as unknown as { __synreact: ServerBundle }).__synreact
 }

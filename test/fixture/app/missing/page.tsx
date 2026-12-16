@@ -1,4 +1,4 @@
-import { notFound } from 'synjs'
+import { notFound } from 'synreact'
 
 export async function load() {
   notFound()

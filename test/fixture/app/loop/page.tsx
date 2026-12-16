@@ -1,4 +1,4 @@
-import { redirect } from 'synjs'
+import { redirect } from 'synreact'
 
 export async function load() {
   redirect('/loop')

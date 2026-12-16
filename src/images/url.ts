@@ -51,10 +51,10 @@ export function candidates(own?: number): { size: Size; width: number }[] {
 
 // What the build was told, the same in the server and browser bundles.
 export const builtSettings = (): ImageSettings => ({
-  mode: process.env.SYNJS_IMAGE_MODE === 'static' ? 'static' : 'server',
-  hosts: JSON.parse(process.env.SYNJS_IMAGE_HOSTS || '[]'),
-  files: JSON.parse(process.env.SYNJS_IMAGES || '{}'),
-  quality: Number(process.env.SYNJS_IMAGE_QUALITY) || undefined,
+  mode: process.env.SYNREACT_IMAGE_MODE === 'static' ? 'static' : 'server',
+  hosts: JSON.parse(process.env.SYNREACT_IMAGE_HOSTS || '[]'),
+  files: JSON.parse(process.env.SYNREACT_IMAGES || '{}'),
+  quality: Number(process.env.SYNREACT_IMAGE_QUALITY) || undefined,
 })
 
 const warned = new Set<string>()
@@ -71,7 +71,7 @@ function variants(src: string, own: number | undefined, { mode, hosts, files }: 
     if (hosts.includes(host)) return { own, at: asked }
     if (process.env.NODE_ENV !== 'production' && !warned.has(host)) {
       warned.add(host)
-      console.warn(`Images from ${host} are not resized. Add it to images.remoteHosts in synjs.config.ts.`)
+      console.warn(`Images from ${host} are not resized. Add it to images.remoteHosts in synreact.config.ts.`)
     }
     return
   }

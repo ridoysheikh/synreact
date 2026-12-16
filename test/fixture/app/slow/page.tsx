@@ -1,4 +1,4 @@
-import type { LoadContext, PageProps } from 'synjs'
+import type { LoadContext, PageProps } from 'synreact'
 
 export async function load({ signal }: LoadContext) {
   signal.addEventListener('abort', () => Object.assign(window, { slowAborted: true }))

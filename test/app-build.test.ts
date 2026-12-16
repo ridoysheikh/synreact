@@ -77,7 +77,7 @@ test('the dev commands run the Tauri dev mode against the dev server that is alr
   assert.deepEqual(tauriDevCommands(tree([]), 'windows', 'http://localhost:3000'), [['dev', '--config', config]])
 })
 
-test('a stopped synjs stops the Tauri CLI it started, whichever signal it got', async () => {
+test('a stopped synreact stops the Tauri CLI it started, whichever signal it got', async () => {
   const alive = (pid: number) => {
     try {
       return process.kill(pid, 0)

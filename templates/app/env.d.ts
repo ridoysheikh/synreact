@@ -1,1 +1,1 @@
-/// <reference types="synjs/env" />
+/// <reference types="synreact/env" />

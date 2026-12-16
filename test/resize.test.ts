@@ -8,7 +8,7 @@ import sharp from 'sharp'
 import { diskCache, imageHandler, queue } from '../src/images/resize.ts'
 import { startServer } from '../src/server.ts'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-resize-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-resize-'))
 const root = path.join(dir, 'site')
 const cacheDir = path.join(dir, 'cache')
 const png = (width: number, colour = '#c33') =>
@@ -24,8 +24,8 @@ before(async () => {
   fs.writeFileSync(path.join(dir, 'secret.png'), await png(100))
   fs.writeFileSync(path.join(root, 'a photo.png'), await png(600))
   fs.writeFileSync(path.join(root, 'notes.txt'), 'private')
-  fs.mkdirSync(path.join(root, '_synjs'))
-  fs.writeFileSync(path.join(root, '_synjs/built.1a2b.png'), await png(300))
+  fs.mkdirSync(path.join(root, '_synreact'))
+  fs.writeFileSync(path.join(root, '_synreact/built.1a2b.png'), await png(300))
   const frame = (colour: string) => png(64, colour)
   const frames = [await frame('#f00'), await frame('#0f0'), await frame('#00f')]
   fs.writeFileSync(path.join(root, 'anim.webp'), await sharp(frames, { join: { animated: true } }).webp({ loop: 0, delay: [100, 100, 100] }).toBuffer())
@@ -50,7 +50,7 @@ after(() => {
 })
 
 const get = (url: string, w: string | number = 256) =>
-  fetch(`http://localhost:${server.port}/_synjs/image?url=${encodeURIComponent(url)}&w=${w}`)
+  fetch(`http://localhost:${server.port}/_synreact/image?url=${encodeURIComponent(url)}&w=${w}`)
 const widthOf = async (response: Response) => (await sharp(Buffer.from(await response.arrayBuffer())).metadata()).width
 
 test('resizes a local image to WebP, never larger than it is', async () => {
@@ -112,7 +112,7 @@ test('drops the oldest when the cache is full', async () => {
   const other = await startServer({ dir: root, image: handle })
   fs.writeFileSync(path.join(root, 'b.png'), await png(2000, '#3c3'))
   for (const w of [96, 256, 384, 640, 828])
-    await fetch(`http://localhost:${other.port}/_synjs/image?url=%2Fb.png&w=${w}`).then((r) => r.arrayBuffer())
+    await fetch(`http://localhost:${other.port}/_synreact/image?url=%2Fb.png&w=${w}`).then((r) => r.arrayBuffer())
   other.close()
   const bytes = fs.readdirSync(small).reduce((sum, f) => sum + fs.statSync(path.join(small, f)).size, 0)
   assert.ok(bytes <= 300, `${bytes} bytes kept`)
@@ -138,20 +138,20 @@ test('lets a browser ask again, and a changed image is never taken from a copy',
   const tag = first.headers.get('etag')!
   assert.ok(tag)
   assert.equal(first.headers.get('cache-control'), 'no-cache')
-  const again = await fetch(`http://localhost:${server.port}/_synjs/image?url=%2Fa%20photo.png&w=256`, { headers: { 'if-none-match': tag } })
+  const again = await fetch(`http://localhost:${server.port}/_synreact/image?url=%2Fa%20photo.png&w=256`, { headers: { 'if-none-match': tag } })
   assert.equal(again.status, 304)
   fs.writeFileSync(path.join(root, 'a photo.png'), await png(90))
-  const changed = await fetch(`http://localhost:${server.port}/_synjs/image?url=%2Fa%20photo.png&w=256`, { headers: { 'if-none-match': tag } })
+  const changed = await fetch(`http://localhost:${server.port}/_synreact/image?url=%2Fa%20photo.png&w=256`, { headers: { 'if-none-match': tag } })
   assert.equal(changed.status, 200)
   assert.notEqual(changed.headers.get('etag'), tag)
   // A name under the public path changes with its content.
-  assert.match((await get('/_synjs/built.1a2b.png')).headers.get('cache-control')!, /immutable/)
+  assert.match((await get('/_synreact/built.1a2b.png')).headers.get('cache-control')!, /immutable/)
 })
 
 test('an image it cannot resize is left to the browser as it is', async () => {
   const small = await startServer({ dir: root, image: imageHandler({ roots: [root], hosts: [], cacheDir: path.join(dir, 'limit-cache'), maxPixels: 100 }) })
   const ask = (url: string) =>
-    fetch(`http://localhost:${small.port}/_synjs/image?url=${encodeURIComponent(url)}&w=96`, { redirect: 'manual' })
+    fetch(`http://localhost:${small.port}/_synreact/image?url=${encodeURIComponent(url)}&w=96`, { redirect: 'manual' })
   try {
     const big = await ask('/a photo.png')
     assert.equal(big.status, 307)

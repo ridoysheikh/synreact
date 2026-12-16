@@ -13,7 +13,7 @@ let server: ChildProcess
 let origin: string
 
 before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-docs-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-docs-'))
   fs.cpSync(await buildSite(docs, { server: true }), dir, { recursive: true })
   let log = ''
   server = spawn(process.execPath, ['index.js'], { cwd: dir, env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' } })

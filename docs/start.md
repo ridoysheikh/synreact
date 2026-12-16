@@ -1,10 +1,10 @@
 # Start
 
 ```sh
-npx synjs create my-app
+npx synreact create my-app
 ```
 
-makes a folder with a working app. Then `npm install` and `npx synjs dev`.
+makes a folder with a working app. Then `npm install` and `npx synreact dev`.
 
 ## What is in it
 
@@ -20,7 +20,7 @@ my-app/
     gallery/           pictures with Image
   public/              files served as they are
   proxy.ts             optional, see Proxy
-  synjs.config.ts      optional, see Config
+  synreact.config.ts      optional, see Config
   env.d.ts             types for images and CSS
   package.json, tsconfig.json, .gitignore, README.md
 ```
@@ -30,7 +30,7 @@ The layout wraps all pages below it:
 
 ```tsx title="app/layout.tsx"
 import type { ReactNode } from 'react'
-import { Link } from 'synjs'
+import { Link } from 'synreact'
 import './globals.css'
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -59,7 +59,7 @@ a CSS file with `@import 'tailwindcss';`.
 
 ## Dev
 
-`synjs dev` compiles a page when it is first visited, so a big app starts fast
+`synreact dev` compiles a page when it is first visited, so a big app starts fast
 and stays small in memory. A mistake in a file shows over the page, with the
 file and line, and goes away when you fix it. It covers every page until then,
 as the build is the same for all of them. Escape puts it away.
@@ -68,5 +68,5 @@ as the build is the same for all of them. Escape puts it away.
 
 `useRouter`, `usePathname`, `useParams`, `useSearchParams`, `useMounted`,
 `ClientOnly` and `platform` (`'web'`, `'android'`, `'ios'` or `'windows'`) come
-from `'synjs'`. Code that needs the browser belongs in an effect, or inside
+from `'synreact'`. Code that needs the browser belongs in an effect, or inside
 `ClientOnly`, as the page may first render on the server.

@@ -1,4 +1,4 @@
-import type { LoadContext, PageProps } from 'synjs'
+import type { LoadContext, PageProps } from 'synreact'
 
 // No leading slash, so apiBase is not added, and only the browser can resolve it.
 export async function load({ fetch }: LoadContext) {

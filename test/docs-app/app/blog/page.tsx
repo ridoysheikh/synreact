@@ -1,4 +1,4 @@
-import { Head } from 'synjs'
+import { Head } from 'synreact'
 
 export default function Blog() {
   return (

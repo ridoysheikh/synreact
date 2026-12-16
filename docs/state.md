@@ -5,7 +5,7 @@ being none. These hooks do, and give the same first value on the server and in t
 hydrates without a mismatch. The real value follows once the page has loaded.
 
 ```tsx title="app/settings/page.tsx"
-import { useCookie, useLocalStorage, useMediaQuery, useOnline } from 'synjs'
+import { useCookie, useLocalStorage, useMediaQuery, useOnline } from 'synreact'
 
 // These render on the server too: there they give the first value, and the real one comes after the page loads.
 export default function Settings() {
@@ -41,7 +41,7 @@ goes into the page, and the browser starts from it. `persist` keeps it between v
 (about 4 KB, and the server sees it), or in `'local'` or `'session'` storage.
 
 ```tsx title="app/basket/page.tsx"
-import { createStore } from 'synjs'
+import { createStore } from 'synreact'
 
 // On a server the state belongs to the request, and the page hands it to the browser.
 // `persist` keeps it between visits: in a cookie, so that the server knows it too.

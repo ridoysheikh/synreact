@@ -17,11 +17,11 @@ let chrome: Awaited<ReturnType<typeof startChrome>>
 before(async () => {
   const out = await buildSite(project, { server: true })
   // A folder with no node_modules: the build must carry all it needs.
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-server-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-server-'))
   fs.cpSync(out, dir, { recursive: true })
   server = spawn(process.execPath, ['index.js'], {
     cwd: dir,
-    env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1', SYNJS_LOAD_TIMEOUT: '1000' },
+    env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1', SYNREACT_LOAD_TIMEOUT: '1000' },
   })
   for (const stream of [server.stdout!, server.stderr!]) stream.on('data', (d) => (log += d))
   await until(() => /http:\/\/\S+:\d+/.test(log) || server.exitCode !== null)
@@ -45,19 +45,19 @@ test('renders the page, its title and its data', async () => {
   const product = await get('/products/7')
   assert.equal(product.status, 200)
   assert.match(product.body, /PRODUCT_PAGE (<!-- -->)?7/)
-  assert.match(product.body, /<title data-synjs>Product 7<\/title>/)
+  assert.match(product.body, /<title data-synreact>Product 7<\/title>/)
   const page = await get('/server')
   assert.match(page.body, /Server: (<!-- -->)?server data/)
-  assert.match(page.body, /id="synjs-data">\{"path":"\/server","search":"","data":"server data"\}<\/script>/)
+  assert.match(page.body, /id="synreact-data">\{"path":"\/server","search":"","data":"server data"\}<\/script>/)
 })
 
 test('the head is merged from layouts, the page and its components', async () => {
   const home = (await get('/seo')).body
-  assert.match(home, /<title data-synjs>Seo Shop<\/title>/)
+  assert.match(home, /<title data-synreact>Seo Shop<\/title>/)
   assert.match(home, /name="description" content="From the layout"/)
   assert.match(home, /name="keywords" content="from,component"/)
   const child = (await get('/seo/child')).body
-  assert.match(child, /<title data-synjs>Child \| Seo Shop<\/title>/)
+  assert.match(child, /<title data-synreact>Child \| Seo Shop<\/title>/)
   assert.match(child, /name="description" content="From the page"/)
   assert.match(child, /property="og:site_name" content="Seo Shop"/)
   const browser = await chrome.open(`${origin}/seo`)
@@ -117,11 +117,11 @@ test('headers come from layouts and pages, and the proxy comes last', async () =
 })
 
 test('a page the browser renders starts with the loader, and a rendered page has none', async () => {
-  assert.match((await get('/relative')).body, /<div id="root"><\/div><div id="synjs-loader"><p id="boot">Starting<\/p><\/div>/)
-  assert.doesNotMatch((await get('/server')).body, /synjs-loader/)
+  assert.match((await get('/relative')).body, /<div id="root"><\/div><div id="synreact-loader"><p id="boot">Starting<\/p><\/div>/)
+  assert.doesNotMatch((await get('/server')).body, /synreact-loader/)
   const browser = await chrome.open(`${origin}/relative`)
   await see(browser, text('h1'), 'Relative: a real file\n')
-  assert.equal(await browser.run('document.getElementById("synjs-loader") === null'), true)
+  assert.equal(await browser.run('document.getElementById("synreact-loader") === null'), true)
   assert.deepEqual(browser.errors, [])
   await browser.close()
 })
@@ -224,7 +224,7 @@ test('serves files with their types and caching, and only reads', async () => {
   const script = await get(home.body.match(/<script src="([^"]+)"/)![1]!)
   assert.equal(script.headers.get('content-type'), 'text/javascript')
   assert.match(script.headers.get('cache-control')!, /immutable/)
-  assert.equal((await get('/_synjs/gone.js')).status, 404)
+  assert.equal((await get('/_synreact/gone.js')).status, 404)
   assert.equal((await get('/', { method: 'POST' })).status, 405)
   assert.equal((await get('/', { method: 'HEAD' })).status, 200)
 })

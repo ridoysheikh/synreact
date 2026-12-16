@@ -1,4 +1,4 @@
-import type { PageProps } from 'synjs'
+import type { PageProps } from 'synreact'
 
 export const load = () => '</script><script>window.pwned = 1</script><!--'
 

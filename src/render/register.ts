@@ -27,7 +27,7 @@ function withCookies<T extends { headers?: Headers }>(request: Headers | undefin
 
 // The server bundle cannot export, so it registers on the global.
 export function register(app: AppManifest, compiled: string[] = []) {
-  const apiBase = process.env.SYNJS_API_BASE
+  const apiBase = process.env.SYNREACT_API_BASE
   const render = (url: URL, signal: AbortSignal, headers?: Headers, cache?: Map<string, Cached>) =>
     withCookies(headers, () => renderPage(app, url, { apiBase, signal, headers, cache }))
   // Dev asks, so as to build the page a rewrite leads to.
@@ -38,7 +38,7 @@ export function register(app: AppManifest, compiled: string[] = []) {
     serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings(), loader: await loader() })
   // The loader as plain HTML, for the page a browser renders.
   const loader = async () => (app.loader ? renderToStaticMarkup(createElement((await app.loader()).default)) : '')
-  Object.assign(globalThis, { __synjs: { render, target, listen, loader, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
+  Object.assign(globalThis, { __synreact: { render, target, listen, loader, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.

@@ -49,7 +49,7 @@ test('a missing asset is a 404, even when a route would match it', async () => {
   const root = tree({ 'index.html': 'app', '404.html': 'missing' })
   const other = await startServer({ dir: root, patterns: ['/[[...slug]]'] })
   try {
-    const response = await fetch(`http://localhost:${other.port}/_synjs/gone.js`)
+    const response = await fetch(`http://localhost:${other.port}/_synreact/gone.js`)
     assert.deepEqual([response.status, await response.text()], [404, 'missing'])
   } finally {
     other.close()

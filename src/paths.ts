@@ -1,1 +1,1 @@
-export const publicPath = '/_synjs/'
+export const publicPath = '/_synreact/'

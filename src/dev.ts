@@ -43,7 +43,7 @@ function latest<T>(file: string, read: () => T) {
 
 export async function startDev(projectDir: string, port = 0, platform: Platform = 'web') {
   const rootDir = findRoot(projectDir)
-  const devDir = path.join(projectDir, '.synjs/dev')
+  const devDir = path.join(projectDir, '.synreact/dev')
   const outDir = path.join(devDir, publicPath)
   const serverDir = path.join(devDir, 'server')
   const entryDir = path.dirname(path.join(projectDir, entryFile(true)))

@@ -7,7 +7,7 @@ type Loader = { resourcePath: string; resourceFragment?: string; async(): (error
 export default function image(this: Loader) {
   const done = this.async()
   const name = path.basename(this.resourcePath) + (this.resourceFragment ?? '')
-  const file = JSON.stringify(`./${name}?synjs-asset`)
+  const file = JSON.stringify(`./${name}?synreact-asset`)
   const exported = (more: string) => done(null, `import src from ${file}\nexport default { src${more} }\n`)
   sharp(this.resourcePath, { limitInputPixels: false })
     .metadata()

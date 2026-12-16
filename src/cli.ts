@@ -12,13 +12,13 @@ import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
 import { startServer } from './server.ts'
 
-const usage = `Usage: synjs create <folder>
-       synjs add android|ios|windows [folder]
-       synjs dev [--port 3000] [--app android|ios|windows] [folder]
-       synjs build [folder]
-       synjs export [--target web|android|ios|windows [--release]] [folder]
-       synjs start [--port 3000] [folder]
-       synjs preview [--port 4000] [folder]`
+const usage = `Usage: synreact create <folder>
+       synreact add android|ios|windows [folder]
+       synreact dev [--port 3000] [--app android|ios|windows] [folder]
+       synreact build [folder]
+       synreact export [--target web|android|ios|windows [--release]] [folder]
+       synreact start [--port 3000] [folder]
+       synreact preview [--port 4000] [folder]`
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { app: { type: 'string' }, target: { type: 'string' }, release: { type: 'boolean' }, port: { type: 'string' } },
@@ -45,7 +45,7 @@ function target(): Target {
 
 async function start() {
   const server = path.join(project, 'dist/server/index.js')
-  if (!fs.existsSync(server)) throw new Error('No server build. Run `synjs build` first.')
+  if (!fs.existsSync(server)) throw new Error('No server build. Run `synreact build` first.')
   if (values.port) process.env.PORT = values.port
   await import(pathToFileURL(server).href)
 }
@@ -64,23 +64,23 @@ try {
     const env = wrap ? checkApp(project, goal.app) : {}
     console.log(`Built ${await buildSite(project, goal)}`)
     if (wrap) await buildApp(project, goal.app, values.release ?? false, env)
-    else if ('app' in goal) console.log(`No src-tauri folder, so no app. Run \`synjs add ${goal.app}\` to make one.`)
+    else if ('app' in goal) console.log(`No src-tauri folder, so no app. Run \`synreact add ${goal.app}\` to make one.`)
     process.exit(0)
   } else if (command === 'add') {
     if (!isApp(platform)) throw new Error(usage)
     addPlatform(project, platform, await loadConfig(project))
-    console.log(`Added ${platform}. Next: npm install && npx synjs export --target ${platform}`)
+    console.log(`Added ${platform}. Next: npm install && npx synreact export --target ${platform}`)
   } else if (command === 'create') {
     if (rest.length < 1) throw new Error(usage)
     createApp(project)
     const next = folder === '.' ? '' : `cd ${folder} && `
-    console.log(`Created ${project}\nNext: ${next}npm install && npx synjs dev`)
+    console.log(`Created ${project}\nNext: ${next}npm install && npx synreact dev`)
   } else if (command === 'dev') {
     const { app } = values
     if (values.release || values.target !== undefined) throw new Error('--release and --target are for export')
     if (app !== undefined && !isApp(app)) throw new Error(usage)
     // The Tauri dev mode shows the dev server, and runs until it is stopped.
-    if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synjs add ${app}\` first.`)
+    if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synreact add ${app}\` first.`)
     const env = app === undefined ? {} : checkApp(project, app)
     const dev = await startDev(project, Number(values.port ?? 3000), app)
     const url = `http://localhost:${dev.port}`

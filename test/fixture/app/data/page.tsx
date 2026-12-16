@@ -1,4 +1,4 @@
-import type { LoadContext, PageProps } from 'synjs'
+import type { LoadContext, PageProps } from 'synreact'
 
 export const render = 'browser'
 

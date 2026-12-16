@@ -1,4 +1,4 @@
-import type { HeadersContext } from 'synjs'
+import type { HeadersContext } from 'synreact'
 
 // A function gets what the page loaded. A host cannot run it, so an export leaves it out.
 export const headers = ({ params }: HeadersContext) => ({ 'x-page': params.id ?? 'dashboard' })

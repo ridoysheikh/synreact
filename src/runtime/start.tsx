@@ -17,9 +17,9 @@ async function mount(mounted: Mounted) {
 
 export function start(app: AppManifest) {
   // The dev server runs the entry again when routes change.
-  const page = window as { synjs?: Mounted }
-  if (page.synjs) {
-    page.synjs.app = app
-    page.synjs.root?.render(<Router app={app} />)
-  } else void mount((page.synjs = { app }))
+  const page = window as { synreact?: Mounted }
+  if (page.synreact) {
+    page.synreact.app = app
+    page.synreact.root?.render(<Router app={app} />)
+  } else void mount((page.synreact = { app }))
 }

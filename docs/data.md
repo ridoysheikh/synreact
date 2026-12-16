@@ -3,7 +3,7 @@
 A page can export three helpers beside its component.
 
 ```tsx title="app/products/[id]/page.tsx"
-import { notFound, type LoadContext, type PageProps } from 'synjs'
+import { notFound, type LoadContext, type PageProps } from 'synreact'
 
 type Product = { id: string; name: string }
 
@@ -50,7 +50,7 @@ A layout's `load` is the place to guard a part of the app, as it runs for a firs
 each move in the browser:
 
 ```tsx title="app/members/layout.tsx"
-import { redirect, type LoadContext } from 'synjs'
+import { redirect, type LoadContext } from 'synreact'
 import type { ReactNode } from 'react'
 
 type Member = { name: string }
@@ -77,7 +77,7 @@ export default function Members({ children, data }: { children: ReactNode; data:
 `export const render = 'static' | 'server' | 'browser'` says where a page is rendered.
 The line has to be written exactly so, as it is read from the file.
 
-| Mode | Standalone (`synjs build`) | Export (`synjs export`) |
+| Mode | Standalone (`synreact build`) | Export (`synreact export`) |
 |---|---|---|
 | `static` | rendered once, kept in memory | rendered at build time, with its `load` data |
 | `server` | rendered on each request | left to the browser |
@@ -90,12 +90,12 @@ The line has to be written exactly so, as it is read from the file.
 - A `static` page whose `load` cannot run at build time stops the export. For example, it fetches a
   path and `apiBase` is not a full URL. Make the page `server` or `browser`, or set `apiBase`.
 - `static` data is as old as the build. Use `server` or `browser` for data that changes.
-- `synjs export` lists each route and its mode, and shows which `server` pages became `browser`.
+- `synreact export` lists each route and its mode, and shows which `server` pages became `browser`.
 
 A page that uses `window` when it renders must be `browser`:
 
 ```tsx title="app/shop/page.tsx"
-import type { LoadContext, PageProps } from 'synjs'
+import type { LoadContext, PageProps } from 'synreact'
 
 // Needs the browser, so the server leaves this page to it.
 export const render = 'browser'
@@ -151,7 +151,7 @@ Any component can add to the head, for what only it knows. `<Head />` takes the 
 and `useMeta(meta)` is the hook. They are read in the order of rendering, so the deepest wins:
 
 ```tsx title="app/blog/page.tsx"
-import { Head } from 'synjs'
+import { Head } from 'synreact'
 
 export default function Blog() {
   return (

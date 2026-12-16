@@ -22,7 +22,7 @@ export type Config = {
 export const defineConfig = (config: Config) => config
 
 export async function loadConfig(projectDir: string): Promise<Config> {
-  const file = path.join(projectDir, 'synjs.config.ts')
+  const file = path.join(projectDir, 'synreact.config.ts')
   if (!fs.existsSync(file)) return {}
   // The time is in the address, so that a changed file is read again.
   return (await import(`${pathToFileURL(file).href}?${fs.statSync(file).mtimeMs}`)).default

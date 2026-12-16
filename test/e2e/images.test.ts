@@ -40,7 +40,7 @@ test('an imported image comes with its size, and CSS still takes its address', a
 
 test('a server build resizes, wherever its folder is taken', async () => {
   const built = await buildSite(project, { server: true })
-  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-away-'))
+  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-away-'))
   fs.cpSync(built, away, { recursive: true })
   const server = spawn(process.execPath, ['index.js'], { cwd: away, env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' } })
   let log = ''
@@ -48,7 +48,7 @@ test('a server build resizes, wherever its folder is taken', async () => {
   try {
     await until(() => /http:\/\/\S+:\d+/.test(log) || server.exitCode !== null)
     assert.equal(server.exitCode, null, log)
-    await shows(`${log.match(/http:\/\/\S+:\d+/)![0]}/pictures`, /\/_synjs\/image\?url=/)
+    await shows(`${log.match(/http:\/\/\S+:\d+/)![0]}/pictures`, /\/_synreact\/image\?url=/)
   } finally {
     server.kill()
     fs.rmSync(away, { recursive: true, force: true })
@@ -56,10 +56,10 @@ test('a server build resizes, wherever its folder is taken', async () => {
 })
 
 test('the dev server resizes too', async () => {
-  fs.rmSync(path.join(project, '.synjs/dev'), { recursive: true, force: true })
+  fs.rmSync(path.join(project, '.synreact/dev'), { recursive: true, force: true })
   const dev = await startDev(project)
   try {
-    await shows(`http://localhost:${dev.port}/pictures`, /\/_synjs\/image\?url=/)
+    await shows(`http://localhost:${dev.port}/pictures`, /\/_synreact\/image\?url=/)
   } finally {
     await dev.close()
   }
@@ -67,14 +67,14 @@ test('the dev server resizes too', async () => {
 
 test('a static build has every size ready, and asks no server', async () => {
   const out = await buildSite(project, { static: true })
-  const addresses = fs.readFileSync(path.join(out, 'pictures.html'), 'utf8').match(/\/_synjs\/img\/[^\s"]+\.webp/g)!
+  const addresses = fs.readFileSync(path.join(out, 'pictures.html'), 'utf8').match(/\/_synreact\/img\/[^\s"]+\.webp/g)!
   assert.ok(addresses.length > 5)
   for (const address of addresses) assert.ok(fs.existsSync(path.join(out, decodeURIComponent(address))), address)
   // A public/ image is named by its content, so that a changed one is not served from a cache.
   assert.ok(addresses.some((a) => /\/img\/\w+\/[0-9a-f]{8}\/hero%20image\.jpg\.webp$/.test(a)))
   const site = await serveAll(out)
   try {
-    await shows(`${site.origin}/pictures`, /\/_synjs\/img\//)
+    await shows(`${site.origin}/pictures`, /\/_synreact\/img\//)
   } finally {
     site.close()
   }
@@ -82,7 +82,7 @@ test('a static build has every size ready, and asks no server', async () => {
 
 test('a server build with no image starts without sharp', async () => {
   const plain = path.join(project, '../zz-plain')
-  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-plain-'))
+  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-plain-'))
   let server: ReturnType<typeof spawn> | undefined
   try {
     fs.mkdirSync(path.join(plain, 'app'), { recursive: true })
@@ -113,7 +113,7 @@ test('imports a build must survive: a sprite, an animation, odd names, a plain a
   await Promise.all(['plain.png', '100%.png', 'x%20y.png'].map(png))
   fs.writeFileSync(
     path.join(odd, 'page.tsx'),
-    `import { Image } from 'synjs'
+    `import { Image } from 'synreact'
 import anim from './anim.webp'
 import percent from './100%.png'
 import sprite from './sprite.svg'
@@ -138,9 +138,9 @@ export default function Odd() {
     const html = fs.readFileSync(path.join(out, 'odd.html'), 'utf8')
     const tag = (id: string) => html.match(new RegExp(`<img[^>]*id="${id}"[^>]*>`))![0]
     // An animation is served as it is: resizing would keep one frame.
-    assert.ok(!/srcSet/.test(tag('anim')) && /src="\/_synjs\/anim\.\w+\.webp"/.test(tag('anim')))
-    assert.ok(/src="\/_synjs\/plain\.\w+\.png"/.test(tag('plain')))
-    assert.ok(/src="\/_synjs\//.test(tag('sprite')))
+    assert.ok(!/srcSet/.test(tag('anim')) && /src="\/_synreact\/anim\.\w+\.webp"/.test(tag('anim')))
+    assert.ok(/src="\/_synreact\/plain\.\w+\.png"/.test(tag('plain')))
+    assert.ok(/src="\/_synreact\//.test(tag('sprite')))
   } finally {
     fs.rmSync(odd, { recursive: true, force: true })
   }
@@ -152,7 +152,7 @@ test('a build leaves out a public image it cannot read, and says so', async () =
   try {
     const out = await buildSite(project, { static: true })
     assert.ok(fs.existsSync(path.join(out, 'zz-pointer.png')))
-    assert.ok(!fs.existsSync(path.join(out, '_synjs/img/640/zz-pointer.png.webp')))
+    assert.ok(!fs.existsSync(path.join(out, '_synreact/img/640/zz-pointer.png.webp')))
   } finally {
     fs.rmSync(broken, { force: true })
   }

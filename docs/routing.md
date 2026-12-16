@@ -64,7 +64,7 @@ export default function Loading() {
 Shown while the next page's `load` is running.
 
 ```tsx title="app/error.tsx"
-import type { ErrorProps } from 'synjs'
+import type { ErrorProps } from 'synreact'
 
 export default function ErrorPage({ error, retry }: ErrorProps) {
   return (

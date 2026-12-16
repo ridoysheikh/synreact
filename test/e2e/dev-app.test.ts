@@ -6,12 +6,12 @@ import { startDev } from '../../src/dev.ts'
 
 // A project of its own, inside the repository where node_modules is found. Dev servers of
 // one project share a cache on disk, so this one must not be the project another test uses.
-const project = path.resolve(import.meta.dirname, '../../.synjs/dev-app-project')
+const project = path.resolve(import.meta.dirname, '../../.synreact/dev-app-project')
 
 before(() => {
   fs.rmSync(project, { recursive: true, force: true })
   fs.mkdirSync(path.join(project, 'app'), { recursive: true })
-  fs.writeFileSync(path.join(project, 'app/page.tsx'), "import { platform } from 'synjs'\n\nexport default () => <h1>on {platform}</h1>\n")
+  fs.writeFileSync(path.join(project, 'app/page.tsx'), "import { platform } from 'synreact'\n\nexport default () => <h1>on {platform}</h1>\n")
 })
 after(() => fs.rmSync(project, { recursive: true, force: true }))
 

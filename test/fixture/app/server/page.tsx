@@ -1,4 +1,4 @@
-import type { LoadContext, PageProps } from 'synjs'
+import type { LoadContext, PageProps } from 'synreact'
 
 export async function load({ search, signal }: LoadContext) {
   if (search.has('fail')) throw new Error('SECRET_DETAIL')

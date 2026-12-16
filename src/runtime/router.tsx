@@ -34,15 +34,15 @@ type RouterState = {
 const Context = createContext<RouterState | null>(null)
 const useRouterState = () => {
   const state = useContext(Context)
-  if (!state) throw new Error('SynJS hooks only work inside a SynJS page or layout')
+  if (!state) throw new Error('SynReact hooks only work inside a SynReact page or layout')
   return state
 }
 
 const newKey = () => Math.random().toString(36).slice(2)
 const samePage = (a: URL, b: URL) => a.pathname === b.pathname && a.search === b.search
-const apiFetch = createFetch(process.env.SYNJS_API_BASE)
-const reloadMark = 'synjs:reloaded'
-const scrollMark = 'synjs:scroll'
+const apiFetch = createFetch(process.env.SYNREACT_API_BASE)
+const reloadMark = 'synreact:reloaded'
+const scrollMark = 'synreact:scroll'
 const maxRedirects = 10
 
 // After a new deploy an open tab asks for code that is gone. Reload once to get the new build.

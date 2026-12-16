@@ -1,4 +1,4 @@
-import { useRouter, useSearchParams, type MetaContext, type PageProps } from 'synjs'
+import { useRouter, useSearchParams, type MetaContext, type PageProps } from 'synreact'
 import styles from './product.module.css'
 
 export const staticParams = () => [{ id: '1' }, { id: '2' }]

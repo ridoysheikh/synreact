@@ -74,7 +74,7 @@ export const tauriDevCommands = (projectDir: string, platform: AppPlatform, url:
 const run = (projectDir: string, args: string[], env: Env) =>
   new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [tauriEntry(projectDir)!, ...args], { cwd: projectDir, env: { ...process.env, ...env }, stdio: 'inherit' })
-    // Told to stop, synjs stops what it started, or the build and the app would go on without it.
+    // Told to stop, synreact stops what it started, or the build and the app would go on without it.
     let stopped = false
     const stop = (signal: NodeJS.Signals) => {
       stopped = true

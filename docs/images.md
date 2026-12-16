@@ -1,7 +1,7 @@
 # Images
 
 ```tsx title="app/gallery/page.tsx"
-import { Image } from 'synjs'
+import { Image } from 'synreact'
 import photo from './photo.png'
 
 export default function Gallery() {
@@ -32,9 +32,9 @@ with `srcset`. The width and height keep the page from jumping while the image l
 
 ## Where the sizes are made
 
-- **Server build and dev:** on request, at `/_synjs/image`, then kept in a cache on disk
+- **Server build and dev:** on request, at `/_synreact/image`, then kept in a cache on disk
   (500 MB). Two at a time at most, and up to 100 more wait, so a rush of visitors does not
-  fill the memory. Past that, the server answers 503. Needs [sharp](https://sharp.pixelplumbing.com), which is installed with SynJS.
+  fill the memory. Past that, the server answers 503. Needs [sharp](https://sharp.pixelplumbing.com), which is installed with SynReact.
 - **Static and app builds:** at build time, for every image in the imports and in `public/`.
   There is nothing to run afterwards. Pictures from other hosts are not resized there.
 

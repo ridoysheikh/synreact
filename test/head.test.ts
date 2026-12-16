@@ -5,11 +5,11 @@ import { headTags, mergeMeta } from '../src/runtime/head.ts'
 test('writes escaped head tags and leaves out what is missing', () => {
   const tags = headTags({ title: 'A <b> & "c"', description: '</script>', image: 'https://x.test/i.png?a=1&b=2' })
   assert.doesNotMatch(tags, /<b>|<\/script>/)
-  assert.match(tags, /<title data-synjs>A &lt;b&gt; &amp; &quot;c&quot;<\/title>/)
-  assert.match(tags, /<meta data-synjs property="og:image" content="https:\/\/x\.test\/i\.png\?a=1&amp;b=2">/)
+  assert.match(tags, /<title data-synreact>A &lt;b&gt; &amp; &quot;c&quot;<\/title>/)
+  assert.match(tags, /<meta data-synreact property="og:image" content="https:\/\/x\.test\/i\.png\?a=1&amp;b=2">/)
   assert.doesNotMatch(tags, /canonical/)
   assert.equal(headTags({}), '')
-  assert.equal(headTags({ canonical: 'https://x.test/' }), '<link data-synjs rel="canonical" href="https://x.test/">')
+  assert.equal(headTags({ canonical: 'https://x.test/' }), '<link data-synreact rel="canonical" href="https://x.test/">')
 })
 
 test('a deeper meta wins, and a title template applies to the titles under it', () => {
@@ -46,7 +46,7 @@ test('writes robots, icons, social tags, languages and structured data', () => {
   assert.match(tags, /name="twitter:card" content="summary_large_image"/)
   assert.match(tags, /name="twitter:site" content="@shop"/)
   assert.match(tags, /rel="alternate" href="https:\/\/x\.test\/de" hreflang="de"/)
-  const script = tags.match(/<script data-synjs type="application\/ld\+json">(.*?)<\/script>/)![1]!
+  const script = tags.match(/<script data-synreact type="application\/ld\+json">(.*?)<\/script>/)![1]!
   assert.deepEqual(JSON.parse(script), { name: '</script><b>' })
   assert.doesNotMatch(script, /</)
 })

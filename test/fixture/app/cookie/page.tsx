@@ -1,4 +1,4 @@
-import { cookies } from 'synjs'
+import { cookies } from 'synreact'
 
 export function load() {
   const visits = Number(cookies().get('visits') ?? 0) + 1

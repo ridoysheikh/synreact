@@ -18,8 +18,8 @@ test('writes a small app, named after its folder', () => {
     assert.ok(files.includes(file), file)
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
   assert.equal(info.name, 'my-app')
-  assert.deepEqual(Object.keys(info.dependencies).sort(), ['react', 'react-dom', 'synjs'])
-  assert.equal(info.scripts.dev, 'synjs dev')
+  assert.deepEqual(Object.keys(info.dependencies).sort(), ['react', 'react-dom', 'synreact'])
+  assert.equal(info.scripts.dev, 'synreact dev')
   assert.match(info.dependencies.react, /^\d/)
 })
 

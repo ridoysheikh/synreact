@@ -7,7 +7,7 @@ test('lists the routes in order, with the fixed headers of those that have any',
   assert.deepEqual(manifest, {
     shell: '/_shell.html',
     notFound: '/404.html',
-    assets: '/_synjs/',
+    assets: '/_synreact/',
     routes: [{ pattern: '/' }, { pattern: '/products/[id]', headers: { 'x-frame-options': 'DENY' } }, { pattern: '/about' }],
   })
 })

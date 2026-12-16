@@ -1,4 +1,4 @@
-import { notFound } from 'synjs'
+import { notFound } from 'synreact'
 
 export default function Hidden() {
   notFound()

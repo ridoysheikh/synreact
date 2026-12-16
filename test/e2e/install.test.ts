@@ -11,11 +11,11 @@ import { until } from '../helpers/chrome.ts'
 
 // The package as npm delivers it: packed, and installed into an app made by `create`.
 // Dependencies come from the npm cache when it has them, else from the registry.
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-install-'))
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-install-'))
 const built = path.join(home, 'package')
 const app = path.join(home, 'app')
 const run = (command: string, args: string[], cwd: string) => execFileSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe' })
-const synjs = (...args: string[]) => run(process.execPath, [path.join(app, 'node_modules/synjs/cli.js'), ...args], app)
+const synreact = (...args: string[]) => run(process.execPath, [path.join(app, 'node_modules/synreact/cli.js'), ...args], app)
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -34,23 +34,23 @@ before(async () => {
   // Not on the registry yet, so the tarball stands in for it.
   const file = path.join(app, 'package.json')
   const info = readJson(file)
-  info.dependencies.synjs = `file:${tarball}`
+  info.dependencies.synreact = `file:${tarball}`
   writeJson(file, info)
   run('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund'], app)
 })
 after(() => fs.rmSync(home, { recursive: true, force: true }))
 
 test('the packed package installs with one copy of React, and has the README and its guide', () => {
-  const dir = path.join(app, 'node_modules/synjs')
+  const dir = path.join(app, 'node_modules/synreact')
   // React is the app's: a peer of the package, found beside it, not inside it.
   assert.deepEqual(Object.keys(readJson(path.join(dir, 'package.json')).peerDependencies).sort(), ['react', 'react-dom'])
   assert.ok(!fs.existsSync(path.join(dir, 'node_modules/react')))
   for (const file of ['README.md', 'docs/start.md']) assert.ok(fs.existsSync(path.join(dir, file)), file)
 })
 
-test('synjs dev from the installed package renders a page and serves the browser code', async () => {
+test('synreact dev from the installed package renders a page and serves the browser code', async () => {
   const port = await freePort()
-  const dev = spawn(process.execPath, [path.join(app, 'node_modules/synjs/cli.js'), 'dev', '--port', String(port)], { cwd: app })
+  const dev = spawn(process.execPath, [path.join(app, 'node_modules/synreact/cli.js'), 'dev', '--port', String(port)], { cwd: app })
   let log = ''
   for (const stream of [dev.stdout!, dev.stderr!]) stream.on('data', (d) => (log += d))
   try {
@@ -60,7 +60,7 @@ test('synjs dev from the installed package renders a page and serves the browser
     let html = ''
     await until(async () => (html = await fetch(`http://localhost:${port}/products/1`).then((r) => r.text(), () => '')).includes('<h1>Tea</h1>'), 30000)
     assert.match(html, /<h1>Tea<\/h1>/)
-    // The browser code imports synjs/overlay and synjs/compile, which must resolve from node_modules, in whichever chunk.
+    // The browser code imports synreact/overlay and synreact/compile, which must resolve from node_modules, in whichever chunk.
     const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]!)
     assert.ok(scripts.length > 0)
     for (const script of scripts) {
@@ -76,11 +76,11 @@ test('synjs dev from the installed package renders a page and serves the browser
 })
 
 test('the installed package builds both ways and starts an app project', () => {
-  synjs('export')
+  synreact('export')
   assert.ok(fs.existsSync(path.join(app, 'dist/static/products/1.html')))
-  synjs('build')
+  synreact('build')
   assert.ok(fs.existsSync(path.join(app, 'dist/server/index.js')))
-  fs.writeFileSync(path.join(app, 'synjs.config.ts'), "import { defineConfig } from 'synjs/config'\nexport default defineConfig({ app: { id: 'com.example.shop' } })\n")
-  synjs('add', 'windows')
+  fs.writeFileSync(path.join(app, 'synreact.config.ts'), "import { defineConfig } from 'synreact/config'\nexport default defineConfig({ app: { id: 'com.example.shop' } })\n")
+  synreact('add', 'windows')
   assert.ok(fs.existsSync(path.join(app, 'src-tauri/tauri.conf.json')))
 })

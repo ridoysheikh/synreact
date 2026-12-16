@@ -17,13 +17,13 @@ export function buildErrors(data: string): string[] | undefined {
 // Longer waits while the server is away, so that a stopped server is not asked every 2 seconds for ever.
 export const retryDelay = (attempt: number) => Math.min(2000 * 2 ** attempt, 30000)
 
-const remove = () => document.getElementById('synjs-overlay')?.remove()
+const remove = () => document.getElementById('synreact-overlay')?.remove()
 
 function show(errors: string[]) {
   remove()
   if (!errors.length) return
   const box = document.createElement('div')
-  box.id = 'synjs-overlay'
+  box.id = 'synreact-overlay'
   box.setAttribute('role', 'alert')
   box.style.cssText =
     'position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px;background:rgba(20,0,0,.92);color:#fff;font:14px/1.5 ui-monospace,monospace'
@@ -52,9 +52,9 @@ function watch(attempt = 0) {
 }
 
 // The entry runs again when routes change, and one socket is enough.
-const page = globalThis as { document?: unknown; synjsOverlay?: boolean }
-if (page.document && !page.synjsOverlay) {
-  page.synjsOverlay = true
+const page = globalThis as { document?: unknown; synreactOverlay?: boolean }
+if (page.document && !page.synreactOverlay) {
+  page.synreactOverlay = true
   // The error covers every page until it is fixed, so it can be put away.
   document.addEventListener('keydown', (event) => event.key === 'Escape' && remove())
   watch()

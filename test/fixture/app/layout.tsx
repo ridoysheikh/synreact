@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, platform, usePathname } from 'synjs'
+import { Link, platform, usePathname } from 'synreact'
 import './globals.css'
 
 export default function Layout({ children }: { children: ReactNode }) {

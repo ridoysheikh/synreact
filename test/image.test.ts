@@ -4,7 +4,7 @@ import { imageAttributes, type ImageSettings } from '../src/images/url.ts'
 
 const server: ImageSettings = { mode: 'server', hosts: ['cdn.test'], files: {} }
 const built: ImageSettings = { mode: 'static', hosts: ['cdn.test'], files: { '/my%20hero.jpg': [900, 'abc123'] } }
-const photo = { src: '/_synjs/photo.1a2b.png', width: 900, height: 600 }
+const photo = { src: '/_synreact/photo.1a2b.png', width: 900, height: 600 }
 const of = (props: Omit<Parameters<typeof imageAttributes>[0], 'alt'>, settings = server) => imageAttributes({ alt: '', ...props }, settings)
 
 test('takes width and height from an imported file, and asks for one and two times its size', () => {
@@ -12,9 +12,9 @@ test('takes width and height from an imported file, and asks for one and two tim
   assert.equal(a.height, 200)
   assert.equal(
     a.srcSet,
-    '/_synjs/image?url=%2F_synjs%2Fphoto.1a2b.png&w=384 1x, /_synjs/image?url=%2F_synjs%2Fphoto.1a2b.png&w=640 2x',
+    '/_synreact/image?url=%2F_synreact%2Fphoto.1a2b.png&w=384 1x, /_synreact/image?url=%2F_synreact%2Fphoto.1a2b.png&w=640 2x',
   )
-  assert.equal(a.src, '/_synjs/image?url=%2F_synjs%2Fphoto.1a2b.png&w=640')
+  assert.equal(a.src, '/_synreact/image?url=%2F_synreact%2Fphoto.1a2b.png&w=640')
   assert.deepEqual([of({ src: photo }).width, of({ src: photo }).height], [900, 600])
   assert.equal(of({ src: photo, height: 300 }).width, 450)
 })
@@ -23,8 +23,8 @@ test('with sizes it lists every width up to the image itself', () => {
   const a = of({ src: photo, fill: true, sizes: '50vw' }, built)
   assert.deepEqual(
     a.srcSet!.split(', '),
-    [96, 256, 384, 640, 828].map((w) => `/_synjs/img/${w}/_synjs/photo.1a2b.png.webp ${w}w`)
-      .concat('/_synjs/img/full/_synjs/photo.1a2b.png.webp 900w'),
+    [96, 256, 384, 640, 828].map((w) => `/_synreact/img/${w}/_synreact/photo.1a2b.png.webp ${w}w`)
+      .concat('/_synreact/img/full/_synreact/photo.1a2b.png.webp 900w'),
   )
   assert.equal(a.sizes, '50vw')
   assert.deepEqual([a.width, a.height], [undefined, undefined])
@@ -33,7 +33,7 @@ test('with sizes it lists every width up to the image itself', () => {
 
 test('a public image is named by its content where there is no server', () => {
   const a = of({ src: '/my hero.jpg', width: 900, height: 600 }, built)
-  assert.equal(a.src, '/_synjs/img/full/abc123/my%20hero.jpg.webp')
+  assert.equal(a.src, '/_synreact/img/full/abc123/my%20hero.jpg.webp')
   // Unknown to the build, so served as it is rather than as a file that is not there.
   const other = of({ src: '/uploaded.jpg', width: 10, height: 10 }, built)
   assert.deepEqual([other.src, other.srcSet], ['/uploaded.jpg', undefined])
@@ -41,7 +41,7 @@ test('a public image is named by its content where there is no server', () => {
 
 test('a remote image is resized only by a server, and only from an allowed host', () => {
   const size = { width: 50, height: 50 }
-  assert.match(of({ src: 'https://cdn.test/a.jpg', ...size }).src!, /^\/_synjs\/image\?url=https%3A%2F%2Fcdn\.test%2Fa\.jpg&w=/)
+  assert.match(of({ src: 'https://cdn.test/a.jpg', ...size }).src!, /^\/_synreact\/image\?url=https%3A%2F%2Fcdn\.test%2Fa\.jpg&w=/)
   assert.equal(of({ src: 'https://other.test/a.jpg', ...size }).src, 'https://other.test/a.jpg')
   assert.equal(of({ src: 'https://cdn.test/a.jpg', ...size }, built).src, 'https://cdn.test/a.jpg')
 })
@@ -69,6 +69,6 @@ test('a path without a size is a mistake', () => {
 
 test('without a server, a built file of unknown width is served as it is', () => {
   // As a package's image, which keeps a plain address: there is no knowing which sizes were made.
-  const a = of({ src: '/_synjs/pin.9f9f.png', width: 10, height: 10 }, built)
-  assert.deepEqual([a.src, a.srcSet], ['/_synjs/pin.9f9f.png', undefined])
+  const a = of({ src: '/_synreact/pin.9f9f.png', width: 10, height: 10 }, built)
+  assert.deepEqual([a.src, a.srcSet], ['/_synreact/pin.9f9f.png', undefined])
 })

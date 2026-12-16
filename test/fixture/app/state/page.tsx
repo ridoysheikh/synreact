@@ -1,4 +1,4 @@
-import { createStore, useLocalStorage, useMediaQuery } from 'synjs'
+import { createStore, useLocalStorage, useMediaQuery } from 'synreact'
 
 const picks = createStore('picks', [] as string[])
 

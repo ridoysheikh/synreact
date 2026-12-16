@@ -12,9 +12,9 @@ export type Payload = {
   rewrite?: string
 }
 
-export const payloadId = 'synjs-data'
+export const payloadId = 'synreact-data'
 // What shows beside the empty root until the first page does.
-export const loaderId = 'synjs-loader'
+export const loaderId = 'synreact-loader'
 
 // Without a `<` the data cannot end its script or open a comment.
 export const payloadTag = (payload: Payload) =>

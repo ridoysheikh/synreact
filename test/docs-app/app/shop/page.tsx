@@ -1,4 +1,4 @@
-import type { LoadContext, PageProps } from 'synjs'
+import type { LoadContext, PageProps } from 'synreact'
 
 // Needs the browser, so the server leaves this page to it.
 export const render = 'browser'

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { cookies, type CookieOptions } from './cookies.ts'
 
 // For same-tab changes, which the `storage` event does not report.
-const changed = 'synjs:changed'
+const changed = 'synreact:changed'
 const listen = (events: string[]) => (notify: () => void) => {
   for (const event of events) addEventListener(event, notify)
   return () => events.forEach((event) => removeEventListener(event, notify))

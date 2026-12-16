@@ -1,4 +1,4 @@
-import { redirect, type LoadContext } from 'synjs'
+import { redirect, type LoadContext } from 'synreact'
 import type { ReactNode } from 'react'
 
 type Member = { name: string }

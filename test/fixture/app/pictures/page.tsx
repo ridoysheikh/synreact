@@ -1,4 +1,4 @@
-import { Image } from 'synjs'
+import { Image } from 'synreact'
 import photo from './photo.png'
 import './pictures.css'
 

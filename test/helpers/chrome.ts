@@ -13,7 +13,7 @@ export async function until(test: () => Promise<boolean> | boolean, ms = 10000) 
 }
 
 export async function startChrome() {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'synjs-chrome-'))
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-chrome-'))
   const chrome = spawn('google-chrome', [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
   ])

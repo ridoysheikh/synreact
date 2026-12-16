@@ -1,4 +1,4 @@
-// What importing an image gives. Add `/// <reference types="synjs/env" />` to a .d.ts of the project.
+// What importing an image gives. Add `/// <reference types="synreact/env" />` to a .d.ts of the project.
 declare module '*.png' {
   const image: import('./images/url.ts').StaticImage
   export default image

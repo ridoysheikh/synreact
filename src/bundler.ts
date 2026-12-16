@@ -18,7 +18,7 @@ export type BundleOptions = {
 
 // Apart, so that a build does not overwrite the entry of a running dev server.
 export const entryFile = (dev = false, side: 'browser' | 'server' = 'browser') =>
-  `.synjs/${dev ? 'dev/' : ''}${side === 'server' ? 'server' : 'entry'}.tsx`
+  `.synreact/${dev ? 'dev/' : ''}${side === 'server' ? 'server' : 'entry'}.tsx`
 
 // In dev Node loads React itself, once, so it is not built and loaded again at every change.
 const nodeModules = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/server']
@@ -28,7 +28,7 @@ const imageRules = {
   '*.{png,jpg,jpeg,gif,webp,avif,svg}': {
     loaders: [fileURLToPath(new URL(`./images/loader${path.extname(import.meta.filename)}`, import.meta.url))],
     as: '*.js',
-    condition: { all: [{ not: 'foreign' as const }, { not: { query: /^\?(synjs-asset|url)$/ } }] },
+    condition: { all: [{ not: 'foreign' as const }, { not: { query: /^\?(synreact-asset|url)$/ } }] },
   },
 }
 
@@ -49,12 +49,12 @@ function options({ outDir, platform = 'web', apiBase = '', images, dev = false, 
       output: { path: outDir, publicPath, clean: true },
       module: { rules: imageRules },
       define: {
-        'process.env.SYNJS_PLATFORM': JSON.stringify(platform),
-        'process.env.SYNJS_API_BASE': JSON.stringify(apiBase),
-        'process.env.SYNJS_IMAGE_MODE': JSON.stringify(images.mode),
-        'process.env.SYNJS_IMAGE_HOSTS': JSON.stringify(JSON.stringify(images.hosts)),
-        'process.env.SYNJS_IMAGES': JSON.stringify(JSON.stringify(images.files)),
-        'process.env.SYNJS_IMAGE_QUALITY': JSON.stringify(String(images.quality ?? '')),
+        'process.env.SYNREACT_PLATFORM': JSON.stringify(platform),
+        'process.env.SYNREACT_API_BASE': JSON.stringify(apiBase),
+        'process.env.SYNREACT_IMAGE_MODE': JSON.stringify(images.mode),
+        'process.env.SYNREACT_IMAGE_HOSTS': JSON.stringify(JSON.stringify(images.hosts)),
+        'process.env.SYNREACT_IMAGES': JSON.stringify(JSON.stringify(images.files)),
+        'process.env.SYNREACT_IMAGE_QUALITY': JSON.stringify(String(images.quality ?? '')),
       },
       sourceMaps: dev,
       stats: true,

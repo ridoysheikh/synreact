@@ -1,4 +1,4 @@
-import type { ErrorProps } from 'synjs'
+import type { ErrorProps } from 'synreact'
 
 export default function ErrorPage({ error, retry }: ErrorProps) {
   return (

@@ -1,4 +1,4 @@
-import { defineConfig } from 'synjs/config'
+import { defineConfig } from 'synreact/config'
 
 export default defineConfig({
   // Needed for apps, see Apps. The id is a domain that is yours, written backwards.

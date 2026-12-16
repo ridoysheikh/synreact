@@ -35,7 +35,7 @@ Open <http://localhost:3000>. Edit `app/page.tsx` and save.
 | `synreact export --target android\|ios\|windows` | The web files in `dist/app`, then the app. |
 | `synreact preview [--port 4000]` | Serves `dist/static` to look at it. |
 
-SynReact is not published to npm yet, so `npx synreact` works after its first release.
+SynReact is on npm as [`synreact`](https://www.npmjs.com/package/synreact).
 It needs Node 22.18 or newer (not 23.0 to 23.5).
 
 ## Guide

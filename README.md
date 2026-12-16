@@ -52,3 +52,7 @@ It needs Node 22.18 or newer (not 23.0 to 23.5).
 10. [Config](docs/config.md): `synreact.config.ts`
 
 The code in the guide is in [test/docs-app](test/docs-app), and a test keeps the two the same.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, what a change has to follow, and how a release is made. Changes by version are in [CHANGELOG.md](CHANGELOG.md).

@@ -2,11 +2,14 @@
   <title>SynJS</title>
   <defs>
     <linearGradient id="cyan" x1="0" y1="0" x2="0.75" y2="1">
-      <stop stop-color="#00dcf6"/><stop offset="1" stop-color="#0086dc"/>
+      <stop stop-color="#00dcf6"/>
+      <stop offset="1" stop-color="#0086dc"/>
     </linearGradient>
   </defs>
   <g fill="url(#cyan)">
-    <path d="M12 30L60 2 108 30V90L80 106V34L60 22 12 50Z"/>
-    <path d="M12 62L60 90 74 82V112L60 118 12 90Z"/>
+    <path d="M17 27 60 2 103 27 86 37 60 22 34 37Z"/>
+    <path transform="rotate(120 60 60)" d="M17 27 60 2 103 27 86 37 60 22 34 37Z"/>
+    <path transform="rotate(240 60 60)" d="M17 27 60 2 103 27 86 37 60 22 34 37Z"/>
+    <path d="M60 31 84 45 60 59 36 45ZM36 53 56.5 65V89L36 77ZM84 53 63.5 65V89L84 77Z"/>
   </g>
 </svg>

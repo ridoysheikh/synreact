@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" width="96" height="96" alt="SynJS"></p>
+
 # SynJS
 
 A React framework for the frontend. Pages are files, they render on the server

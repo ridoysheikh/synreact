@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <title>SynJS</title>
+  <defs>
+    <linearGradient id="cyan" x1="0" y1="0" x2="0.75" y2="1">
+      <stop stop-color="#00dcf6"/><stop offset="1" stop-color="#0086dc"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#cyan)">
+    <path d="M12 30L60 2 108 30V90L80 106V34L60 22 12 50Z"/>
+    <path d="M12 62L60 90 74 82V112L60 118 12 90Z"/>
+  </g>
+</svg>

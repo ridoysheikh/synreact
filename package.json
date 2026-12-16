@@ -1,6 +1,23 @@
 {
   "name": "synreact",
   "version": "0.1.0",
+  "description": "A React framework for the frontend: file routes, server rendering, static export and native apps, on Turbopack",
+  "keywords": [
+    "react",
+    "framework",
+    "ssr",
+    "static-site-generator",
+    "turbopack",
+    "tauri"
+  ],
+  "homepage": "https://github.com/ridoysheikh/synreact#readme",
+  "bugs": {
+    "url": "https://github.com/ridoysheikh/synreact/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ridoysheikh/synreact.git"
+  },
   "license": "MIT",
   "private": true,
   "type": "module",

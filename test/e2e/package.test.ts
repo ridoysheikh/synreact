@@ -32,6 +32,8 @@ test('the package has no source that Node refuses to run, and a command', () => 
   assert.deepEqual(files.filter((f) => /(?<!\.d)\.tsx?$/.test(f) && !f.startsWith('templates/')), [])
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
   assert.equal(info.bin.synreact, './cli.js')
+  assert.match(info.description, /React framework/)
+  assert.equal(info.repository.url, 'git+https://github.com/ridoysheikh/synreact.git')
   assert.ok(fs.existsSync(path.join(dir, 'templates/tauri/gitignore')))
   // One copy of React, the app's: a second one under synreact would break hooks.
   assert.deepEqual(Object.keys(info.peerDependencies).sort(), ['react', 'react-dom'])

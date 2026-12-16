@@ -71,12 +71,15 @@ type: short imperative summary
 
 - `type` is `feat`, `fix`, `perf`, `docs`, `test` or `chore`. A breaking change is `feat!:` or
   `fix!:`, with a `BREAKING CHANGE:` line in the body that says what to do instead.
+- `feat`, `fix` and `perf` are for what someone using SynReact can see: a new capability, a bug they hit,
+  a faster build or server. Scripts, CI, the license, the README and the tests are `chore`, `docs` or `test`.
 - Lowercase after the colon, no period, 72 characters at most.
 - Say what changed in a few plain words: `fix: keep the server up when a page fails`. If the summary
   needs "and", it is two commits. Details go in the body.
 - Do not name a phase, a plan or a review step, and do not use marketing words.
 
-These subjects are the changelog and decide the next version, so they matter. `scripts/release.sh`
+The subjects of `feat`, `fix` and `perf` commits are the changelog and decide the next version, so write them
+for the person who reads the changelog. `scripts/release.sh`
 refuses to release a commit that does not follow the format.
 
 ## Pull requests
@@ -104,4 +107,5 @@ pushes, and creates the GitHub release. `--e2e` also runs the end-to-end tests, 
 leaves out the GitHub release.
 
 `feat` makes a minor version, `fix` and `perf` a patch, and a breaking change a major one (a minor one
-before 1.0). Never edit `CHANGELOG.md` by hand.
+before 1.0). `CHANGELOG.md` is written by the script, so fix a wrong entry by fixing the commit subject before
+the release. The 0.1.0 entry is the only one written by hand.

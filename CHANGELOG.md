@@ -2,6 +2,10 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.1.1 - 2026-12-16
+
+No user-facing changes.
+
 ## 0.1.0 - 2026-12-16
 
 First release.

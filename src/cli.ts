@@ -11,6 +11,7 @@ import { createApp } from './create.ts'
 import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
 import { startServer } from './server.ts'
+import { setTitle } from './title.ts'
 
 const usage = `Usage: synreact create <folder>
        synreact add android|ios|windows [folder]
@@ -47,12 +48,14 @@ async function start() {
   const server = path.join(project, 'dist/server/index.js')
   if (!fs.existsSync(server)) throw new Error('No server build. Run `synreact build` first.')
   if (values.port) process.env.PORT = values.port
+  setTitle('start')
   await import(pathToFileURL(server).href)
 }
 
 async function preview() {
   const patterns = scanRoutes(path.join(project, 'app')).routes.map((r) => r.pattern)
   const server = await startServer({ dir: path.join(project, 'dist/static'), patterns, port: Number(values.port ?? 4000) })
+  setTitle('preview')
   console.log(`http://localhost:${server.port}`)
 }
 
@@ -83,6 +86,8 @@ try {
     if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synreact add ${app}\` first.`)
     const env = app === undefined ? {} : checkApp(project, app)
     const dev = await startDev(project, Number(values.port ?? 3000), app)
+    // The bundler names the process after itself while it starts.
+    setTitle('dev')
     const url = `http://localhost:${dev.port}`
     console.log(url)
     if (app !== undefined) {

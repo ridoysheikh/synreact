@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { test } from 'node:test'
+import { setTitle } from '../src/title.ts'
 import { tree } from './helpers/files.ts'
 
 const cli = path.resolve(import.meta.dirname, '../src/cli.ts')
@@ -42,5 +43,15 @@ test('dev takes neither --release nor --target, which are for an export', () => 
     const run = synreact('dev', '--app', 'android', flag, dir)
     assert.equal(run.status, 1, flag)
     assert.match(run.stderr, /are for export/)
+  }
+})
+
+test('the process is named with the command and the version of the package', () => {
+  const before = process.title
+  try {
+    setTitle('dev')
+    assert.match(process.title, /^synreact dev v\d+\.\d+\.\d+/)
+  } finally {
+    process.title = before
   }
 })

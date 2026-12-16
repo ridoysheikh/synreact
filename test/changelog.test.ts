@@ -52,7 +52,7 @@ test('a version can be named: patch, minor, major or a number above the current 
   assert.throws(() => nextVersion('1.2.3', '1.10.0-beta', some), /x\.y\.z/)
 })
 
-test('the changelog section groups user-facing commits and leaves out tests and chores', () => {
+test('the changelog section groups the changes to the library and leaves out docs, tests and chores', () => {
   const text = section('0.2.0', '2026-12-16', [
     commit('feat: add b', '', 'bbbbbbb1111'),
     commit('fix: repair c', '', 'ccccccc2222'),
@@ -83,16 +83,12 @@ test('the changelog section groups user-facing commits and leaves out tests and 
       '',
       '- speed e (`eeeeeee`)',
       '',
-      '### Documentation',
-      '',
-      '- explain f (`fffffff`)',
-      '',
     ].join('\n'),
   )
 })
 
-test('a release of only tests and chores still has a section', () => {
-  assert.match(section('1.0.1', '2026-12-16', [commit('chore: tidy')]), /^## 1\.0\.1 - 2026-12-16\n\nNo user-facing changes\.\n$/)
+test('a release of only docs, tests and chores still has a section', () => {
+  assert.match(section('1.0.1', '2026-12-16', [commit('chore: tidy'), commit('docs: explain')]), /^## 1\.0\.1 - 2026-12-16\n\nNo user-facing changes\.\n$/)
 })
 
 test('a new section goes above the older ones, and under the title', () => {

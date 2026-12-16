@@ -5,12 +5,11 @@ export type Commit = { hash: string; subject: string; body: string }
 const types = ['feat', 'fix', 'perf', 'docs', 'test', 'chore']
 const subject = /^(feat|fix|perf|docs|test|chore)(!)?: (.+)$/
 const semver = /^(\d+)\.(\d+)\.(\d+)$/
-// Each heading, and the types listed under it. Tests and chores are not user-facing.
+// Each heading, and the types listed under it. Docs, tests and chores do not change the library.
 const headings: [string, string[]][] = [
   ['Features', ['feat']],
   ['Fixes', ['fix']],
   ['Performance', ['perf']],
-  ['Documentation', ['docs']],
 ]
 
 // What `git log --format=%H%x1f%s%x1f%b%x1e` prints.

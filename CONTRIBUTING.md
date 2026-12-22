@@ -46,7 +46,7 @@ everything once before you open the pull request.
 
 ## What a change has to follow
 
-- **Pure TypeScript.** SynReact is `.ts` or `.tsx` in strict mode, with no JavaScript sources.
+- **Pure TypeScript.** SynReact is `.ts` or `.tsx` in strict mode, with no JavaScript sources. The one exception is `src/pack/`, the bundler's JavaScript copied from `@utoo/pack` (see its README).
   Native code (Kotlin, Swift, Rust) goes only in separate native plugins, used through a TypeScript API.
 - **Keep memory spikes low.** Compile and load only what is needed, limit work done in parallel, and
   stream instead of buffering. Look at peak memory, not only idle memory.

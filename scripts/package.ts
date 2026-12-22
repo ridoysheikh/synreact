@@ -22,14 +22,16 @@ export function buildPackage(out = path.join(root, 'dist')) {
   execFileSync(process.execPath, [tsc, '-p', path.join(root, 'tsconfig.build.json'), '--outDir', out], { stdio: 'inherit' })
   fs.cpSync(path.join(root, 'templates'), path.join(out, 'templates'), { recursive: true })
   fs.cpSync(path.join(root, 'docs'), path.join(out, 'docs'), { recursive: true })
+  // Plain JavaScript, so tsc does not carry it.
+  fs.cpSync(path.join(root, 'src/pack'), path.join(out, 'pack'), { recursive: true })
   for (const file of ['README.md', 'LICENSE']) fs.copyFileSync(path.join(root, file), path.join(out, file))
   // Types that are only declarations are not compiled, so they are copied, as `.js` imports.
   fs.writeFileSync(path.join(out, 'env.d.ts'), fs.readFileSync(path.join(root, 'src/env.d.ts'), 'utf8').replaceAll(".ts'", ".js'"))
-  const { name, version, description, keywords, homepage, bugs, repository, license, type, exports, engines, dependencies, devDependencies } = readJson(path.join(root, 'package.json'))
+  const { name, version, description, keywords, homepage, bugs, repository, license, type, exports, engines, dependencies, optionalDependencies, devDependencies } = readJson(path.join(root, 'package.json'))
   // React belongs to the app, so that the app and SynReact share one copy.
   const { react, 'react-dom': reactDom, ...own } = dependencies
   const peerDependencies = { react, 'react-dom': reactDom }
-  const info = { name, version, description, keywords, homepage, bugs, repository, license, type, bin: { synreact: './cli.js' }, exports: exportsOf(exports), engines, dependencies: own, peerDependencies, devDependencies }
+  const info = { name, version, description, keywords, homepage, bugs, repository, license, type, bin: { synreact: './cli.js' }, exports: exportsOf(exports), engines, dependencies: own, optionalDependencies, peerDependencies, devDependencies }
   writeJson(path.join(out, 'package.json'), info)
   return out
 }

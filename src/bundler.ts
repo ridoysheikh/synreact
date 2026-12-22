@@ -1,10 +1,9 @@
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build, serve } from '@utoo/pack'
+import { build, serve } from './pack/cjs/index.js'
 import { publicPath, type Platform } from './config.ts'
 import type { ImageSettings } from './images/url.ts'
-import { setTitle } from './title.ts'
 
 export type BundleOptions = {
   projectDir: string
@@ -85,6 +84,4 @@ export const serveBundle = async (o: BundleOptions) =>
     returnHandle: true,
     handleSignals: false,
     logServerInfo: false,
-    // The bundler names the process after itself while it starts.
-    onReady: () => setTitle('dev'),
   })

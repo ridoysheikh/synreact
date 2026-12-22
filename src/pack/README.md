@@ -1,0 +1,15 @@
+# Bundler layer
+
+The JavaScript that drives the bundler, copied from `@utoo/pack` and `@utoo/pack-shared` 1.6.21
+(https://github.com/utooland/utoo, MIT, see `LICENSE`). It is CommonJS, so it stays `.js` and has
+its own `package.json` with `"type": "commonjs"`.
+
+What was changed:
+
+- `shared/` is `@utoo/pack-shared`, and `cjs/` requires it by path.
+- The analyzer commands and their files are left out.
+- The dev server no longer renames the process, and the messages say SynReact.
+
+The Turbopack engine itself is native code, which is not copied: it comes from the
+`@utoo/pack-<platform>` packages that `package.json` lists as optional dependencies, and
+`cjs/binding.js` loads it. Update them together, and check `binding.js` for the version it expects.

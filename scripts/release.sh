@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/release.sh [patch|minor|major|x.y.z] [--dry-run] [--e2e] [--no-release] [--publish]
+# Usage: scripts/release.sh [patch|minor|major|x.y.z] [--dry-run] [--e2e] [--no-release] [--no-publish]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,13 +22,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-how=''; dry=0; e2e=0; github=1; publish=0
+how=''; dry=0; e2e=0; github=1; publish=1
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry=1 ;;
     --e2e) e2e=1 ;;
     --no-release) github=0 ;;
-    --publish) publish=1 ;;
+    --no-publish) publish=0 ;;
     -*) die "unknown option $arg" ;;
     *) [ -z "$how" ] || die "one version at a time"; how="$arg" ;;
   esac
@@ -46,7 +46,7 @@ git fetch --quiet --tags origin || die "cannot reach origin"
 if git rev-parse -q --verify refs/remotes/origin/main >/dev/null; then
   [ "$(git rev-list --count HEAD..origin/main)" = 0 ] || die "main is behind origin/main. Pull first"
 fi
-if [ "$publish" = 1 ]; then npm whoami >/dev/null 2>&1 || die "npm is not signed in. Run npm login, or leave out --publish"; fi
+if [ "$publish" = 1 ]; then npm whoami >/dev/null 2>&1 || die "npm is not signed in. Run npm login, or use --no-publish"; fi
 if [ "$github" = 1 ] && [ "$dry" = 0 ]; then gh auth status >/dev/null 2>&1 || die "gh is not signed in. Run gh auth login, or use --no-release"; fi
 
 last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)

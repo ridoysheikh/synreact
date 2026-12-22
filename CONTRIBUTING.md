@@ -103,9 +103,9 @@ scripts/release.sh minor       # or patch, major, or a number such as 1.4.0
 
 It checks that the tree is clean and up to date, that every subject follows the format, and that the
 tests pass. Then it sets the version, writes [CHANGELOG.md](CHANGELOG.md), commits, tags `vX.Y.Z`,
-pushes, and creates the GitHub release. `--e2e` also runs the end-to-end tests, `--no-release`
-leaves out the GitHub release, and `--publish` publishes the package to npm at the end. For that you must be
-signed in with `npm login`, and npm asks for your second factor, so run it in a terminal.
+pushes, creates the GitHub release, and publishes the package to npm. For that you must be signed in
+with `npm login`, and npm asks for your second factor, so run it in a terminal. `--e2e` also runs the
+end-to-end tests, `--no-release` leaves out the GitHub release, and `--no-publish` leaves out npm.
 
 `feat` makes a minor version, `fix` and `perf` a patch, and a breaking change a major one (a minor one
 before 1.0). `CHANGELOG.md` is written by the script, so fix a wrong entry by fixing the commit subject before

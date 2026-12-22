@@ -130,7 +130,7 @@ test('meta sets the title and description, and navigating away resets them', asy
 test('a layout with a load is drawn with its data while a page loads, and around an error', async () => {
   const page = await visit('/')
   await page.see(text('h1'), 'SynReact home')
-  await page.run('history.pushState(null, "", "/shelf"); dispatchEvent(new PopStateEvent("popstate"))')
+  await page.run(click('a[href="/shelf"]'))
   await page.see(text('#shelf-loading'), 'Loading shelf')
   await page.see(text('h1'), 'Shelf ROOT')
   await page.see(text('#shelf'), 'SHELF_LAYOUT')
@@ -142,5 +142,20 @@ test('a layout with a load is drawn with its data while a page loads, and around
   await page.run(click('a[href="/shelf/broken"]'))
   await page.see(text('h1'), 'Failed: SHELF_BROKEN')
   await page.see(text('#shelf'), 'SHELF_LAYOUT')
+  assert.deepEqual(page.errors, [])
+})
+
+test('code that sets the address itself moves the hooks, without running the load', async () => {
+  const page = await visit('/address')
+  await page.see(text('#room'), 'Room none')
+  await page.run(click('#replace'))
+  await page.see(text('#room'), 'Room 2')
+  await page.run(click('#push'))
+  await page.see(text('#room'), 'Room 3')
+  await page.see('location.search', '?room=3')
+  assert.equal(await page.run('window.addressLoads'), 1)
+  // Back goes to the entry before the push, which the router shows again.
+  await page.run('history.back()')
+  await page.see(text('#room'), 'Room 2')
   assert.deepEqual(page.errors, [])
 })

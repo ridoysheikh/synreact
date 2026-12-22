@@ -77,7 +77,7 @@ test('no spelling of a path slips past, and the proxy sees the host asked for', 
 })
 
 const visit = (page: { run(e: string): Promise<unknown> }, path: string) =>
-  page.run(`history.pushState(null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`)
+  page.run(`history.pushState.original.call(history, null, '', '${path}'); dispatchEvent(new PopStateEvent('popstate'))`)
 
 test('moving between pages in the browser does not run the proxy', async () => {
   const page = await chrome.open(`${origin}/server`)

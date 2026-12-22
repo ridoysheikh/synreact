@@ -12,6 +12,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <Link href="https://example.com/">External</Link>
         <Link href="/slow">Slow</Link>
         <Link href="/data">Data</Link>
+        <Link href="/shelf">Shelf</Link>
         <Link href="/broken">Broken</Link>
         <Link href="/old">Old</Link>
         <Link href="/nope">Nope</Link>

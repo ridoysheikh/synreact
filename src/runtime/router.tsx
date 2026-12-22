@@ -41,6 +41,28 @@ const useRouterState = () => {
   return state
 }
 
+// Code that sets the address itself, as `history.replaceState(null, '', '?room=2')`, moves the hooks too, but runs
+// no `load`. The router's own changes use `moveHistory`, which says nothing.
+const addressEvent = 'synreact:address'
+type Patched = History['pushState'] & { original?: History['pushState'] }
+// Read again if this file is loaded twice (the dev server does), when the functions are already ours.
+const moveHistory =
+  typeof history === 'undefined'
+    ? undefined
+    : {
+        pushState: (history.pushState as Patched).original ?? history.pushState,
+        replaceState: (history.replaceState as Patched).original ?? history.replaceState,
+      }
+if (moveHistory && !(history.pushState as Patched).original) {
+  for (const kind of ['pushState', 'replaceState'] as const) {
+    const patched = function (this: History, ...args: Parameters<History[typeof kind]>) {
+      moveHistory[kind].apply(this, args)
+      dispatchEvent(new CustomEvent(addressEvent, { detail: kind }))
+    }
+    history[kind] = Object.assign(patched, { original: moveHistory[kind] })
+  }
+}
+
 const newKey = () => Math.random().toString(36).slice(2)
 const samePage = (a: URL, b: URL) => a.pathname === b.pathname && a.search === b.search
 const apiFetch = createFetch(process.env.SYNREACT_API_BASE)
@@ -140,7 +162,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       if (url.origin !== location.origin) return void location[replace ? 'replace' : 'assign'](url)
       positions.current.set(entry.current, scrollY)
       if (!replace) entry.current = newKey()
-      history[replace ? 'replaceState' : 'pushState']({ key: entry.current }, '', url)
+      moveHistory![replace ? 'replaceState' : 'pushState'].call(history, { key: entry.current }, '', url)
       void show(url, { y: 0, hash: url.hash })
     },
     [show],
@@ -151,7 +173,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 
   useEffect(() => {
     history.scrollRestoration = 'manual'
-    history.replaceState({ key: entry.current }, '')
+    moveHistory!.replaceState.call(history, { key: entry.current }, '')
     const onPop = (event: PopStateEvent) => {
       const url = new URL(location.href)
       positions.current.set(entry.current, scrollY)
@@ -159,18 +181,33 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       const y = positions.current.get(entry.current)
       if (!samePage(url, current.current)) return void show(url, { y: y ?? 0, hash: '' })
       // A hash change: the browser has already scrolled to a new anchor.
-      if (!event.state) history.replaceState({ key: entry.current }, '')
+      if (!event.state) moveHistory!.replaceState.call(history, { key: entry.current }, '')
       else if (y !== undefined) scrollTo(0, y)
     }
     const onLeave = () => {
       positions.current.set(entry.current, scrollY)
       store(scrollMark, JSON.stringify([...positions.current].slice(-50)))
     }
+    const onAddress = (event: Event) => {
+      const url = new URL(location.href)
+      if (url.href === current.current.href) return
+      if ((event as CustomEvent<string>).detail === 'pushState') {
+        positions.current.set(entry.current, scrollY)
+        entry.current = newKey()
+      }
+      current.current = url
+      // The entry keeps its key, whatever state the caller gave.
+      const own = history.state && typeof history.state === 'object' ? history.state : {}
+      moveHistory!.replaceState.call(history, { ...own, key: entry.current }, '')
+      setView((shown) => shown && { ...shown, url })
+    }
     addEventListener('popstate', onPop)
     addEventListener('pagehide', onLeave)
+    addEventListener(addressEvent, onAddress)
     return () => {
       removeEventListener('popstate', onPop)
       removeEventListener('pagehide', onLeave)
+      removeEventListener(addressEvent, onAddress)
     }
   }, [show])
 

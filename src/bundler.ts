@@ -1,8 +1,10 @@
+import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, serve } from '@utoo/pack'
 import { publicPath, type Platform } from './config.ts'
 import type { ImageSettings } from './images/url.ts'
+import { setTitle } from './title.ts'
 
 export type BundleOptions = {
   projectDir: string
@@ -66,10 +68,23 @@ function options({ outDir, platform = 'web', apiBase = '', images, dev = false, 
 
 export const buildBundle = (o: BundleOptions) => build(options(o), o.projectDir, o.rootDir)
 
-export const serveBundle = (o: BundleOptions) =>
-  serve(options({ ...o, dev: true }), o.projectDir, o.rootDir, {
-    port: 0,
+// The bundler warns when the port it is given is taken, and 0 always is.
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const probe = net.createServer().once('error', reject)
+    probe.listen(0, () => {
+      const { port } = probe.address() as net.AddressInfo
+      probe.close(() => resolve(port))
+    })
+  })
+
+// `tracing: false` keeps the bundler's own progress lines out of the terminal.
+export const serveBundle = async (o: BundleOptions) =>
+  serve({ ...options({ ...o, dev: true }), tracing: false }, o.projectDir, o.rootDir, {
+    port: await freePort(),
     returnHandle: true,
     handleSignals: false,
     logServerInfo: false,
+    // The bundler names the process after itself while it starts.
+    onReady: () => setTitle('dev'),
   })

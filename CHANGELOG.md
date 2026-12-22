@@ -2,6 +2,16 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.2.0 - 2026-12-22
+
+### Features
+
+- add a dev indicator with the route, load time and errors (`de0b076`)
+
+### Fixes
+
+- draw layouts with their data while a page loads or fails (`67e055f`)
+
 ## 0.1.1 - 2026-12-16
 
 No user-facing changes.

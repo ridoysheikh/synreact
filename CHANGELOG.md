@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.2.2 - 2026-12-22
+
+### Fixes
+
+- follow history.pushState and replaceState in the router hooks (`ed5bb63`)
+
 ## 0.2.1 - 2026-12-22
 
 ### Fixes

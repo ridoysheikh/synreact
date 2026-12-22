@@ -37,8 +37,8 @@ export const routeMeta = ({ layoutModules = [], page }: Route, context: MetaCont
 export async function resolve(app: AppManifest, url: URL): Promise<Route> {
   const found = find(app, url)
   if (!found) {
-    const [layouts, NotFound] = await Promise.all([components(app.layouts), component(app.notFound)])
-    return { params: {}, layouts, NotFound, thrown: new NotFoundSignal() }
+    const [layoutModules, NotFound] = await Promise.all([modules(app.layouts), component(app.notFound)])
+    return { params: {}, layouts: layoutModules.map((module) => module.default), layoutModules, NotFound, thrown: new NotFoundSignal() }
   }
   const { route, params } = found
   try {
@@ -54,11 +54,12 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
     const layouts = layoutModules.map((module) => module.default)
     return { pattern: route.pattern, mode: route.mode, params, page, layouts, layoutModules, Loading, ErrorPage, NotFound }
   } catch (thrown) {
-    const [layouts, ErrorPage] = await Promise.all([
-      orBroken(components(route.layouts)).catch(() => []),
+    const [layoutModules, ErrorPage] = await Promise.all([
+      orBroken(modules(route.layouts)).catch(() => []),
       orBroken(component(route.error)).catch(() => undefined),
     ])
-    return { params, layouts, ErrorPage, thrown: new Error('Loading this page failed', { cause: thrown }) }
+    const layouts = layoutModules.map((module) => module.default)
+    return { params, layouts, layoutModules, ErrorPage, thrown: new Error('Loading this page failed', { cause: thrown }) }
   }
 }
 
@@ -75,8 +76,12 @@ export async function runLoad(route: Route, url: URL, context: { fetch: typeof f
     loadsOf(route).map(async (load) => load?.({ ...context, params: route.params, search })),
   )
   const failed = results.find((result) => result.status === 'rejected')
-  if (failed) return { thrown: failed.reason }
-  const values = results.map((result) => (result as PromiseFulfilledResult<unknown>).value)
+  const values = results.map((result) => (result.status === 'fulfilled' ? result.value : undefined))
+  if (failed) {
+    // The layouts that did load keep their data, so that they can still be drawn around the error.
+    const outer = values.slice(0, -1)
+    return { thrown: failed.reason, ...(outer.some((value) => value !== undefined) && { layoutData: outer }) }
+  }
   const data = values.pop()
   return { data, layoutData: route.layoutModules?.some((module) => module.load) ? values : undefined }
 }
@@ -88,3 +93,13 @@ export function preload(app: AppManifest, url: URL) {
   // A failed preload is left for the navigation to report.
   if (route) void Promise.all([route.page(), components(route.layouts)]).catch(() => {})
 }
+
+// The data of the layouts that a view shares with the one on screen, for a view that has none of its own yet.
+export function keptLayoutData(shown: { layouts: unknown[]; layoutData?: unknown[] } | null, route: Route) {
+  if (!shown?.layoutData) return undefined
+  return route.layouts.map((layout, depth) => (shown.layouts[depth] === layout ? shown.layoutData![depth] : undefined))
+}
+
+// A layout whose `load` has not given it data cannot be drawn, in a view that is pending or has failed.
+export const lacksData = ({ layoutModules }: Route, layoutData: unknown[] | undefined, depth: number) =>
+  Boolean(layoutModules?.[depth]?.load) && layoutData?.[depth] == null

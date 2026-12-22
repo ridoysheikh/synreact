@@ -126,3 +126,21 @@ test('meta sets the title and description, and navigating away resets them', asy
   await page.see('document.title', '')
   await page.see(description, null)
 })
+
+test('a layout with a load is drawn with its data while a page loads, and around an error', async () => {
+  const page = await visit('/')
+  await page.see(text('h1'), 'SynReact home')
+  await page.run('history.pushState(null, "", "/shelf"); dispatchEvent(new PopStateEvent("popstate"))')
+  await page.see(text('#shelf-loading'), 'Loading shelf')
+  await page.see(text('h1'), 'Shelf ROOT')
+  await page.see(text('#shelf'), 'SHELF_LAYOUT')
+  // Both pages are in the same layout: it keeps its data while the next page loads.
+  await page.run(click('a[href="/shelf/next"]'))
+  await page.see(text('#shelf'), 'SHELF_LAYOUT')
+  await page.see(text('#shelf-loading'), 'Loading shelf')
+  await page.see(text('h1'), 'Shelf NEXT')
+  await page.run(click('a[href="/shelf/broken"]'))
+  await page.see(text('h1'), 'Failed: SHELF_BROKEN')
+  await page.see(text('#shelf'), 'SHELF_LAYOUT')
+  assert.deepEqual(page.errors, [])
+})

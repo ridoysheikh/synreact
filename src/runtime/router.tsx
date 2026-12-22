@@ -8,7 +8,7 @@ import { MetaSink, SinkContext } from './head.ts'
 import { createFetch } from './load.ts'
 import { seedStores } from './store.ts'
 import type { AppManifest } from './manifest.ts'
-import { hasLoad, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
+import { hasLoad, keptLayoutData, lacksData, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
 import { NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
@@ -99,6 +99,8 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
   const wanted = useRef(hydrated ? undefined : restored.at)
   const renders = useRef(0)
   const redirects = useRef(0)
+  // The last view that was not pending, whose layouts a pending one can borrow data from.
+  const settled = useRef<View | null>(initial ?? null)
 
   const show = useCallback(async (url: URL, position?: Scroll) => {
     request.current?.abort()
@@ -113,7 +115,8 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     if (chunkFailed && reloadOnce(url)) return
     if (route.page && stored(reloadMark) === url.href) store(reloadMark, null)
 
-    if (hasLoad(route) && route.Loading) setView({ ...route, url, id, pending: true })
+    if (hasLoad(route) && route.Loading)
+      setView({ ...route, url, id, pending: true, layoutData: keptLayoutData(settled.current, route) })
     let { data, layoutData, thrown } = await runLoad(route, url, { fetch: apiFetch, signal })
     if (signal.aborted) return
     if (thrown instanceof Redirect) {
@@ -123,7 +126,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     redirects.current = 0
     scroll.current = position ?? null
     wanted.current = undefined
-    setView({ ...route, url, id, data, layoutData, thrown })
+    setView((settled.current = { ...route, url, id, data, layoutData, thrown }))
   }, [])
 
   const navigate = useCallback(
@@ -225,14 +228,21 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
         {page && <page.default params={view.params} data={view.data} />}
       </Boundary>
     )
+  const partial = view.pending || view.thrown !== undefined
   return (
     <Context value={state}>
       <SinkContext value={meta}>
-        {view.layouts.reduceRight<ReactNode>((child, Layout, depth) => (
-            <Layout key={depth} data={view.layoutData?.[depth]}>
-              {child}
-            </Layout>
-          ), content)}
+        {view.layouts.reduceRight<ReactNode>(
+          (child, Layout, depth) =>
+            partial && lacksData(view, view.layoutData, depth) ? (
+              child
+            ) : (
+              <Layout key={depth} data={view.layoutData?.[depth]}>
+                {child}
+              </Layout>
+            ),
+          content,
+        )}
       </SinkContext>
     </Context>
   )

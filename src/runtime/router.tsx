@@ -5,6 +5,7 @@ import {
 import { loaderId, payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { MetaSink, SinkContext } from './head.ts'
+import { refreshEvent, viewEvent, type ViewInfo } from './devtools.ts'
 import { createFetch } from './load.ts'
 import { seedStores } from './store.ts'
 import type { AppManifest } from './manifest.ts'
@@ -19,6 +20,8 @@ export type View = Route & {
   data?: unknown
   layoutData?: unknown[]
   pending?: boolean
+  // How long `load` took in this browser, shown by the dev indicator.
+  ms?: number
 }
 type Scroll = { y: number; hash: string }
 type Navigate = { replace?: boolean }
@@ -117,7 +120,9 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 
     if (hasLoad(route) && route.Loading)
       setView({ ...route, url, id, pending: true, layoutData: keptLayoutData(settled.current, route) })
+    const began = performance.now()
     let { data, layoutData, thrown } = await runLoad(route, url, { fetch: apiFetch, signal })
+    const ms = hasLoad(route) ? performance.now() - began : undefined
     if (signal.aborted) return
     if (thrown instanceof Redirect) {
       if (++redirects.current <= maxRedirects) return navigateRef.current(thrown.href, { replace: true })
@@ -126,7 +131,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     redirects.current = 0
     scroll.current = position ?? null
     wanted.current = undefined
-    setView((settled.current = { ...route, url, id, data, layoutData, thrown }))
+    setView((settled.current = { ...route, url, id, data, layoutData, thrown, ms }))
   }, [])
 
   const navigate = useCallback(
@@ -173,6 +178,23 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
   useEffect(() => {
     if (app !== hydrated) void show(current.current, wanted.current)
   }, [app, hydrated, show])
+
+  // Dev only: the indicator shows the page on screen, and can run its load again.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development' || !view) return
+    const { url, pattern, mode, params, pending = false, ms, thrown } = view
+    const info: ViewInfo = {
+      url: url.href, pattern, mode, params, pending, ms,
+      error: thrown === undefined ? undefined : thrown instanceof Error ? thrown.message : String(thrown),
+    }
+    dispatchEvent(new CustomEvent(viewEvent, { detail: info }))
+  }, [view])
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development') return
+    const again = () => void show(current.current)
+    addEventListener(refreshEvent, again)
+    return () => removeEventListener(refreshEvent, again)
+  }, [show])
 
   useEffect(() => {
     if (!view || view.pending) return

@@ -1,3 +1,6 @@
+import { buildEvent } from './devtools.ts'
+import './indicator.ts'
+
 type Frame = { action?: string; errors?: { message: string }[] }
 
 const colours = /\u001b\[[0-9;]*m/g
@@ -20,6 +23,7 @@ export const retryDelay = (attempt: number) => Math.min(2000 * 2 ** attempt, 300
 const remove = () => document.getElementById('synreact-overlay')?.remove()
 
 function show(errors: string[]) {
+  dispatchEvent(new CustomEvent(buildEvent, { detail: errors }))
   remove()
   if (!errors.length) return
   const box = document.createElement('div')

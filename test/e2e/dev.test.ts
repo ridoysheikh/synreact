@@ -207,3 +207,15 @@ test('a page that cannot run on the server leaves the others rendering', async (
   assert.match(await html('/server'), /Again: /)
   fs.rmSync(path.dirname(about), { recursive: true })
 })
+
+test('a round button shows the page, and counts uncaught errors', async () => {
+  const inside = (expression: string) => `(() => { const root = document.getElementById('synreact-devtools')?.shadowRoot; return ${expression} })()`
+  const page = await visit('/')
+  await until(async () => Boolean(await page.run(inside('root?.querySelector(".dot")'))), 20000)
+  await page.see(inside('root.querySelector(".bad").hidden'), true)
+  await page.run(inside('root.querySelector(".dot").click()'))
+  await page.see(inside('root.querySelector(".row").textContent'), 'Route/')
+  await page.run(`setTimeout(() => { throw new Error('FROM_PAGE') })`)
+  await until(async () => (await page.run(inside('root.querySelector(".bad").textContent'))) === '1', 20000)
+  assert.match(String(await page.run(inside('root.querySelector(".err").textContent'))), /FROM_PAGE/)
+})

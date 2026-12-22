@@ -1,6 +1,6 @@
 {
   "name": "synreact",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A React framework for the frontend: file routes, server rendering, static export and native apps, on Turbopack",
   "keywords": [
     "react",

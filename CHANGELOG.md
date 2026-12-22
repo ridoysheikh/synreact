@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.2.1 - 2026-12-22
+
+### Fixes
+
+- keep the bundler's progress lines and name out of dev (`ec5d7e5`)
+
 ## 0.2.0 - 2026-12-22
 
 ### Features

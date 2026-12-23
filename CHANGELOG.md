@@ -2,6 +2,18 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.4.0 - 2026-12-23
+
+### Features
+
+- print page requests in dev (`4efd09c`)
+- add a movable badge and error overlay to dev (`15f95a1`)
+- trace errors of the page to their source in dev (`2026ace`)
+
+### Fixes
+
+- print each build error once (`7e0c9d6`)
+
 ## 0.3.0 - 2026-12-23
 
 ### Features

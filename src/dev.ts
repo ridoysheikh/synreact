@@ -16,7 +16,7 @@ import {
   headers, loadTimeout, renderedPage, requestHeaders, requestURL, within,
 } from './serve.ts'
 import { startServer } from './server.ts'
-import { siteSettings } from './settings.ts'
+import { securityHeaders, siteSettings } from './settings.ts'
 
 // Else V8 keeps every server bundle it has compiled.
 v8.setFlagsFromString('--no-compilation-cache')
@@ -127,6 +127,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   const httpServer = await startServer({
     dir: path.join(projectDir, 'public'),
     page,
+    headers: securityHeaders(site),
     // Imported images are among the built files.
     image: imageHandler({
       roots: [path.join(projectDir, 'public'), devDir],

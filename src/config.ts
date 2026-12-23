@@ -17,6 +17,8 @@ export type Config = {
     remoteHosts?: string[]
     quality?: number
   }
+  // Sent with every answer, unless this is false.
+  securityHeaders?: boolean
   // Exports although proxy.ts, which they leave out, exists.
   export?: { ignoreProxy?: boolean }
 }

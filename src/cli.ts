@@ -11,6 +11,7 @@ import { createApp } from './create.ts'
 import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
 import { startServer } from './server.ts'
+import { securityHeaders, siteSettings } from './settings.ts'
 import { setTitle } from './title.ts'
 
 const usage = `Usage: synreact create <folder>
@@ -54,7 +55,12 @@ async function start() {
 
 async function preview() {
   const patterns = scanRoutes(path.join(project, 'app')).routes.map((r) => r.pattern)
-  const server = await startServer({ dir: path.join(project, 'dist/static'), patterns, port: Number(values.port ?? 4000) })
+  const server = await startServer({
+    dir: path.join(project, 'dist/static'),
+    patterns,
+    headers: securityHeaders(siteSettings(await loadConfig(project))),
+    port: Number(values.port ?? 4000),
+  })
   setTitle('preview')
   console.log(`http://localhost:${server.port}`)
 }

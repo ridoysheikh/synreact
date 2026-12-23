@@ -36,6 +36,25 @@ export default function DashboardPage() {
   [Builds](builds.md#export-to-the-web-synreact-export)), for a host to send, and the build says which functions it left out.
 - A page that renders in the browser has no headers of its own, as the server never loads it. Its layouts' headers apply.
 
+## Security headers
+
+`synreact dev`, `start` and `preview` send these with every answer, files and images included:
+
+| Header | What it does |
+|---|---|
+| `x-content-type-options: nosniff` | A file is only used as the type it is sent as |
+| `referrer-policy: strict-origin-when-cross-origin` | Other sites learn which site a visitor came from, not which page |
+| `x-frame-options: SAMEORIGIN` | Other sites cannot show a page in a frame, where a visitor can be tricked into clicking |
+
+A page's or layout's `headers`, and `proxy.ts`, win for the same name. For a page that other sites may frame, set
+`'content-security-policy': 'frame-ancestors *'`, or name the sites in place of `*`. Browsers then ignore `x-frame-options`.
+`securityHeaders: false` in [`synreact.config.ts`](config.md) leaves all three out.
+
+An export lists them in `dist/routes.json`, for the host to send.
+
+Two are left to you, as a wrong value breaks a site: `content-security-policy`, which says where scripts and pictures may
+come from, and `strict-transport-security`, which holds a domain to https. Set them in the root layout's `headers`.
+
 ## `cookies()`
 
 `cookies()` reads and sets cookies where the code runs. It works in `load`, `headers`, [`proxy.ts`](proxy.md)

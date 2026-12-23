@@ -13,7 +13,7 @@ import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
 import { scanRoutes, type Scan } from './routes/scan.ts'
 import type { ServerBundle } from './serve.ts'
-import { siteSettings } from './settings.ts'
+import { securityHeaders, siteSettings } from './settings.ts'
 
 export type Target = { static: true } | { server: true } | { app: Exclude<Platform, 'web'> }
 
@@ -79,14 +79,14 @@ function readAssets(assetDir: string, scan: Scan, rootDir: string) {
 
 type HeaderRules = Awaited<ReturnType<ServerBundle['headerRules']>>
 
-function writeHostFiles(out: string, patterns: string[], shell: string, headerRules: HeaderRules) {
+function writeHostFiles(out: string, patterns: string[], shell: string, headerRules: HeaderRules, headers: Record<string, string>) {
   const rules = Object.fromEntries(headerRules.map(({ pattern, headers }) => [pattern, headers]))
   for (const { pattern, dynamic } of headerRules)
     if (dynamic) console.log(`${pattern}: headers is a function, which a host cannot send. Only its fixed headers are in routes.json.`)
   fs.writeFileSync(path.join(out, '_shell.html'), shell)
   fs.writeFileSync(path.join(out, '404.html'), shell)
   // Beside the site, so that the host does not serve it.
-  fs.writeFileSync(path.join(out, '../routes.json'), JSON.stringify(routesManifest(patterns, rules), null, 2) + '\n')
+  fs.writeFileSync(path.join(out, '../routes.json'), JSON.stringify(routesManifest(patterns, rules, headers), null, 2) + '\n')
 }
 
 // What `synreact start` needs beside the server bundle.
@@ -173,7 +173,7 @@ export async function buildSite(projectDir: string, target: Target) {
       fs.rmSync(out, { recursive: true, force: true })
       throw error
     })
-    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell, await bundle!.headerRules())
+    writeHostFiles(out, scan.routes.map((r) => r.pattern), shell, await bundle!.headerRules(), securityHeaders(settings))
   }
   if (serverDir) fs.rmSync(scratch, { recursive: true, force: true })
   const index = path.join(out, 'index.html')

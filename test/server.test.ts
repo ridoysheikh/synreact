@@ -66,3 +66,24 @@ test('a page handler that fails answers 500, and the server stays up', async () 
     failing.close()
   }
 })
+
+test('every answer has the headers of the server, and a handler can replace them', async () => {
+  const other = await startServer({
+    dir: tree({ 'a.txt': 'a' }),
+    headers: { 'x-frame-options': 'SAMEORIGIN' },
+    page: (req, res) => {
+      if (req.url === '/fails') throw new Error('boom')
+      if (req.url === '/own') res.setHeader('X-Frame-Options', 'DENY')
+      res.writeHead(200).end()
+    },
+  })
+  const sent = async (url: string, method = 'GET') =>
+    (await fetch(`http://localhost:${other.port}${url}`, { method })).headers.get('x-frame-options')
+  try {
+    for (const url of ['/a.txt', '/page', '/fails', '/_synreact/none.js']) assert.equal(await sent(url), 'SAMEORIGIN', url)
+    assert.equal(await sent('/a.txt', 'POST'), 'SAMEORIGIN')
+    assert.equal(await sent('/own'), 'DENY')
+  } finally {
+    other.close()
+  }
+})

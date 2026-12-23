@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
-import { startChrome, until } from '../helpers/chrome.ts'
+import { sleep, startChrome, until } from '../helpers/chrome.ts'
 import { click, hydrated, project, see, text } from '../helpers/site.ts'
 
 let dir: string
@@ -128,6 +129,41 @@ test('headers come from layouts and pages, and the proxy comes last', async () =
   assert.equal(child.headers.get('x-seo'), 'layout')
   assert.equal(child.headers.get('x-both'), 'page /seo/child')
   assert.equal((await get('/nothing-here')).headers.get('x-seo'), null)
+})
+
+test('security headers go with pages, files, images, redirects and errors', async () => {
+  for (const url of ['/seo', '/local', '/old', '/nope', '/files/readme.txt', '/_synreact/none.js', '/_synreact/image']) {
+    const { headers } = await get(url)
+    assert.equal(headers.get('x-content-type-options'), 'nosniff', url)
+    assert.equal(headers.get('referrer-policy'), 'strict-origin-when-cross-origin', url)
+    assert.equal(headers.get('x-frame-options'), 'SAMEORIGIN', url)
+  }
+})
+
+test('another site cannot frame a page, unless the page says who may', async () => {
+  // localhost and 127.0.0.1 are different origins.
+  const outside = http.createServer((req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end(
+      `<script>shown = false; onmessage = () => (shown = true)</script>` +
+        `<iframe src="${origin}/seo/framed${req.url === '/open' ? '?open' : ''}" onload="done = true"></iframe>`,
+    )
+  })
+  await new Promise<void>((resolve) => outside.listen(0, 'localhost', resolve))
+  const at = `http://localhost:${(outside.address() as { port: number }).port}`
+  try {
+    const allowed = await chrome.open(`${at}/open`)
+    await see(allowed, 'shown', true)
+    const refused = await chrome.open(`${at}/`)
+    await see(refused, 'done', true)
+    // Longer than the allowed one took to say so.
+    await sleep(1000)
+    assert.equal(await refused.run('shown'), false)
+    await allowed.close()
+    await refused.close()
+  } finally {
+    outside.close()
+  }
 })
 
 test('a page the browser renders starts with the loader, and a rendered page has none', async () => {

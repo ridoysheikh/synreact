@@ -36,6 +36,8 @@ type ServerOptions = {
   patterns?: string[] | (() => string[])
   // Answers what is not a file, in place of the pages built for `patterns`.
   page?: Handler
+  // Sent with every answer. What answers can replace them.
+  headers?: Record<string, string>
   // Resizes images, where there is a server to.
   image?: Handler
   port?: number
@@ -47,7 +49,7 @@ type ServerOptions = {
 }
 
 export async function startServer(options: ServerOptions) {
-  const { dir, patterns = [], page, image, port = 0, host = 'localhost', immutable, dev } = options
+  const { dir, patterns = [], page, headers = {}, image, port = 0, host = 'localhost', immutable, dev } = options
   const root = path.resolve(dir)
 
   const fileFor = (pathname: string) => fileIn(root, pathname)
@@ -76,6 +78,7 @@ export async function startServer(options: ServerOptions) {
   }
 
   const server = http.createServer((req, res) => {
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
     const [pathname = '/', query] = req.url!.split('?')
     if (dev && pathname === `${publicPath}compile` && req.method === 'POST') {
       dev.compile(new URLSearchParams(query).get('file') ?? '')

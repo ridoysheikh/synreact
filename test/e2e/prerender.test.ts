@@ -28,6 +28,7 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   const manifest = JSON.parse(read('../routes.json'))
   const routes = manifest.routes.map((r: { pattern: string }) => r.pattern)
   assert.deepEqual([manifest.shell, manifest.notFound, manifest.assets], ['/_shell.html', '/404.html', '/_synreact/'])
+  assert.equal(manifest.headers['x-frame-options'], 'SAMEORIGIN')
   // An export has no server, so a page that would render on one is left to the browser, and the shell serves it.
   for (const pattern of ['/products/[id]', '/missing', '/server']) assert.ok(routes.includes(pattern), pattern)
   // A host gets the fixed headers. The child's function needs a request, so only the layout's are there.

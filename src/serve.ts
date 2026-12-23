@@ -12,7 +12,7 @@ import type { Rendered } from './render/page.tsx'
 import type { Params } from './routes/match.ts'
 import { payloadTag } from './render/payload.ts'
 import { startServer } from './server.ts'
-import { siteSettings, type SiteSettings } from './settings.ts'
+import { securityHeaders, siteSettings, type SiteSettings } from './settings.ts'
 
 export type Render = (url: URL, signal: AbortSignal, headers?: Headers) => Promise<Rendered>
 export type ServerBundle = {
@@ -144,6 +144,7 @@ export async function serve(dir: string, render: Render, { images, loader, site 
     port: Number(process.env.PORT ?? 3000),
     host,
     immutable: true,
+    headers: securityHeaders(site),
     image: imageHandler({
       roots: [path.join(dir, 'static')],
       cacheDir: path.join(dir, 'image-cache'),

@@ -27,6 +27,7 @@ made from it:
   "shell": "/_shell.html",
   "notFound": "/404.html",
   "assets": "/_synreact/",
+  "headers": { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN" },
   "routes": [{ "pattern": "/products/[id]", "headers": { "x-frame-options": "DENY" } }]
 }
 ```
@@ -35,7 +36,9 @@ For a URL, a host answers the file of that name, then the same name with `.html`
 exists and a route's `pattern` matches the URL, it answers `shell` with status 200. Any other URL gets
 `notFound` with status 404, and so does a missing file under `assets`. The patterns are in priority
 order, and are written as the folders of `app/` are, so `[id]` is one segment and `[...slug]` is
-the rest. `headers` are the fixed headers of the route, for the host to send.
+the rest. The host sends the top `headers` with every answer (see
+[Security headers](headers.md#security-headers)). Those of a route are its fixed headers, and win over the same
+name at the top, in upper or lower case.
 `404.html` is the app too, and works where a host only has a 404 page.
 
 `synreact preview` serves the folder, to look at it first.

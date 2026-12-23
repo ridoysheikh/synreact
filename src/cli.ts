@@ -61,6 +61,7 @@ async function preview() {
 
 try {
   if (command === 'build' || command === 'export') {
+    setTitle(command)
     const goal = target()
     // Without a Tauri project, only the web files are made.
     const wrap = 'app' in goal && fs.existsSync(path.join(project, 'src-tauri'))
@@ -85,9 +86,9 @@ try {
     // The Tauri dev mode shows the dev server, and runs until it is stopped.
     if (app !== undefined && !fs.existsSync(path.join(project, 'src-tauri'))) throw new Error(`No src-tauri folder. Run \`synreact add ${app}\` first.`)
     const env = app === undefined ? {} : checkApp(project, app)
-    const dev = await startDev(project, Number(values.port ?? 3000), app)
-    // The bundler names the process after itself while it starts.
+    // Named before the bundler starts, which takes a while on a big app: the system shows `MainThread` until then.
     setTitle('dev')
+    const dev = await startDev(project, Number(values.port ?? 3000), app)
     const url = `http://localhost:${dev.port}`
     console.log(url)
     if (app !== undefined) {

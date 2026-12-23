@@ -13,6 +13,8 @@ const types: Record<string, string> = {
   '.txt': 'text/plain', '.webp': 'image/webp', '.woff2': 'font/woff2',
   '.avif': 'image/avif', '.gif': 'image/gif', '.mjs': 'text/javascript', '.pdf': 'application/pdf',
   '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff',
+  '.xml': 'application/xml', '.jpeg': 'image/jpeg', '.csv': 'text/csv', '.map': 'application/json',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg',
 }
 
 export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => unknown

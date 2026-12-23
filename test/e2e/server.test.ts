@@ -219,6 +219,7 @@ test('a load that never answers is cut off', async () => {
 
 test('serves files with their types and caching, and only reads', async () => {
   assert.equal((await get('/files/readme.txt')).body, 'a real file\n')
+  assert.equal((await get('/files/sitemap.xml')).headers.get('content-type'), 'application/xml')
   const home = await get('/')
   assert.equal(home.headers.get('cache-control'), 'no-cache')
   const script = await get(home.body.match(/<script src="([^"]+)"/)![1]!)

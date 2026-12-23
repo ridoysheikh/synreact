@@ -6,6 +6,8 @@ export { publicPath } from './paths.ts'
 export type Platform = 'web' | 'android' | 'ios' | 'windows'
 export type AppPlatform = Exclude<Platform, 'web'>
 export type Config = {
+  // The language of the pages, for `<html lang>`. A page's `meta` can say another.
+  lang?: string
   apiBase?: string
   // Needed for apps. The id is a reverse domain, such as com.example.shop.
   // `entry` is the page an app opens on, for when `/` is not one of its pages.

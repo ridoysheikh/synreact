@@ -1,12 +1,13 @@
+import { escapeHtml } from './escape.ts'
 import { loaderId } from './render/payload.ts'
 import { publicPath } from './paths.ts'
 
 // What goes before and after the content of the root element.
-export function htmlParts(files: string[], head = '', data = '', loader = ''): [string, string] {
+export function htmlParts(files: string[], lang: string, head = '', data = '', loader = ''): [string, string] {
   const tags = (ext: string, tag: (url: string) => string) =>
     files.filter((f) => f.endsWith(ext)).map((f) => tag(publicPath + f)).join('')
   return [
-    '<!doctype html><html><head><meta charset="utf-8">' +
+    `<!doctype html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8">` +
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       head +
       tags('.css', (u) => `<link rel="stylesheet" href="${u}">`) +
@@ -16,4 +17,4 @@ export function htmlParts(files: string[], head = '', data = '', loader = ''): [
 }
 
 // A page with no content yet, which the browser fills. `loader` shows until it does.
-export const htmlPage = (files: string[], loader = '') => htmlParts(files, '', '', loader).join('')
+export const htmlPage = (files: string[], lang: string, loader = '') => htmlParts(files, lang, '', '', loader).join('')

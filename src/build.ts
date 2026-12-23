@@ -13,6 +13,7 @@ import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
 import { scanRoutes, type Scan } from './routes/scan.ts'
 import type { ServerBundle } from './serve.ts'
+import { siteSettings } from './settings.ts'
 
 export type Target = { static: true } | { server: true } | { app: Exclude<Platform, 'web'> }
 
@@ -140,12 +141,13 @@ export async function buildSite(projectDir: string, target: Target) {
     fs.rmSync(scratch, { recursive: true, force: true })
   }
   const { apiBase } = config
+  const settings = siteSettings(config)
   const images = imageSettings(config, kind === 'server' ? 'server' : 'static')
   // With no server to ask, the pages must know which images there will be.
   if (kind !== 'server') images.files = await publicImages(publicDir)
   if (exported) console.log(exportReport(scan, kind))
   const rootDir = findRoot(projectDir)
-  await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, images, serverDir })
+  await buildBundle({ projectDir, rootDir, outDir: assets, platform, apiBase, images, site: settings, serverDir })
   if (fs.existsSync(publicDir)) fs.cpSync(publicDir, site, { recursive: true })
   if (kind !== 'server') await buildVariants(site, images)
   const files = readStats(assets).entrypoints.client.chunks
@@ -164,7 +166,7 @@ export async function buildSite(projectDir: string, target: Target) {
     fs.writeFileSync(path.join(scratch, 'package.json'), '{"type":"commonjs"}')
     bundle = loadServer(scratch)
   }
-  const shell = htmlPage(files, await bundle?.loader())
+  const shell = htmlPage(files, settings.lang, await bundle?.loader())
   if (kind === 'static') {
     await prerender(bundle!, out, rendered!).catch((error) => {
       // Not left half written, where it could be deployed.

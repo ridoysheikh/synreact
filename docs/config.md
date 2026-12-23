@@ -6,6 +6,8 @@
 import { defineConfig } from 'synreact/config'
 
 export default defineConfig({
+  // For `<html lang>`, on every page that does not say another.
+  lang: 'en',
   // Needed for apps, see Apps. The id is a domain that is yours, written backwards.
   app: { id: 'com.example.shop', name: 'Shop', entry: '/home' },
   // Where `fetch('/items')` in `load` goes when the server renders.
@@ -18,6 +20,7 @@ export default defineConfig({
 
 | Field | Meaning |
 |---|---|
+| `lang` | The language of the pages, for `<html lang>`. `en` if not set. A layout or page can set another in its [`meta`](data.md#meta) |
 | `app.id`, `app.name` | The app's id, and its name on the device, used when `synreact add` makes the app. See [Apps](apps.md) |
 | `app.entry` | The page an app opens on, when `/` is not one of its pages |
 | `apiBase` | The address `fetch('/path')` in `load` goes to. The browser asks the same address |

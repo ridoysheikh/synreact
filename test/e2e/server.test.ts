@@ -72,6 +72,20 @@ test('the head is merged from layouts, the page and its components', async () =>
   await browser.close()
 })
 
+test('the page says its language, on the server and as the visitor moves', async () => {
+  const lang = async (url: string) => (await get(url)).body.match(/^<!doctype html><html lang="(.*?)">/)?.[1]
+  // A rendered page, the shell, a page with its own, that page from the cache, and not-found.
+  assert.deepEqual(await Promise.all(['/seo', '/local', '/seo/child', '/nope'].map(lang)), ['en-GB', 'en-GB', 'de', 'en-GB'])
+  assert.equal(await lang('/seo/child'), 'de')
+  const browser = await chrome.open(`${origin}/seo`)
+  await until(async () => Boolean(await browser.run(hydrated)))
+  await browser.run("document.querySelector('#child').click()")
+  await see(browser, 'document.documentElement.lang', 'de')
+  await browser.run('history.back()')
+  await see(browser, 'document.documentElement.lang', 'en-GB')
+  await browser.close()
+})
+
 test('a layout loads data for itself, and can send the visitor elsewhere', async () => {
   const page = await get('/guarded')
   assert.match(page.body, /LAYOUT_DATA.*Guarded page/)

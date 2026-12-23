@@ -1,5 +1,5 @@
 import { renderToReadableStream } from 'react-dom/server'
-import { headTags, MetaSink } from '../runtime/head.ts'
+import { headTags, langOf, MetaSink } from '../runtime/head.ts'
 import { createFetch } from '../runtime/load.ts'
 import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
@@ -16,6 +16,7 @@ export type Rendered = (
       status: 200 | 404
       // Says which styles to link: the route's pattern, or '' for not-found.
       pattern: string
+      lang: string
       head: string
       body: ReadableStream<Uint8Array>
       payload: Payload
@@ -26,7 +27,7 @@ export type Rendered = (
 ) & { headers?: Headers }
 
 // What a static page rendered as. Kept by URL, for a server to send again.
-export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'head' | 'payload'> & {
+export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'lang' | 'head' | 'payload'> & {
   html: string
   headers: [string, string][]
 }
@@ -97,7 +98,9 @@ async function renderProxied(
         // Components say what they want in the head as they render.
         await body.allReady
         sink.base = routeMeta(route, { data, params: route.params })
-        const head = notFound ? '' : headTags(sink.all())
+        const meta = notFound ? {} : sink.all()
+        const lang = langOf(meta)
+        const head = headTags(meta)
         const payload: Payload = {
           path: url.pathname,
           search: url.search,
@@ -112,10 +115,10 @@ async function renderProxied(
           const html = await new Response(body).text()
           if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!)
           const own = headersOf(data)
-          cache.set(url.pathname, { pattern, head, payload, html, headers: [...own] })
-          return { kind: 'page', status: 200, pattern, head, payload, headers: own, body: new Response(html).body! }
+          cache.set(url.pathname, { pattern, lang, head, payload, html, headers: [...own] })
+          return { kind: 'page', status: 200, pattern, lang, head, payload, headers: own, body: new Response(html).body! }
         }
-        return { kind: 'page', status: notFound ? 404 : 200, pattern, head, body, payload, headers: headersOf(data) }
+        return { kind: 'page', status: notFound ? 404 : 200, pattern, lang, head, body, payload, headers: headersOf(data) }
       } catch (error) {
         if (pass || !(error instanceof Redirect || error instanceof NotFoundSignal)) return failed(error)
         thrown = error

@@ -16,6 +16,7 @@ import {
   headers, loadTimeout, renderedPage, requestHeaders, requestURL, within,
 } from './serve.ts'
 import { startServer } from './server.ts'
+import { siteSettings } from './settings.ts'
 
 // Else V8 keeps every server bundle it has compiled.
 v8.setFlagsFromString('--no-compilation-cache')
@@ -56,8 +57,9 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     return writeEntry(projectDir, { seen, platform, entry })
   }
   let scan = writeEntries()
+  const site = siteSettings(config)
   const images = imageSettings(config, 'server')
-  const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, serverDir })
+  const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, site, serverDir })
 
   const client = latest(path.join(outDir, 'stats.json'), () => {
     const stats = readStats(outDir)
@@ -115,10 +117,11 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
       const assets = { scripts: browser.scripts, styles: {} }
-      return renderedPage(bundle.render, assets, loadTimeout(), await bundle.loader().catch(() => ''))(req, res)
+      const shell = htmlPage(browser.scripts, site.lang, await bundle.loader().catch(() => ''))
+      return renderedPage(bundle.render, assets, loadTimeout(), shell)(req, res)
     }
     const loader = await server()?.loader().catch(() => '')
-    res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? [], loader))
+    res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? [], site.lang, loader))
   }
 
   const httpServer = await startServer({

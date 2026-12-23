@@ -12,6 +12,7 @@ import type { Rendered } from './render/page.tsx'
 import type { Params } from './routes/match.ts'
 import { payloadTag } from './render/payload.ts'
 import { startServer } from './server.ts'
+import { siteSettings, type SiteSettings } from './settings.ts'
 
 export type Render = (url: URL, signal: AbortSignal, headers?: Headers) => Promise<Rendered>
 export type ServerBundle = {
@@ -59,7 +60,7 @@ export async function renderWithin(
 }
 
 export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, styles }: Assets) =>
-  htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.head, payloadTag(page.payload))
+  htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.lang, page.head, payloadTag(page.payload))
 
 export const needsOrigin = (address: string) =>
   `load() fetches "${address}", which only the browser can resolve. ` +
@@ -88,7 +89,7 @@ function begin(res: http.ServerResponse, status: number, own: Record<string, str
   res.writeHead(status)
 }
 
-export function renderedPage(render: Render, assets: Assets, timeout: number, loader = '') {
+export function renderedPage(render: Render, assets: Assets, timeout: number, shell: string) {
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const controller = new AbortController()
     res.on('close', () => res.writableEnded || controller.abort())
@@ -116,7 +117,7 @@ export function renderedPage(render: Render, assets: Assets, timeout: number, lo
         console.error("If this page needs the browser to render, add `export const render = 'browser'` to it.")
       }
       begin(res, result.status, headers, result.headers)
-      return res.end(htmlPage(assets.scripts, loader))
+      return res.end(shell)
     }
     const { body } = result
     const [before, after] = pageParts(result, assets)
@@ -130,14 +131,14 @@ export function renderedPage(render: Render, assets: Assets, timeout: number, lo
   }
 }
 
-type ServeOptions = { images?: Pick<ImageSettings, 'hosts' | 'quality'>; loader?: string }
+type ServeOptions = { images?: Pick<ImageSettings, 'hosts' | 'quality'>; loader?: string; site?: SiteSettings }
 
-export async function serve(dir: string, render: Render, { images, loader }: ServeOptions = {}) {
+export async function serve(dir: string, render: Render, { images, loader, site = siteSettings({}) }: ServeOptions = {}) {
   // A burst of requests would else grow V8's young space, a third more memory at the peak.
   v8.setFlagsFromString('--semi-space-growth-factor=1')
   const assets: Assets = readJson(path.join(dir, 'assets.json'))
   const host = process.env.HOST ?? '0.0.0.0'
-  const rendered = renderedPage(render, assets, loadTimeout(), loader)
+  const rendered = renderedPage(render, assets, loadTimeout(), htmlPage(assets.scripts, site.lang, loader))
   const server = await startServer({
     dir: path.join(dir, 'static'),
     port: Number(process.env.PORT ?? 3000),

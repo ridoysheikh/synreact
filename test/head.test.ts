@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { headTags, mergeMeta } from '../src/runtime/head.ts'
+import { headTags, langOf, mergeMeta } from '../src/runtime/head.ts'
 
 test('writes escaped head tags and leaves out what is missing', () => {
   const tags = headTags({ title: 'A <b> & "c"', description: '</script>', image: 'https://x.test/i.png?a=1&b=2' })
@@ -49,4 +49,16 @@ test('writes robots, icons, social tags, languages and structured data', () => {
   const script = tags.match(/<script data-synreact type="application\/ld\+json">(.*?)<\/script>/)![1]!
   assert.deepEqual(JSON.parse(script), { name: '</script><b>' })
   assert.doesNotMatch(script, /</)
+})
+
+test('the language is the deepest one set, or that of the site', () => {
+  assert.equal(langOf(mergeMeta([{ lang: 'de' }, { title: 'Tee' }])), 'de')
+  assert.equal(langOf(mergeMeta([{ lang: 'de' }, { lang: 'fr' }])), 'fr')
+  assert.equal(langOf({}), 'en')
+  process.env.SYNREACT_SITE = '{"lang":"bn"}'
+  try {
+    assert.equal(langOf({}), 'bn')
+  } finally {
+    delete process.env.SYNREACT_SITE
+  }
 })

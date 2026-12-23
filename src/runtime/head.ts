@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useId } from 'react'
+import { escapeHtml } from '../escape.ts'
+import { builtSite } from '../settings.ts'
 import type { Meta, MetaContext, MetaExport } from './manifest.ts'
 
 type Tag = { name: 'title' | 'meta' | 'link' | 'script'; attributes?: Record<string, string>; text?: string; raw?: boolean }
@@ -86,18 +88,18 @@ function tags(source: Meta) {
   return list
 }
 
-const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => entities[c]!)
+export const langOf = (meta: Meta) => meta.lang || builtSite().lang
 
 export const headTags = (meta: Meta) =>
   tags(meta)
     .map(({ name, attributes = {}, text, raw }) => {
-      const written = Object.entries(attributes).map(([key, value]) => ` ${key}="${escape(value)}"`).join('')
-      return `<${name} ${marker}${written}>${text === undefined ? '' : `${raw ? text : escape(text)}</${name}>`}`
+      const written = Object.entries(attributes).map(([key, value]) => ` ${key}="${escapeHtml(value)}"`).join('')
+      return `<${name} ${marker}${written}>${text === undefined ? '' : `${raw ? text : escapeHtml(text)}</${name}>`}`
     })
     .join('')
 
 export function applyHead(meta: Meta) {
+  document.documentElement.lang = langOf(meta)
   document.head.querySelectorAll(`[${marker}]`).forEach((element) => element.remove())
   for (const { name, attributes = {}, text = '' } of tags(meta)) {
     const element = document.createElement(name)

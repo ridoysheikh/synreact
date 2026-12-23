@@ -8,6 +8,7 @@ import { cookiesOf, provideJar, type Jar } from '../runtime/cookies.ts'
 import { runProxy } from '../runtime/proxy.ts'
 import { fixedHeaders } from '../runtime/response-headers.ts'
 import { serve } from '../serve.ts'
+import { builtSite } from '../settings.ts'
 import { renderPage, type Cached } from './page.tsx'
 
 const requests = new AsyncLocalStorage<Jar>()
@@ -35,7 +36,7 @@ export function register(app: AppManifest, compiled: string[] = []) {
   // Dev renders afresh, as its pages change.
   const kept = new Map<string, Cached>()
   const listen = async (dir: string) =>
-    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings(), loader: await loader() })
+    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings(), site: builtSite(), loader: await loader() })
   // The loader as plain HTML, for the page a browser renders.
   const loader = async () => (app.loader ? renderToStaticMarkup(createElement((await app.loader()).default)) : '')
   Object.assign(globalThis, { __synreact: { render, target, listen, loader, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })

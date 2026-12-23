@@ -1,6 +1,8 @@
 import { defineConfig } from 'synreact/config'
 
 export default defineConfig({
+  // For `<html lang>`, on every page that does not say another.
+  lang: 'en',
   // Needed for apps, see Apps. The id is a domain that is yours, written backwards.
   app: { id: 'com.example.shop', name: 'Shop', entry: '/home' },
   // Where `fetch('/items')` in `load` goes when the server renders.

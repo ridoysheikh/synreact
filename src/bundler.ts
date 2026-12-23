@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { build, serve } from './pack/cjs/index.js'
 import { publicPath, type Platform } from './config.ts'
 import type { ImageSettings } from './images/url.ts'
+import type { SiteSettings } from './settings.ts'
 
 export type BundleOptions = {
   projectDir: string
@@ -12,6 +13,7 @@ export type BundleOptions = {
   platform?: Platform
   apiBase?: string
   images: ImageSettings
+  site: SiteSettings
   dev?: boolean
   // Where to write the server bundle, if there is to be one.
   serverDir?: string
@@ -33,7 +35,7 @@ const imageRules = {
   },
 }
 
-function options({ outDir, platform = 'web', apiBase = '', images, dev = false, serverDir }: BundleOptions) {
+function options({ outDir, platform = 'web', apiBase = '', images, site, dev = false, serverDir }: BundleOptions) {
   return {
     dev,
     config: {
@@ -52,6 +54,7 @@ function options({ outDir, platform = 'web', apiBase = '', images, dev = false, 
       define: {
         'process.env.SYNREACT_PLATFORM': JSON.stringify(platform),
         'process.env.SYNREACT_API_BASE': JSON.stringify(apiBase),
+        'process.env.SYNREACT_SITE': JSON.stringify(JSON.stringify(site)),
         'process.env.SYNREACT_IMAGE_MODE': JSON.stringify(images.mode),
         'process.env.SYNREACT_IMAGE_HOSTS': JSON.stringify(JSON.stringify(images.hosts)),
         'process.env.SYNREACT_IMAGES': JSON.stringify(JSON.stringify(images.files)),

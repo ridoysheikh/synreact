@@ -4,6 +4,8 @@ import type { Mode } from '../routes/scan.ts'
 
 export type LoadContext = { params: Params; search: URLSearchParams; fetch: typeof fetch; signal: AbortSignal }
 export type Meta = {
+  // For `<html lang>`, in place of the one in synreact.config.ts.
+  lang?: string
   // A template, such as '%s | Shop', applies to the titles under it. `default` shows if none is set.
   title?: string | { default?: string; template?: string }
   description?: string

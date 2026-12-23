@@ -1,4 +1,4 @@
-export const meta = () => ({ title: 'Child', description: 'From the page' })
+export const meta = () => ({ lang: 'de', title: 'Child', description: 'From the page' })
 
 export const headers = ({ url }: { url: URL }) => ({ 'x-both': `page ${url.pathname}` })
 

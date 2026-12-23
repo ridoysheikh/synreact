@@ -142,10 +142,11 @@ export default function BlogLayout({ children }: { children: ReactNode }) {
 
 A page that sets `title: 'Tea'` gets `Tea | The Blog`. A page that sets none gets the `default`.
 
-The fields are `title`, `description`, `canonical`, `image`, `robots` (a string, or `{ index, follow }`),
+The fields are `lang`, `title`, `description`, `canonical`, `image`, `robots` (a string, or `{ index, follow }`),
 `keywords`, `themeColor`, `icons` (`icon`, `apple`), `openGraph` (`type`, `siteName`, `locale`, `url`),
 `twitter` (`card`, `site`, `creator`), `alternates` (a URL for each language) and `jsonLd`.
-Objects merge by key and `jsonLd` adds up.
+Objects merge by key and `jsonLd` adds up. `lang` is for `<html lang>`, in place of the one in
+[`synreact.config.ts`](config.md).
 
 Any component can add to the head, for what only it knows. `<Head />` takes the same fields,
 and `useMeta(meta)` is the hook. They are read in the order of rendering, so the deepest wins:

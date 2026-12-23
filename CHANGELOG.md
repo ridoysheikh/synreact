@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.2.3 - 2026-12-23
+
+### Fixes
+
+- name the process before the bundler starts (`2789d6b`)
+
 ## 0.2.2 - 2026-12-22
 
 ### Fixes

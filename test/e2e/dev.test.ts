@@ -255,8 +255,4 @@ test('a notice shows while a slow build runs, also with the button hidden, and g
     originals.forEach(([f, source]) => fs.writeFileSync(f, source))
     fs.rmSync(heavy)
   }
-  // The server is closed next, which must not come in the middle of this build.
-  await page.see(text('h1'), 'SynReact home')
-  await page.see(inside('root.querySelector(".note").hidden'), true)
-  await sleep(500)
 })

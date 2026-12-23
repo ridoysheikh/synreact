@@ -105,6 +105,8 @@ function addIssuesToErrors(errors, issues) {
 function getClientIssueKey(id) {
     return `client:${id}`;
 }
+// How long closing waits for a build to end.
+const closeLimit = 5000;
 async function createHotReloader(bundleOptions, projectPath, rootPath, onClientBuild, onBuild, onFatalError) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     const sessionId = Math.floor(Number.MAX_SAFE_INTEGER * Math.random());
@@ -184,6 +186,7 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
     const currentWriteIssues = new Map();
     const currentWriteFailures = new Set();
     let projectUpdateInProgress = false;
+    let onUpdateEnd;
     let lastBroadcastWriteErrors = new Map();
     const backgroundWatchSubscriptions = new Set();
     let currentWatchedEntrypoints = [];
@@ -885,6 +888,7 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             hmrEventHappened = false;
             progress === null || progress === void 0 ? void 0 : progress.stop();
             closed = true;
+            const idle = await updatesEnded();
             cancelPublication === null || cancelPublication === void 0 ? void 0 : cancelPublication();
             const disposePromise = Promise.all([
                 disposeBackgroundWatchSubscriptions(),
@@ -892,7 +896,9 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                 (_b = updatesSubscription === null || updatesSubscription === void 0 ? void 0 : updatesSubscription.return) === null || _b === void 0 ? void 0 : _b.call(updatesSubscription),
             ]);
             closePromise !== null && closePromise !== void 0 ? closePromise : (closePromise = outputWriteTask
-                .then(() => reason === "process-exit" && !persistentCaching
+                .then(() => !idle
+                ? undefined
+                : reason === "process-exit" && !persistentCaching
                 ? project.onExit()
                 : project.shutdown())
                 .catch((err) => {
@@ -938,6 +944,20 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
         rejectInitialWrite = undefined;
     }
     finishHmrEvent(Date.now() - initialBuildStart);
+    // The engine's shutdown never returns if it is called during a build. False if one is still running.
+    async function updatesEnded() {
+        const deadline = Date.now() + closeLimit;
+        while (projectUpdateInProgress && Date.now() < deadline) {
+            await new Promise((resolve) => {
+                const timer = setTimeout(resolve, deadline - Date.now());
+                onUpdateEnd = () => {
+                    clearTimeout(timer);
+                    resolve();
+                };
+            });
+        }
+        return !projectUpdateInProgress;
+    }
     async function handleProjectUpdates() {
         updatesSubscription = project.updateInfoSubscribe(30);
         for await (const updateMessage of updatesSubscription) {
@@ -949,6 +969,7 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                 }
                 case "end": {
                     projectUpdateInProgress = false;
+                    onUpdateEnd === null || onUpdateEnd === void 0 ? void 0 : onUpdateEnd();
                     broadcastBuilt();
                     finishHmrEvent(updateMessage.value.duration);
                     break;

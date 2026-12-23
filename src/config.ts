@@ -19,6 +19,8 @@ export type Config = {
   }
   // Sent with every answer, unless this is false.
   securityHeaders?: boolean
+  // Which console messages of the page `synreact dev` prints: warnings and errors, errors, all, or none.
+  browserToTerminal?: 'warn' | 'error' | boolean
   // Exports although proxy.ts, which they leave out, exists.
   export?: { ignoreProxy?: boolean }
 }

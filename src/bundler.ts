@@ -15,6 +15,8 @@ export type BundleOptions = {
   images: ImageSettings
   site: SiteSettings
   dev?: boolean
+  // Dev only, for the dev tools in the page.
+  devtools?: { log: 'warn' | 'error' | boolean; version: string }
   // Where to write the server bundle, if there is to be one.
   serverDir?: string
 }
@@ -35,7 +37,7 @@ const imageRules = {
   },
 }
 
-function options({ outDir, platform = 'web', apiBase = '', images, site, dev = false, serverDir }: BundleOptions) {
+function options({ outDir, platform = 'web', apiBase = '', images, site, dev = false, serverDir, devtools }: BundleOptions) {
   return {
     dev,
     config: {
@@ -59,6 +61,7 @@ function options({ outDir, platform = 'web', apiBase = '', images, site, dev = f
         'process.env.SYNREACT_IMAGE_HOSTS': JSON.stringify(JSON.stringify(images.hosts)),
         'process.env.SYNREACT_IMAGES': JSON.stringify(JSON.stringify(images.files)),
         'process.env.SYNREACT_IMAGE_QUALITY': JSON.stringify(String(images.quality ?? '')),
+        ...(devtools && { 'process.env.SYNREACT_DEVTOOLS': JSON.stringify(JSON.stringify(devtools)) }),
       },
       sourceMaps: dev,
       stats: true,

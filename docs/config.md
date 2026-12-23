@@ -27,6 +27,7 @@ export default defineConfig({
 | `images.remoteHosts` | Hosts whose pictures may be resized. By host name: any port, and plain http |
 | `images.quality` | WebP quality, 1 to 100 |
 | `securityHeaders` | `false` leaves out the [security headers](headers.md#security-headers) every answer has |
+| `browserToTerminal` | What `synreact dev` prints of the page's console: `'warn'` for warnings and errors, which is the default, `'error'` for errors only, `true` for everything, `false` for nothing |
 | `export.ignoreProxy` | Exports although `proxy.ts` exists, which an export leaves out |
 
 ## Files

@@ -9,6 +9,7 @@ import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
 import { htmlPage } from './html.ts'
 import { imageHandler } from './images/resize.ts'
+import { devHandlers } from './devtools/handlers.ts'
 import { loadServer } from './load-server.ts'
 import { specifierFor } from './routes/generate.ts'
 import { matchRoute } from './routes/match.ts'
@@ -17,6 +18,7 @@ import {
 } from './serve.ts'
 import { startServer } from './server.ts'
 import { securityHeaders, siteSettings } from './settings.ts'
+import { ownVersion } from './title.ts'
 
 // Else V8 keeps every server bundle it has compiled.
 v8.setFlagsFromString('--no-compilation-cache')
@@ -59,7 +61,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   let scan = writeEntries()
   const site = siteSettings(config)
   const images = imageSettings(config, 'server')
-  const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, site, serverDir })
+  const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, site, serverDir, devtools: { log: config.browserToTerminal ?? 'warn', version: ownVersion() } })
 
   const client = latest(path.join(outDir, 'stats.json'), () => {
     const stats = readStats(outDir)
@@ -136,7 +138,16 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       quality: images.quality,
     }),
     port,
-    dev: { upstream: bundler.port, compile },
+    dev: {
+      upstream: bundler.port,
+      post: {
+        ...devHandlers({ rootDir, projectDir, outDir }),
+        compile(req, res) {
+          compile(requestURL(req).searchParams.get('file') ?? '')
+          res.writeHead(204).end()
+        },
+      },
+    },
   }).catch(async (error) => {
     await bundler.close()
     throw error

@@ -31,6 +31,10 @@ export function fileIn(root: string, pathname: string) {
   }
 }
 
+// Another site's page can post here too, and must not reach the dev tools.
+const sameOrigin = ({ headers }: http.IncomingMessage) =>
+  headers.origin === undefined || URL.parse(headers.origin)?.host === headers.host
+
 type ServerOptions = {
   dir: string
   patterns?: string[] | (() => string[])
@@ -44,8 +48,8 @@ type ServerOptions = {
   host?: string
   // Names under the public path change with their content.
   immutable?: boolean
-  // In dev, assets and the reload socket come from the bundler.
-  dev?: { upstream: number; compile(file: string): void }
+  // In dev, assets and the reload socket come from the bundler. `post` answers the page's dev tools, by name.
+  dev?: { upstream: number; post: Record<string, Handler> }
 }
 
 export async function startServer(options: ServerOptions) {
@@ -79,11 +83,10 @@ export async function startServer(options: ServerOptions) {
 
   const server = http.createServer((req, res) => {
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
-    const [pathname = '/', query] = req.url!.split('?')
-    if (dev && pathname === `${publicPath}compile` && req.method === 'POST') {
-      dev.compile(new URLSearchParams(query).get('file') ?? '')
-      return res.writeHead(204).end()
-    }
+    const [pathname = '/'] = req.url!.split('?')
+    const name = pathname.slice(publicPath.length)
+    const post = dev && req.method === 'POST' && pathname.startsWith(publicPath) && Object.hasOwn(dev.post, name) && dev.post[name]
+    if (post) return sameOrigin(req) ? handle(post, req, res) : res.writeHead(403).end()
     const reads = req.method === 'GET' || req.method === 'HEAD'
     if (image && reads && pathname === imagePath) return handle(image, req, res)
     if (dev && pathname.startsWith(publicPath)) return forward(req, res, dev.upstream)

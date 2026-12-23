@@ -1,7 +1,9 @@
-import { buildEvent, messageOf, refreshEvent, rows, viewEvent, type ViewInfo } from './devtools.ts'
+import { buildEvent, compilingEvent, messageOf, refreshEvent, rows, viewEvent, type ViewInfo } from './devtools.ts'
 import { store, stored } from './storage.ts'
 
 const hiddenKey = 'synreact:devtools-hidden'
+// A build shorter than this shows no notice, which would only flicker.
+const noticeDelay = 150
 
 const style = `
 :host{all:initial}
@@ -20,6 +22,10 @@ button{font:inherit;cursor:pointer}
 .bar{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #2a2a30}
 .bar button{padding:5px 10px;border:1px solid #3a3a42;border-radius:6px;background:#1c1c21;color:#e8e8ec}
 .bar button:hover{background:#26262c}
+.note{position:fixed;left:60px;bottom:20px;z-index:2147483646;display:flex;align-items:center;gap:8px;height:28px;padding:0 12px;border:1px solid #3a3a42;border-radius:14px;background:#111114;color:#e8e8ec;font:12px/1 ui-sans-serif,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.dot[hidden]~.note{left:16px}
+.spin{width:12px;height:12px;border:2px solid #3a3a42;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
 `
 
 function install() {
@@ -39,13 +45,21 @@ function install() {
   const panel = document.createElement('div')
   panel.className = 'panel'
   panel.hidden = true
-  root.append(css, panel, button)
+  const note = document.createElement('div')
+  note.className = 'note'
+  note.hidden = true
+  note.setAttribute('role', 'status')
+  const spinner = document.createElement('span')
+  spinner.className = 'spin'
+  note.append(spinner, 'Compiling…')
+  root.append(css, panel, button, note)
   button.append(badge)
 
   let view: ViewInfo | undefined
   let build: string[] = []
   let caught: string[] = []
   let open = false
+  let notice: ReturnType<typeof setTimeout> | undefined
   button.hidden = stored(hiddenKey) !== null
 
   const text = (tag: string, className: string, value: string) => {
@@ -90,6 +104,11 @@ function install() {
   addEventListener('keydown', (event) => event.key === 'Escape' && open && ((open = false), draw()))
   addEventListener(viewEvent, (event) => ((view = (event as CustomEvent<ViewInfo>).detail), draw()))
   addEventListener(buildEvent, (event) => ((build = (event as CustomEvent<string[]>).detail), draw()))
+  addEventListener(compilingEvent, (event) => {
+    clearTimeout(notice)
+    if ((event as CustomEvent<boolean>).detail) notice = setTimeout(() => (note.hidden = false), noticeDelay)
+    else note.hidden = true
+  })
   addEventListener('error', (event) => ((caught = [...caught, event.message || 'Error'].slice(-20)), draw()))
   addEventListener('unhandledrejection', (event) => ((caught = [...caught, messageOf(event.reason)].slice(-20)), draw()))
   document.body.append(host)

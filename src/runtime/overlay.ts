@@ -1,18 +1,19 @@
-import { buildEvent } from './devtools.ts'
+import { buildEvent, compilingEvent } from './devtools.ts'
 import './indicator.ts'
 
 type Frame = { action?: string; errors?: { message: string }[] }
 
 const colours = /\u001b\[[0-9;]*m/g
 
-// The errors a bundler message leaves on screen. None means the message changes nothing.
-export function buildErrors(data: string): string[] | undefined {
+// That a build has begun, or the errors of one that ended. Nothing for any other message.
+export function buildState(data: string): 'building' | string[] | undefined {
   let frame: Frame
   try {
     frame = JSON.parse(data)
   } catch {
     return undefined
   }
+  if (frame.action === 'building') return 'building'
   if (frame.action !== 'built' && frame.action !== 'sync') return undefined
   return (frame.errors ?? []).map((error) => error.message.replace(colours, '').trim())
 }
@@ -20,6 +21,7 @@ export function buildErrors(data: string): string[] | undefined {
 // Longer waits while the server is away, so that a stopped server is not asked every 2 seconds for ever.
 export const retryDelay = (attempt: number) => Math.min(2000 * 2 ** attempt, 30000)
 
+const compiling = (running: boolean) => dispatchEvent(new CustomEvent(compilingEvent, { detail: running }))
 const remove = () => document.getElementById('synreact-overlay')?.remove()
 
 function show(errors: string[]) {
@@ -49,10 +51,16 @@ function watch(attempt = 0) {
   const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/turbopack-hmr`)
   socket.onopen = () => (attempt = 0)
   socket.onmessage = (event) => {
-    const errors = buildErrors(String(event.data))
-    if (errors) show(errors)
+    const state = buildState(String(event.data))
+    if (!state) return
+    compiling(state === 'building')
+    if (state !== 'building') show(state)
   }
-  socket.onclose = () => setTimeout(() => watch(attempt + 1), retryDelay(attempt))
+  socket.onclose = () => {
+    // The end of the build would never be heard.
+    compiling(false)
+    setTimeout(() => watch(attempt + 1), retryDelay(attempt))
+  }
 }
 
 // The entry runs again when routes change, and one socket is enough.

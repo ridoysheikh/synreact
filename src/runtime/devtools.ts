@@ -12,6 +12,8 @@ export type ViewInfo = {
 export const viewEvent = 'synreact:view'
 export const refreshEvent = 'synreact:refresh'
 export const buildEvent = 'synreact:build'
+// Its detail says whether a build is running.
+export const compilingEvent = 'synreact:compiling'
 
 // What the panel says about the page on screen.
 export function rows(view: ViewInfo): [string, string][] {

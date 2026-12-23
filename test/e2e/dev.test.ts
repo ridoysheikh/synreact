@@ -232,3 +232,31 @@ test('the round button can be hidden, and stays hidden after a reload', async ()
   await page.run('window.marker = 1; location.reload()')
   await page.see('window.marker === undefined && ' + hidden, true)
 })
+
+test('a notice shows while a slow build runs, also with the button hidden, and goes when it ends', async () => {
+  const page = await visit('/')
+  await page.run('sessionStorage.setItem("synreact:devtools-hidden", "1"); window.marker = 1; location.reload()')
+  await page.see('window.marker === undefined && ' + inside('root?.querySelector(".note")?.hidden'), true)
+  // Counted as it appears, since a build may end between two looks at the page.
+  await page.run(inside(`(() => {
+    window.notices = 0
+    new MutationObserver((changes) => changes.forEach(({ target }) => target.hidden || window.notices++))
+      .observe(root.querySelector('.note'), { attributes: true, attributeFilter: ['hidden'] })
+  })()`))
+  const heavy = file('app/heavy.ts')
+  fs.writeFileSync(heavy, Array.from({ length: 40000 }, (_, i) => `export const value${i} = (a: number) => ({ a, b: [a + ${i}, 'x${i}'] })`).join('\n'))
+  try {
+    edit(home, 'SynReact home', 'Heavy home')
+    edit(home, 'export default', "import * as heavy from './heavy'\n;(globalThis as any).heavy = Object.keys(heavy).length\nexport default")
+    await page.see('window.heavy', 40000)
+    await page.see('window.notices > 0', true)
+    await page.see(inside('root.querySelector(".note").hidden'), true)
+  } finally {
+    originals.forEach(([f, source]) => fs.writeFileSync(f, source))
+    fs.rmSync(heavy)
+  }
+  // The server is closed next, which must not come in the middle of this build.
+  await page.see(text('h1'), 'SynReact home')
+  await page.see(inside('root.querySelector(".note").hidden'), true)
+  await sleep(500)
+})

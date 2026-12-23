@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.3.0 - 2026-12-23
+
+### Features
+
+- send security headers by default (`43e89bf`)
+- set the language of the page (`449e4f9`)
+- show a notice while dev compiles (`44281b7`)
+- let the dev button be hidden (`436886f`)
+
+### Fixes
+
+- close the dev server while a build runs (`2c4c157`)
+
 ## 0.2.4 - 2026-12-23
 
 ### Fixes

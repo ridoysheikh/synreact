@@ -97,7 +97,7 @@ function addIssuesToErrors(errors, issues) {
                 continue;
             }
             errors.set(key, {
-                message: (0, pack_shared_1.formatIssue)(issue, false),
+                message: (0, pack_shared_1.formatIssue)(issue),
             });
         }
     }
@@ -326,10 +326,20 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
         addIssuesToErrors(errors, currentEntryIssues);
         return errors;
     }
+    let printedErrors = new Set();
+    // Each error once, however many bundles and builds it is in.
+    function printBuildErrors(errors) {
+        const messages = new Set([...errors.values()].map((error) => error.message));
+        for (const message of messages)
+            if (!printedErrors.has(message))
+                console.error(`\u001b[31m⨯\u001b[39m ${message.trimEnd()}\n`);
+        printedErrors = messages;
+    }
     function broadcastBuilt(writeErrors = getWriteErrors()) {
         sendEnqueuedMessages();
         lastBroadcastWriteErrors = writeErrors;
         const errors = getBuildErrors(writeErrors);
+        printBuildErrors(errors);
         for (const client of clients) {
             const state = clientStates.get(client);
             if (!state)
@@ -502,8 +512,10 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
         // Native callbacks for both targets and several endpoints can arrive in one turn.
         setImmediate(() => {
             void flushEndpointBatch(batch).catch((error) => {
-                if (!closed)
-                    console.error(error);
+                // What is wrong in the source is printed by `printBuildErrors`.
+                if (closed || error.name === "ModuleBuildError")
+                    return;
+                console.error(error);
             });
         });
     }
@@ -534,7 +546,7 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                         if (closed || generation !== backgroundWatchGeneration) {
                             return;
                         }
-                        (0, common_1.processIssues)(currentEntryIssues, issueKey, data, false, true);
+                        (0, common_1.processIssues)(currentEntryIssues, issueKey, data, false, false);
                         if (hasBlockingResultIssues(data)) {
                             markHmrEvent();
                             sendEnqueuedMessagesDebounce();
@@ -567,7 +579,7 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
         state.subscriptions.set(id, subscription);
         const issueKey = getClientIssueKey(id);
         try {
-            await (0, hmrSubscription_1.consumeHmrSubscription)(subscription, (data) => (0, common_1.processIssues)(state.clientIssues, issueKey, data, false, true), (data) => sendTurbopackMessage(client, data));
+            await (0, hmrSubscription_1.consumeHmrSubscription)(subscription, (data) => (0, common_1.processIssues)(state.clientIssues, issueKey, data, false, false), (data) => sendTurbopackMessage(client, data));
         }
         catch (e) {
             // The client might be using an HMR session from a previous server, tell them

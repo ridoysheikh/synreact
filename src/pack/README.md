@@ -9,6 +9,7 @@ What was changed:
 - `shared/` is `@utoo/pack-shared`, and `cjs/` requires it by path.
 - The analyzer commands and their files are left out.
 - The dev server no longer renames the process, and the messages say SynReact.
+- A build error is printed once, without the bundler's own stack, and is sent to the browser in colour.
 - Closing the dev server waits for a running build, as the engine's shutdown never returns during one.
 
 The Turbopack engine itself is native code, which is not copied: it comes from the

@@ -66,7 +66,8 @@ as the build is the same for all of them. Escape puts it away.
 
 A round button at the bottom left of the page opens a panel with the route, how it
 renders, its params and how long its `load` took, and can run that `load` again. A red
-number on it counts build errors, uncaught errors and a `load` that threw. It is only there in dev.
+number on it counts build errors, uncaught errors and a `load` that threw. **Hide** in the
+panel puts the button away until the tab is closed. It is only there in dev.
 
 ## Hooks
 

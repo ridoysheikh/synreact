@@ -208,8 +208,9 @@ test('a page that cannot run on the server leaves the others rendering', async (
   fs.rmSync(path.dirname(about), { recursive: true })
 })
 
+const inside = (expression: string) => `(() => { const root = document.getElementById('synreact-devtools')?.shadowRoot; return ${expression} })()`
+
 test('a round button shows the page, and counts uncaught errors', async () => {
-  const inside = (expression: string) => `(() => { const root = document.getElementById('synreact-devtools')?.shadowRoot; return ${expression} })()`
   const page = await visit('/')
   await until(async () => Boolean(await page.run(inside('root?.querySelector(".dot")'))), 20000)
   await page.see(inside('root.querySelector(".bad").hidden'), true)
@@ -218,4 +219,16 @@ test('a round button shows the page, and counts uncaught errors', async () => {
   await page.run(`setTimeout(() => { throw new Error('FROM_PAGE') })`)
   await until(async () => (await page.run(inside('root.querySelector(".bad").textContent'))) === '1', 20000)
   assert.match(String(await page.run(inside('root.querySelector(".err").textContent'))), /FROM_PAGE/)
+})
+
+test('the round button can be hidden, and stays hidden after a reload', async () => {
+  const page = await visit('/')
+  const hidden = inside('root?.querySelector(".dot")?.hidden')
+  await page.see(hidden, false)
+  await page.run(inside('root.querySelector(".dot").click()'))
+  await page.run(inside('[...root.querySelectorAll(".bar button")].find((b) => b.textContent === "Hide").click()'))
+  await page.see(hidden, true)
+  await page.see(inside('root.querySelector(".panel").hidden'), true)
+  await page.run('window.marker = 1; location.reload()')
+  await page.see('window.marker === undefined && ' + hidden, true)
 })

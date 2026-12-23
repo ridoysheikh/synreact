@@ -1,8 +1,12 @@
 import { buildEvent, messageOf, refreshEvent, rows, viewEvent, type ViewInfo } from './devtools.ts'
+import { store, stored } from './storage.ts'
+
+const hiddenKey = 'synreact:devtools-hidden'
 
 const style = `
 :host{all:initial}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 button{font:inherit;cursor:pointer}
 .dot{position:fixed;left:16px;bottom:16px;z-index:2147483646;width:36px;height:36px;border-radius:50%;border:1px solid #3a3a42;background:#111114;color:#fff;font:700 15px/1 ui-sans-serif,system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .dot:hover{background:#1c1c21}
@@ -42,6 +46,7 @@ function install() {
   let build: string[] = []
   let caught: string[] = []
   let open = false
+  button.hidden = stored(hiddenKey) !== null
 
   const text = (tag: string, className: string, value: string) => {
     const node = document.createElement(tag)
@@ -69,7 +74,15 @@ function install() {
     refresh.onclick = () => dispatchEvent(new Event(refreshEvent))
     const clear = text('button', '', 'Clear errors')
     clear.onclick = () => ((caught = []), draw())
-    bar.append(refresh, clear)
+    const hide = text('button', '', 'Hide')
+    hide.title = 'Until this tab is closed'
+    hide.onclick = () => {
+      store(hiddenKey, '1')
+      button.hidden = true
+      open = false
+      draw()
+    }
+    bar.append(refresh, clear, hide)
     panel.append(bar)
   }
 

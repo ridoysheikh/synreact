@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.2.4 - 2026-12-23
+
+### Fixes
+
+- serve xml and media files with their types (`44d616d`)
+
 ## 0.2.3 - 2026-12-23
 
 ### Fixes

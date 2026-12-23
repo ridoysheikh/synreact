@@ -26,7 +26,7 @@
     "./config": "./src/config.ts",
     "./env": "./src/env.d.ts",
     "./compile": "./src/runtime/compile.ts",
-    "./overlay": "./src/runtime/overlay.ts",
+    "./devtools": "./src/runtime/devtools/index.ts",
     "./server": "./src/render/register.ts",
     "./start": "./src/runtime/start.tsx"
   },

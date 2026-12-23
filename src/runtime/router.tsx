@@ -5,12 +5,12 @@ import {
 import { loaderId, payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { MetaSink, SinkContext } from './head.ts'
-import { refreshEvent, viewEvent, type ViewInfo } from './devtools.ts'
+import { refreshEvent, reportError, viewEvent, type ViewInfo } from './devtools/events.ts'
 import { createFetch } from './load.ts'
 import { seedStores } from './store.ts'
 import type { AppManifest } from './manifest.ts'
 import { hasLoad, keptLayoutData, lacksData, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
-import { NotFoundSignal, Redirect } from './signals.ts'
+import { isSignal, NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
 
@@ -20,7 +20,7 @@ export type View = Route & {
   data?: unknown
   layoutData?: unknown[]
   pending?: boolean
-  // How long `load` took in this browser, shown by the dev indicator.
+  // How long `load` took in this browser, shown by the dev tools.
   ms?: number
 }
 type Scroll = { y: number; hash: string }
@@ -216,16 +216,21 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     if (app !== hydrated) void show(current.current, wanted.current)
   }, [app, hydrated, show])
 
-  // Dev only: the indicator shows the page on screen, and can run its load again.
+  // Dev only: the dev tools show the page on screen and what its `load` threw, and can run it again.
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development' || !view) return
     const { url, pattern, mode, params, pending = false, ms, thrown } = view
     const info: ViewInfo = {
       url: url.href, pattern, mode, params, pending, ms,
-      error: thrown === undefined ? undefined : thrown instanceof Error ? thrown.message : String(thrown),
+      error: thrown === undefined || isSignal(thrown) ? undefined : thrown instanceof Error ? thrown.message : String(thrown),
     }
     dispatchEvent(new CustomEvent(viewEvent, { detail: info }))
   }, [view])
+  const thrown = view?.thrown
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development' || thrown === undefined || isSignal(thrown)) return
+    reportError({ error: thrown, fatal: !view?.ErrorPage, logged: false })
+  }, [thrown])
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development') return
     const again = () => void show(current.current)

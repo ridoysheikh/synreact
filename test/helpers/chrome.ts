@@ -56,7 +56,16 @@ export async function startChrome() {
       // Undefined while the page is being replaced.
       (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId))?.result?.value
     await until(async () => (await run('document.readyState')) === 'complete')
-    return { run, requests, errors, close: () => send('Target.closeTarget', { targetId }) }
+    const mouse = (type: string, x: number, y: number, buttons = 1) =>
+      send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }, sessionId)
+    async function drag([x, y]: [number, number], [toX, toY]: [number, number]) {
+      await mouse('mouseMoved', x, y, 0)
+      await mouse('mousePressed', x, y)
+      for (let i = 1; i <= 10; i++) await mouse('mouseMoved', x + ((toX - x) * i) / 10, y + ((toY - y) * i) / 10)
+      await sleep(150)
+      await mouse('mouseReleased', toX, toY, 0)
+    }
+    return { run, drag, requests, errors, close: () => send('Target.closeTarget', { targetId }) }
   }
 
   const close = async () => {

@@ -8,12 +8,14 @@ export type ViewInfo = {
   pending: boolean
   error?: string
 }
+// `fatal` is an error no page of the app shows. `logged` is one React has put in the console.
+export type ErrorInfo = { error: unknown; fatal: boolean; logged: boolean }
 
 export const viewEvent = 'synreact:view'
 export const refreshEvent = 'synreact:refresh'
-export const buildEvent = 'synreact:build'
-// Its detail says whether a build is running.
-export const compilingEvent = 'synreact:compiling'
+export const errorEvent = 'synreact:error'
+
+export const reportError = (detail: ErrorInfo) => dispatchEvent(new CustomEvent(errorEvent, { detail }))
 
 // What the panel says about the page on screen.
 export function rows(view: ViewInfo): [string, string][] {
@@ -26,5 +28,3 @@ export function rows(view: ViewInfo): [string, string][] {
     ...(view.error ? ([['Thrown', view.error]] as [string, string][]) : []),
   ]
 }
-
-export const messageOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))

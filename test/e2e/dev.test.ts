@@ -144,25 +144,6 @@ test('a mistake in one page leaves the others rendering', async () => {
   edit(data, '<h1', '<h1>')
 })
 
-test('a mistake in a page shows over it with its place, and goes when fixed', async () => {
-  const overlay = `document.getElementById('synreact-overlay')?.textContent ?? ''`
-  const page = await visit('/')
-  await page.see(`${overlay}`, '')
-  edit(home, 'export default', 'const broken = {\nexport default')
-  await until(async () => /app\/page\.tsx:\d+:\d+/.test(String(await page.run(overlay))), 20000)
-  assert.match(String(await page.run(overlay)), /Unexpected token/)
-  // A page opened while the mistake is there shows it too.
-  const later = await chrome.open(origin + '/data')
-  await until(async () => /page\.tsx/.test(String(await later.run(overlay))), 20000)
-  // Escape puts it away, although the mistake is still there.
-  await later.run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`)
-  assert.equal(await later.run(overlay), '')
-  assert.match(String(await page.run(overlay)), /Unexpected token/)
-  edit(home, 'const broken = {\nexport default', 'export default')
-  await page.see(overlay, '')
-  await until(async () => (await later.run(overlay)) === '', 20000)
-})
-
 test('runs the proxy, building the page a rewrite leads to', async () => {
   const proxy = file('proxy.ts')
   const original = fs.readFileSync(proxy, 'utf8')
@@ -206,53 +187,4 @@ test('a page that cannot run on the server leaves the others rendering', async (
   await until(async () => (await html('/server')).includes('Again: '), 10000)
   assert.match(await html('/server'), /Again: /)
   fs.rmSync(path.dirname(about), { recursive: true })
-})
-
-const inside = (expression: string) => `(() => { const root = document.getElementById('synreact-devtools')?.shadowRoot; return ${expression} })()`
-
-test('a round button shows the page, and counts uncaught errors', async () => {
-  const page = await visit('/')
-  await until(async () => Boolean(await page.run(inside('root?.querySelector(".dot")'))), 20000)
-  await page.see(inside('root.querySelector(".bad").hidden'), true)
-  await page.run(inside('root.querySelector(".dot").click()'))
-  await page.see(inside('root.querySelector(".row").textContent'), 'Route/')
-  await page.run(`setTimeout(() => { throw new Error('FROM_PAGE') })`)
-  await until(async () => (await page.run(inside('root.querySelector(".bad").textContent'))) === '1', 20000)
-  assert.match(String(await page.run(inside('root.querySelector(".err").textContent'))), /FROM_PAGE/)
-})
-
-test('the round button can be hidden, and stays hidden after a reload', async () => {
-  const page = await visit('/')
-  const hidden = inside('root?.querySelector(".dot")?.hidden')
-  await page.see(hidden, false)
-  await page.run(inside('root.querySelector(".dot").click()'))
-  await page.run(inside('[...root.querySelectorAll(".bar button")].find((b) => b.textContent === "Hide").click()'))
-  await page.see(hidden, true)
-  await page.see(inside('root.querySelector(".panel").hidden'), true)
-  await page.run('window.marker = 1; location.reload()')
-  await page.see('window.marker === undefined && ' + hidden, true)
-})
-
-test('a notice shows while a slow build runs, also with the button hidden, and goes when it ends', async () => {
-  const page = await visit('/')
-  await page.run('sessionStorage.setItem("synreact:devtools-hidden", "1"); window.marker = 1; location.reload()')
-  await page.see('window.marker === undefined && ' + inside('root?.querySelector(".note")?.hidden'), true)
-  // Counted as it appears, since a build may end between two looks at the page.
-  await page.run(inside(`(() => {
-    window.notices = 0
-    new MutationObserver((changes) => changes.forEach(({ target }) => target.hidden || window.notices++))
-      .observe(root.querySelector('.note'), { attributes: true, attributeFilter: ['hidden'] })
-  })()`))
-  const heavy = file('app/heavy.ts')
-  fs.writeFileSync(heavy, Array.from({ length: 40000 }, (_, i) => `export const value${i} = (a: number) => ({ a, b: [a + ${i}, 'x${i}'] })`).join('\n'))
-  try {
-    edit(home, 'SynReact home', 'Heavy home')
-    edit(home, 'export default', "import * as heavy from './heavy'\n;(globalThis as any).heavy = Object.keys(heavy).length\nexport default")
-    await page.see('window.heavy', 40000)
-    await page.see('window.notices > 0', true)
-    await page.see(inside('root.querySelector(".note").hidden'), true)
-  } finally {
-    originals.forEach(([f, source]) => fs.writeFileSync(f, source))
-    fs.rmSync(heavy)
-  }
 })

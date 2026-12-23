@@ -1,16 +1,18 @@
+type Area = 'sessionStorage' | 'localStorage'
+
 // Browsers that block site data throw on any use of storage.
-export const stored = (key: string) => {
+export const stored = (key: string, area: Area = 'sessionStorage') => {
   try {
-    return sessionStorage.getItem(key)
+    return globalThis[area].getItem(key)
   } catch {
     return null
   }
 }
 
-export function store(key: string, value: string | null) {
+export function store(key: string, value: string | null, area: Area = 'sessionStorage') {
   try {
-    if (value === null) sessionStorage.removeItem(key)
-    else sessionStorage.setItem(key, value)
+    if (value === null) globalThis[area].removeItem(key)
+    else globalThis[area].setItem(key, value)
     return true
   } catch {
     return false

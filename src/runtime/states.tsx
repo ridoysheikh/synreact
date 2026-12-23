@@ -1,5 +1,6 @@
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
-import { NotFoundSignal, Redirect } from './signals.ts'
+import { reportError } from './devtools/events.ts'
+import { isSignal, NotFoundSignal, Redirect } from './signals.ts'
 
 export type ErrorProps = { error: Error; retry(): void }
 
@@ -36,6 +37,10 @@ export class Boundary extends Component<Props, { caught?: unknown }> {
   // one thrown by this very update is not thrown twice.
   componentDidUpdate(previous: Props, before: { caught?: unknown }) {
     if (previous.view !== this.props.view && before.caught !== undefined) this.setState({ caught: undefined })
+  }
+  componentDidCatch(error: unknown) {
+    if (process.env.NODE_ENV === 'development' && !isSignal(error))
+      reportError({ error, fatal: this.props.ErrorPage === DefaultError, logged: true })
   }
   render() {
     const { thrown = this.state.caught, ErrorPage, NotFound, retry, redirect, children } = this.props

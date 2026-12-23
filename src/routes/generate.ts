@@ -62,7 +62,7 @@ ${routes.join('\n')}
   const header = [`import { ${register} } from 'synreact/${side === 'server' ? 'server' : 'start'}'`]
   if (seen) {
     header.push("import { compile } from 'synreact/compile'")
-    if (side === 'browser') header.push("import 'synreact/overlay'")
+    if (side === 'browser') header.push("import 'synreact/devtools'")
     for (const [specifier, name] of imports) header.push(`import * as ${name} from ${specifier}`)
     // Takes the updates that reach the entry, which would otherwise reload the page.
     header.push('', 'import.meta.turbopackHot?.accept()')

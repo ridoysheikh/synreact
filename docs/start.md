@@ -60,17 +60,31 @@ a CSS file with `@import 'tailwindcss';`.
 ## Dev
 
 `synreact dev` compiles a page when it is first visited, so a big app starts fast
-and stays small in memory. A mistake in a file shows over the page, with the
-file and line, and goes away when you fix it. It covers every page until then,
-as the build is the same for all of them. Escape puts it away.
+and stays small in memory. A badge in a corner of the page is there only in dev. Drag it to
+the corner you like. Click it for the route on screen, how it renders, its params and how long
+its `load` took, and for the preferences: theme, corner, size, and a shortcut that shows and
+hides it. While a build takes a moment, it says "Compiling…".
 
-While it compiles, a small "Compiling…" notice shows at the bottom left. A build that is
-done at once shows none.
+**Errors.** The badge counts what goes wrong in the page: uncaught errors, rejected promises,
+`console.error`, and pages the browser rendered differently from the server. Click the count
+to see each one, with the lines of your source it came from and the call stack, where frames
+of libraries are folded. **Open in Editor** opens the file at that line, in the editor that is
+running or the one `LAUNCH_EDITOR` names. The same error again is counted once, and an edit
+clears those from before it.
 
-A round button at the bottom left of the page opens a panel with the route, how it
-renders, its params and how long its `load` took, and can run that `load` again. A red
-number on it counts build errors, uncaught errors and a `load` that threw. **Hide** in the
-panel puts the button away until the tab is closed. It is only there in dev.
+Two kinds open by themselves: a mistake that stops the build, and an error no `error.tsx` of
+yours shows. A build error covers every page until it is fixed, as the build is the same for
+all of them. Escape puts it away.
+
+**Terminal.** Warnings and errors of the page are printed by `synreact dev` as well, with
+their place in the source, so you need not have the browser's console open:
+
+```
+[browser] Uncaught TypeError: Click failed
+    at boom (app/page.tsx:2:9)
+```
+
+[`browserToTerminal`](config.md) in the config makes that errors only, everything, or nothing.
 
 ## Hooks
 

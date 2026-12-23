@@ -35,9 +35,9 @@ test('only the browser entry in dev shows build errors', () => {
   const root = tree(['app/page.tsx'])
   const scan = scanRoutes(path.join(root, 'app'))
   const entry = path.join(root, '.synreact/dev')
-  assert.match(generateEntry(scan, entry, { seen: new Set() }), /^import 'synreact\/overlay'$/m)
-  assert.doesNotMatch(generateEntry(scan, entry, { seen: new Set(), side: 'server' }), /overlay/)
-  assert.doesNotMatch(generateEntry(scan, entry), /overlay/)
+  assert.match(generateEntry(scan, entry, { seen: new Set() }), /^import 'synreact\/devtools'$/m)
+  assert.doesNotMatch(generateEntry(scan, entry, { seen: new Set(), side: 'server' }), /devtools/)
+  assert.doesNotMatch(generateEntry(scan, entry), /devtools/)
 })
 
 test('the server entry registers the same routes', () => {

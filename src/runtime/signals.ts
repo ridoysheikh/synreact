@@ -12,6 +12,10 @@ export class Rewrite {
   }
 }
 
+// How a page is left or refused, and no error.
+export const isSignal = (thrown: unknown): boolean =>
+  thrown instanceof Redirect || thrown instanceof NotFoundSignal || thrown instanceof Rewrite
+
 export function redirect(href: string): never {
   throw new Redirect(href)
 }

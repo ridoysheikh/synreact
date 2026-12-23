@@ -10,6 +10,7 @@ import { loadConfig, publicPath, type Platform } from './config.ts'
 import { htmlPage } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import { devHandlers } from './devtools/handlers.ts'
+import { logRequest } from './devtools/requests.ts'
 import { loadServer } from './load-server.ts'
 import { specifierFor } from './routes/generate.ts'
 import { matchRoute } from './routes/match.ts'
@@ -102,6 +103,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   }
 
   async function page(req: http.IncomingMessage, res: http.ServerResponse) {
+    const compiled = logRequest(req, res)
     const url = requestURL(req)
     let { route } = routeAt(url.pathname)
 
@@ -118,6 +120,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       route = there.route
       if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
+      compiled()
       const assets = { scripts: browser.scripts, styles: {} }
       const shell = htmlPage(browser.scripts, site.lang, await bundle.loader().catch(() => ''))
       return renderedPage(bundle.render, assets, loadTimeout(), shell)(req, res)

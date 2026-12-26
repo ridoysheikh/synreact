@@ -137,6 +137,20 @@ test('an edit shows in the next response', async () => {
   assert.match(await html('/server'), /Changed: (<!-- -->)?server data/)
 })
 
+test('the first response after an edit shows it', async () => {
+  const socket = new WebSocket(`ws://localhost:${dev.port}/turbopack-hmr`)
+  await new Promise((resolve) => socket.addEventListener('open', resolve))
+  const building = new Promise((resolve) =>
+    socket.addEventListener('message', ({ data }) => JSON.parse(String(data)).action === 'building' && resolve(undefined)),
+  )
+  edit(rendered, 'Changed: {data}', 'Changed: {data} (fresh)')
+  // The build has begun, and has not written its files yet.
+  await building
+  const body = await html('/server')
+  socket.close()
+  assert.match(body, /\(fresh\)/)
+})
+
 test('a mistake in one page leaves the others rendering', async () => {
   edit(data, '<h1>', '<h1')
   await sleep(1500)

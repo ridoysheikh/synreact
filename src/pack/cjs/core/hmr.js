@@ -221,14 +221,20 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             console.error(error);
         process.exit(1);
     }
+    // Output that is queued or being written.
+    let outputWrites = 0;
     function queueOutputWrite(write) {
+        outputWrites++;
         const task = outputWriteTask
             .then(() => {
             if (closed)
                 throw new Error("The dev server is closing or closed");
             return write();
         })
-            .finally(broadcastLateWriteErrors);
+            .finally(() => {
+            outputWrites--;
+            broadcastLateWriteErrors();
+        });
         outputWriteTask = task.then(() => { }, () => { });
         return task;
     }
@@ -654,6 +660,12 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             return [
                 ...new Set([...writtenEndpointPaths.values()].flatMap((endpoint) => endpoint.clientPaths)),
             ];
+        },
+        // A change has been seen, and its output is not all written.
+        building() {
+            // A batch of an earlier generation is never written, and stays behind.
+            const waiting = pendingBatch !== undefined && pendingBatch.generation === backgroundWatchGeneration;
+            return projectUpdateInProgress || waiting || outputWrites > 0;
         },
         async writeAllEntrypointsToDisk() {
             await currentEntriesHandling;

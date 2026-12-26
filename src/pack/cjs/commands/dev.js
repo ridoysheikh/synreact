@@ -297,6 +297,7 @@ async function runDev(options, projectPath, rootPath, serverOptions) {
     const handle = {
         port: serveOptsBase.port,
         hostname: serveOptsBase.hostname,
+        building: () => hotReloader.building(),
         writeAllEntrypointsToDisk() {
             if (closePromise) {
                 return Promise.reject(new Error("The dev server is closing or closed"));

@@ -12,6 +12,7 @@ What was changed:
 - A build error is printed once, without the bundler's own stack, and is sent to the browser in colour.
 - Closing the dev server waits for a running build, as the engine's shutdown never returns during one.
 - A saved cache that makes the engine fail is removed at the next start.
+- The handle of the dev server says whether a build is running, so that a page can wait for it.
 
 The Turbopack engine itself is native code, which is not copied: it comes from the
 `@utoo/pack-<platform>` packages that `package.json` lists as optional dependencies, and

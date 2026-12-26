@@ -76,6 +76,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   function refresh() {
     clearTimeout(timer)
     timer = setTimeout(() => {
+      timer = undefined
       try {
         scan = writeEntries()
       } catch (error) {
@@ -83,6 +84,8 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       }
     }, 50)
   }
+  // Until then, the files on disk are those of the build before the last change.
+  const settling = () => timer !== undefined || bundler.building()
   function compile(file: string) {
     if (seen.has(file)) return
     seen.add(file)
@@ -112,6 +115,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     let visit: Visit | undefined
     // Both bundles, or the browser could not take over what the server rendered.
     for (const end = Date.now() + buildLimit; Date.now() < end && !res.destroyed; await sleep(50)) {
+      if (settling()) continue
       const browser = client()
       const bundle = server()
       if (!browser || !bundle) continue

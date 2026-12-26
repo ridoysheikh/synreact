@@ -35,6 +35,8 @@ export interface HotReloaderInterface {
     turbopackProject?: Project;
     serverStats: WebpackStats | null;
     getClientPaths(): string[];
+    /** A change has been seen, and its output is not all written. */
+    building(): boolean;
     /** Write current assets, check diagnostics and regenerate their HTML. */
     writeAllEntrypointsToDisk: Project["writeAllEntrypointsToDisk"];
     setHmrServerError(error: Error | null): void;

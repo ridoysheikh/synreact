@@ -33,6 +33,8 @@ export interface DevServerBuildContext extends DevServerClientBuildContext {
 export interface DevServerHandle {
     port: number;
     hostname: string;
+    /** A change has been seen, and its output is not all written. */
+    building(): boolean;
     /** Write current entrypoints and their HTML. Closing during onBuild publication rejects with AbortError. */
     writeAllEntrypointsToDisk: Project["writeAllEntrypointsToDisk"];
     /** Close the HTTP server, HMR connections and project without exiting the process. */

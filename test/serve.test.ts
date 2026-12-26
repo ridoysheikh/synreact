@@ -27,6 +27,19 @@ test('a redirect the server cannot read does not take it down', async () => {
   }
 })
 
+test('a redirect to a path that starts with two slashes stays on the site', async () => {
+  const dir = site()
+  const server = await serve(dir, async (url) => ({ kind: 'redirect', location: `${url.origin}//other.test/a` }))
+  const origin = `http://127.0.0.1:${server.port}`
+  try {
+    const response = await fetch(origin, { redirect: 'manual' })
+    assert.equal(new URL(response.headers.get('location')!, origin).origin, origin)
+  } finally {
+    server.close()
+    fs.rmSync(dir, { recursive: true })
+  }
+})
+
 test('a running server does not let V8 grow its young space for a burst of requests', async () => {
   const dir = site()
   const server = await serve(dir, async () => ({ kind: 'shell', status: 200 }))

@@ -94,7 +94,8 @@ export function renderedPage(render: Render, assets: Assets, timeout: number, sh
       // The target may come from the request, and need not be a URL at all.
       const to = URL.parse(result.location, url)
       if (to) {
-        const location = to.origin === url.origin ? to.pathname + to.search + to.hash : to.href
+        // A path that starts with `//` would name another site.
+        const location = to.origin === url.origin && !to.pathname.startsWith('//') ? to.pathname + to.search + to.hash : to.href
         begin(res, 307, { location }, result.headers)
         return res.end()
       }

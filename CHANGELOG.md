@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.4.3 - 2026-12-26
+
+### Fixes
+
+- stop an open tab reloading in dev as another page is built (`01d27f5`)
+- keep dev up when a browser leaves before a file arrives (`e31228e`)
+
 ## 0.4.2 - 2026-12-26
 
 ### Fixes

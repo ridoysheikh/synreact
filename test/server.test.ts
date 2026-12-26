@@ -119,3 +119,26 @@ test('every answer has the headers of the server, and a handler can replace them
     other.close()
   }
 })
+
+test('stays up when the browser leaves before the bundler answers', async () => {
+  let answer = () => {}
+  let arrived = () => {}
+  const asked = new Promise<void>((resolve) => (arrived = resolve))
+  const bundler = http.createServer((_, res) => {
+    answer = () => res.end('script')
+    arrived()
+  })
+  await new Promise<void>((resolve) => bundler.listen(0, 'localhost', resolve))
+  const upstream = (bundler.address() as { port: number }).port
+  const dev = await startServer({ dir: tree({ '404.html': 'missing' }), dev: { upstream, post: {} } })
+  const request = http.get({ host: 'localhost', port: dev.port, path: '/_synreact/app.js' }).on('error', () => {})
+  await asked
+  request.destroy()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  answer()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  // A failure here is thrown outside any request, and ends the process.
+  assert.equal((await fetch(`http://localhost:${dev.port}/`, { method: 'PUT' })).status, 405)
+  dev.close()
+  bundler.close()
+})

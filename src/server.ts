@@ -66,6 +66,8 @@ export async function startServer(options: ServerOptions) {
 
   function forward(req: http.IncomingMessage, res: http.ServerResponse, upstream: number) {
     const request = http.get({ host: 'localhost', port: upstream, path: req.url, headers: req.headers }, (up) => {
+      // The browser may have left by now, and `pipeline` throws at that.
+      if (res.destroyed) return void up.destroy()
       // Built files keep their name when they change, so the browser has to ask each time.
       res.writeHead(up.statusCode!, { ...up.headers, 'cache-control': 'no-cache' })
       pipeline(up, res, () => {})

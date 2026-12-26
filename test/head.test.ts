@@ -23,6 +23,7 @@ test('a deeper meta wins, and a title template applies to the titles under it', 
   assert.deepEqual(merged.openGraph, { siteName: 'Shop', type: 'article' })
   assert.deepEqual(merged.jsonLd, [{ a: 1 }, { b: 2 }])
   assert.equal(mergeMeta([{ title: { default: 'Shop', template: '%s | Shop' } }]).title, 'Shop')
+  assert.equal(mergeMeta([{ title: { template: '%s | Shop' } }, { title: "Win $$5 $& $'" }]).title, "Win $$5 $& $' | Shop")
 })
 
 test('writes robots, icons, social tags, languages and structured data', () => {

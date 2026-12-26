@@ -29,7 +29,7 @@ export function mergeMeta(list: Meta[]): Resolved {
   let fallback: string | undefined
   let template: string | undefined
   for (const { title: own, ...rest } of list) {
-    if (typeof own === 'string') title = template ? template.replace('%s', own) : own
+    if (typeof own === 'string') title = template ? template.replace('%s', () => own) : own
     else if (own) {
       template = own.template ?? template
       fallback = own.default ?? fallback

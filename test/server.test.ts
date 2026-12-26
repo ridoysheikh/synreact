@@ -56,6 +56,26 @@ test('a missing asset is a 404, even when a route would match it', async () => {
   }
 })
 
+async function devServer(answer: http.RequestListener) {
+  const bundler = http.createServer(answer)
+  await new Promise<void>((resolve) => bundler.listen(0, 'localhost', resolve))
+  const { port } = bundler.address() as { port: number }
+  const dev = await startServer({ dir: tree({}), dev: { upstream: port, post: {} } })
+  const ask = () => fetch(`http://localhost:${dev.port}/_synreact/client.js`, { signal: AbortSignal.timeout(3000) })
+  return { ask, close: () => (dev.close(), bundler.close()) }
+}
+
+test('in dev, the browser asks for a built file each time', async () => {
+  const { ask, close } = await devServer((_, res) => res.end('built'))
+  try {
+    const response = await ask()
+    assert.equal(response.headers.get('cache-control'), 'no-cache')
+    assert.equal(await response.text(), 'built')
+  } finally {
+    close()
+  }
+})
+
 test('a page handler that fails answers 500, and the server stays up', async () => {
   const failing = await startServer({ dir: tree({}), page: async () => Promise.reject(new Error('boom')) })
   const get = () => fetch(`http://localhost:${failing.port}/x`, { signal: AbortSignal.timeout(3000) })

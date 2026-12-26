@@ -66,7 +66,8 @@ export async function startServer(options: ServerOptions) {
 
   function forward(req: http.IncomingMessage, res: http.ServerResponse, upstream: number) {
     const request = http.get({ host: 'localhost', port: upstream, path: req.url, headers: req.headers }, (up) => {
-      res.writeHead(up.statusCode!, up.headers)
+      // Built files keep their name when they change, so the browser has to ask each time.
+      res.writeHead(up.statusCode!, { ...up.headers, 'cache-control': 'no-cache' })
       up.pipe(res)
     })
     request.on('error', () => res.writeHead(502).end())

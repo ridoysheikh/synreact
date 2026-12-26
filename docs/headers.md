@@ -81,4 +81,4 @@ export default function Visits({ data }: { data: number }) {
 - On a server it reads the request's cookies, and what it sets goes back as `Set-Cookie`.
 - In the browser it uses `document.cookie`, so it cannot read an `httpOnly` cookie.
 - While a build renders a page, there is no request: it reads nothing and cannot set.
-  Keep a cookie out of `static` pages. A `static` page is the same for everyone.
+- A `static` page that reads or sets a cookie while it renders is rendered for each request, as it differs by visitor.

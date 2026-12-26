@@ -59,6 +59,9 @@ async function renderProxied(
   { target, thrown: stopped }: Pick<Proxied, 'target' | 'thrown'>,
   { apiBase, signal, cache }: Context,
 ): Promise<Rendered> {
+  const jar = currentJar()
+  // What the proxy asked for does not make the page differ.
+  if (jar) jar.used = false
   try {
     const route = await resolve(app, target)
     const headersOf = (data: unknown) =>
@@ -72,8 +75,8 @@ async function renderProxied(
           'A rewrite needs a page the server renders. Redirect instead.',
       )
     }
-    // A static page is the same for everyone: not rewritten, no query, and not yet failed.
-    const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href
+    // A static page is the same for everyone: not rewritten, no query, no store set for this visitor, and not yet failed.
+    const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href && !jar?.state.size
     const hit = kept ? cache?.get(url.pathname) : undefined
     if (hit) return { kind: 'page', status: 200, ...hit, headers: new Headers(hit.headers), body: new Response(hit.html).body! }
     let needs: string | undefined
@@ -106,19 +109,20 @@ async function renderProxied(
           search: url.search,
           data,
           ...(layoutData && { layoutData }),
-          ...(currentJar()?.state.size && { stores: Object.fromEntries(currentJar()!.state) }),
+          ...(jar?.state.size && { stores: Object.fromEntries(jar.state) }),
           ...(notFound && { notFound }),
           ...(target.href !== url.href && { rewrite: target.pathname + target.search }),
         }
         const pattern = route.pattern ?? ''
-        if (kept && cache && !notFound) {
+        const own = headersOf(data)
+        // One that read a cookie, or set a store, is this visitor's alone.
+        if (kept && cache && !notFound && !jar?.used && !jar?.state.size) {
           const html = await new Response(body).text()
           if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!)
-          const own = headersOf(data)
           cache.set(url.pathname, { pattern, lang, head, payload, html, headers: [...own] })
           return { kind: 'page', status: 200, pattern, lang, head, payload, headers: own, body: new Response(html).body! }
         }
-        return { kind: 'page', status: notFound ? 404 : 200, pattern, lang, head, body, payload, headers: headersOf(data) }
+        return { kind: 'page', status: notFound ? 404 : 200, pattern, lang, head, body, payload, headers: own }
       } catch (error) {
         if (pass || !(error instanceof Redirect || error instanceof NotFoundSignal)) return failed(error)
         thrown = error

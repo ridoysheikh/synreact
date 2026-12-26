@@ -79,7 +79,7 @@ The line has to be written exactly so, as it is read from the file.
 
 | Mode | Standalone (`synreact build`) | Export (`synreact export`) |
 |---|---|---|
-| `static` | rendered once, kept in memory | rendered at build time, with its `load` data |
+| `static` | rendered once, kept in memory, unless it reads a cookie | rendered at build time, with its `load` data |
 | `server` | rendered on each request | left to the browser |
 | `browser` | left to the browser | left to the browser |
 

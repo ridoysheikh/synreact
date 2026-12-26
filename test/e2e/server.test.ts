@@ -121,6 +121,15 @@ test('cookies() reads the request and sets the response, on the server and in th
   await browser.close()
 })
 
+test('a page that reads a cookie is made for each visitor, and not kept', async () => {
+  const seen = async (cookie: string) => (await get('/greeting', { headers: { cookie } })).body
+  assert.match(await seen('name=Ann; bag=%5B%22a%20ring%22%5D'), /Hello (<!-- -->)?Ann.*a ring/)
+  const other = await seen('name=Bob')
+  assert.match(other, /Hello (<!-- -->)?Bob/)
+  assert.doesNotMatch(other, /a ring/)
+  assert.match(await seen(''), /Hello (<!-- -->)?stranger/)
+})
+
 test('headers come from layouts and pages, and the proxy comes last', async () => {
   const parent = await get('/seo')
   assert.equal(parent.headers.get('x-seo'), 'layout')

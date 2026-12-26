@@ -49,8 +49,8 @@ export function cookieText(name: string, value: string, { path = '/', ...options
 }
 
 // What a request has, and what the response will set. The server provides it for each request.
-// `state` is what the request's stores hold.
-export type Jar = { request: Record<string, string>; response: Headers; state: Map<string, unknown> }
+// `state` is what the request's stores hold. `used` says that `cookies()` was asked for.
+export type Jar = { request: Record<string, string>; response: Headers; state: Map<string, unknown>; used?: boolean }
 let provider: () => Jar | undefined = () => undefined
 export const provideJar = (get: () => Jar | undefined) => void (provider = get)
 export const currentJar = () => provider()
@@ -65,7 +65,8 @@ const nowhere = (what: string) => () => {
 // Reads and sets cookies where the code runs: the request on the server, the page in the browser.
 export function cookies(): Cookies {
   const jar = provider()
-  if (jar)
+  if (jar) {
+    jar.used = true
     return {
       get: (name) => jar.request[name],
       all: () => ({ ...jar.request }),
@@ -78,6 +79,7 @@ export function cookies(): Cookies {
         jar.response.append('set-cookie', removal(name, options))
       },
     }
+  }
   if (typeof document === 'undefined')
     return { get: () => undefined, all: () => ({}), set: nowhere('set'), delete: nowhere('delete') }
   return {

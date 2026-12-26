@@ -2,6 +2,24 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.4.1 - 2026-12-26
+
+### Fixes
+
+- say in the log when a page is sent before it is built (`3a3a75c`)
+- log page requests that the browser cancels (`be4a8ce`)
+- reload an open tab after dev restarts (`ac691eb`)
+- wait for a running build before rendering a page in dev (`71a5af1`)
+- recover from a damaged build cache in dev (`10f44f1`)
+- keep the scroll position when an app sets history state (`3baa0ac`)
+- keep a redirect to a path with two slashes on the site (`c8a1078`)
+- read the cookie of the closest path (`1d83c56`)
+- keep dollar signs in a page title (`a43515d`)
+- run the proxy once for a page in dev (`d45c47f`)
+- render a page that reads a cookie for each visitor (`2c13096`)
+- end a script that is cut short in dev (`fe08686`)
+- stop dev from mixing old and new scripts (`92df882`)
+
 ## 0.4.0 - 2026-12-23
 
 ### Features

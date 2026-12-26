@@ -239,3 +239,27 @@ test('a page that cannot run on the server leaves the others rendering', async (
   assert.match(await html('/server'), /Again: /)
   fs.rmSync(path.dirname(about), { recursive: true })
 })
+
+test('a page that is open takes the update as another page is built', async () => {
+  const lazy = file('app/lazy/page.tsx')
+  const eager = file('app/eager/page.tsx')
+  fs.mkdirSync(path.dirname(lazy), { recursive: true })
+  fs.mkdirSync(path.dirname(eager), { recursive: true })
+  fs.writeFileSync(file('app/lazy/shared.ts'), `export const shared = 'Shared'\n`)
+  fs.writeFileSync(lazy, `export default function Lazy() {\n  return <h1 onClick={() => import('./shared.ts')}>Lazy</h1>\n}\n`)
+  fs.writeFileSync(eager, `import { shared } from '../lazy/shared.ts'\n\nexport default function Eager() {\n  return <h1>{shared}</h1>\n}\n`)
+  try {
+    await sleep(500)
+    const page = await visit('/lazy')
+    await page.see(text('h1'), 'Lazy')
+    await page.run('window.marker = 1')
+    // Built for another visitor. The open page has not run the import that holds what it shares.
+    await html('/eager')
+    await sleep(2000)
+    await page.see('window.marker', 1)
+    assert.deepEqual(page.errors, [])
+  } finally {
+    fs.rmSync(path.dirname(lazy), { recursive: true })
+    fs.rmSync(path.dirname(eager), { recursive: true })
+  }
+})

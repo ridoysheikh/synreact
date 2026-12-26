@@ -15,6 +15,7 @@ const scan = {
 const module = (name: string, chunk: string) => ({ name, chunks: [chunk] })
 const stats = {
   entrypoints: { client: { chunks: ['entry.js'] } },
+  chunks: [],
   modules: [
     module('app/layout.tsx', 'l.js'),
     module('app/layout.tsx', 'entry.js'),

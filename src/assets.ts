@@ -4,6 +4,8 @@ import type { Scan } from './routes/scan.ts'
 export type Assets = { scripts: string[]; styles: Record<string, string[]> }
 export type Stats = {
   entrypoints: { client: { chunks: string[] } }
+  // Every built file, those of lazy imports too.
+  chunks: { files: string[] }[]
   modules: { name: string; chunks: string[] }[]
 }
 

@@ -3,7 +3,7 @@ import type http from 'node:http'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import v8 from 'node:v8'
-import { moduleName } from './assets.ts'
+import { moduleName, type Stats } from './assets.ts'
 import { findRoot, imageSettings, isProxyFile, readStats, writeEntry } from './build.ts'
 import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
@@ -46,6 +46,14 @@ function latest<T>(file: string, read: () => T) {
   }
 }
 
+// The bundler's updates leave out the code of any chunk it has built, lazy ones too, as if the
+// page had it. A page without them reloads when another one comes to import that code.
+function devScripts({ entrypoints, chunks }: Stats) {
+  const initial = entrypoints.client.chunks
+  const lazy = chunks.flatMap((c) => c.files).filter((f) => f.endsWith('.js') && !initial.includes(f))
+  return [...initial, ...new Set(lazy)]
+}
+
 export async function startDev(projectDir: string, port = 0, platform: Platform = 'web') {
   const rootDir = findRoot(projectDir)
   const devDir = path.join(projectDir, '.synreact/dev')
@@ -67,7 +75,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
 
   const client = latest(path.join(outDir, 'stats.json'), () => {
     const stats = readStats(outDir)
-    return { scripts: stats.entrypoints.client.chunks, modules: new Set(stats.modules.map((m) => m.name)) }
+    return { scripts: devScripts(stats), modules: new Set(stats.modules.map((m) => m.name)) }
   })
   const server = latest(path.join(serverDir, 'server.js'), () => loadServer(serverDir))
 

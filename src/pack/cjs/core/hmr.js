@@ -7,6 +7,7 @@ const pack_shared_1 = require("../../shared");
 const nanoid_1 = require("nanoid");
 const ws_1 = require("ws");
 const cacheDirectory_1 = require("../utils/cacheDirectory");
+const damagedCache_1 = require("../utils/damagedCache");
 const cleanOutput_1 = require("../utils/cleanOutput");
 const common_1 = require("../utils/common");
 const env_1 = require("../utils/env");
@@ -127,6 +128,8 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
     const smallPreallocation = (0, env_1.isTruthyEnv)(process.env.UTOO_TURBOPACK_SMALL_PREALLOCATION);
     const cacheDirectory = (0, cacheDirectory_1.resolveCacheDirectory)(resolvedProjectPath, bundleOptions.config.cacheDirectory);
     const persistentCacheLock = await (0, lockfile_1.acquirePersistentCacheLock)(cacheDirectory, "synreact dev", persistentCaching);
+    if (persistentCaching)
+        (0, damagedCache_1.removeDamaged)(cacheDirectory);
     const resolvedOutputPath = (0, cleanOutput_1.getOutputPath)(bundleOptions.config, resolvedProjectPath);
     const htmlGenerationManager = new HtmlGenerationManager_1.HtmlGenerationManager(bundleOptions.config, resolvedOutputPath, (_e = bundleOptions.config.output) === null || _e === void 0 ? void 0 : _e.publicPath);
     const shouldCreateWebpackStats = Boolean(process.env.ANALYZE) || Boolean(bundleOptions.config.stats);
@@ -212,7 +215,10 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             onFatalError(error instanceof Error ? error : new Error(String(error)));
             return;
         }
-        console.error(error);
+        if (persistentCaching && (0, damagedCache_1.markDamaged)(cacheDirectory, error))
+            console.error("The saved build cache is damaged. Start again, and it is made anew.");
+        else
+            console.error(error);
         process.exit(1);
     }
     function queueOutputWrite(write) {

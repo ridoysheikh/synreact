@@ -68,9 +68,9 @@ export async function startServer(options: ServerOptions) {
     const request = http.get({ host: 'localhost', port: upstream, path: req.url, headers: req.headers }, (up) => {
       // Built files keep their name when they change, so the browser has to ask each time.
       res.writeHead(up.statusCode!, { ...up.headers, 'cache-control': 'no-cache' })
-      up.pipe(res)
+      pipeline(up, res, () => {})
     })
-    request.on('error', () => res.writeHead(502).end())
+    request.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(502).end()))
   }
 
   function handle(handler: Handler, req: http.IncomingMessage, res: http.ServerResponse) {

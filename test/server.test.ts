@@ -76,6 +76,18 @@ test('in dev, the browser asks for a built file each time', async () => {
   }
 })
 
+test('in dev, a built file that is cut short does not hang', async () => {
+  const { ask, close } = await devServer((_, res) => {
+    res.writeHead(200, { 'content-length': '1000' }).write('half')
+    setTimeout(() => res.destroy(), 50)
+  })
+  try {
+    await assert.rejects(ask().then((response) => response.text()), { name: 'TypeError' })
+  } finally {
+    close()
+  }
+})
+
 test('a page handler that fails answers 500, and the server stays up', async () => {
   const failing = await startServer({ dir: tree({}), page: async () => Promise.reject(new Error('boom')) })
   const get = () => fetch(`http://localhost:${failing.port}/x`, { signal: AbortSignal.timeout(3000) })

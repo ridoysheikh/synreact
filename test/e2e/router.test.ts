@@ -68,6 +68,20 @@ test('back restores the scroll position, a new page starts at the top', async ()
   await page.see('scrollY', 0)
 })
 
+test('back restores the scroll position when the app keeps its own history state', async () => {
+  const page = await visit('/')
+  await page.see(text('h1'), 'SynReact home')
+  await page.run('scrollTo(0, 900); history.replaceState({ mine: 1 }, "")')
+  await page.run(click('#deep'))
+  await page.see(text('h1'), 'PRODUCT_PAGE 8')
+  await page.run('history.back()')
+  await page.see(text('h1'), 'SynReact home')
+  await page.see('scrollY', 900)
+  await page.see('history.state.mine', 1)
+  await page.run('history.replaceState("mine", "")')
+  await page.see('history.state', 'mine')
+})
+
 test('useRouter pushes, replaces and goes back', async () => {
   const page = await visit('/products/1')
   await page.see(text('h1'), 'PRODUCT_PAGE 1')

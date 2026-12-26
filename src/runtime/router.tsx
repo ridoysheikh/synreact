@@ -190,16 +190,16 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     }
     const onAddress = (event: Event) => {
       const url = new URL(location.href)
-      if (url.href === current.current.href) return
+      const moved = url.href !== current.current.href
       if ((event as CustomEvent<string>).detail === 'pushState') {
         positions.current.set(entry.current, scrollY)
         entry.current = newKey()
       }
       current.current = url
-      // The entry keeps its key, whatever state the caller gave.
-      const own = history.state && typeof history.state === 'object' ? history.state : {}
-      moveHistory!.replaceState.call(history, { ...own, key: entry.current }, '')
-      setView((shown) => shown && { ...shown, url })
+      // The entry keeps its key beside the caller's state, or its scroll position is lost.
+      const own = history.state ?? {}
+      if (typeof own === 'object') moveHistory!.replaceState.call(history, { ...own, key: entry.current }, '')
+      if (moved) setView((shown) => shown && { ...shown, url })
     }
     addEventListener('popstate', onPop)
     addEventListener('pagehide', onLeave)

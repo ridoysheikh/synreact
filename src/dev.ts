@@ -107,7 +107,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   }
 
   async function page(req: http.IncomingMessage, res: http.ServerResponse) {
-    const compiled = logRequest(req, res)
+    const log = logRequest(req, res)
     const url = requestURL(req)
     let { route } = routeAt(url.pathname)
 
@@ -128,11 +128,12 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       route = there.route
       if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
-      compiled()
+      log.compiled()
       const assets = { scripts: browser.scripts, styles: {} }
       const shell = htmlPage(browser.scripts, site.lang, await bundle.loader().catch(() => ''))
       return renderedPage((to, signal, headers) => bundle.render(to, signal, headers, { visit }), assets, loadTimeout(), shell)(req, res)
     }
+    log.unbuilt()
     const loader = await server()?.loader().catch(() => '')
     res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? [], site.lang, loader))
   }

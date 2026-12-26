@@ -17,8 +17,13 @@ async function lineOf(t: TestContext, answer: Answer, limit = 2000) {
 }
 
 test('a rendered page is logged with the time of each part', async (t) => {
-  const line = await lineOf(t, (log, res) => (log(), res.end('page')))
+  const line = await lineOf(t, (log, res) => (log.compiled(), res.end('page')))
   assert.match(line, /^ GET \/about 200 in \d+ms \(compile: \d+ms, render: \d+ms\)$/)
+})
+
+test('a page that was not built in time says that it was not rendered', async (t) => {
+  const line = await lineOf(t, (log, res) => (log.unbuilt(), res.end('shell')))
+  assert.match(line, /^ GET \/about 200 in \d+ms \(still compiling, left to the browser\)$/)
 })
 
 test('a request that the browser cancels is logged too', { timeout: 5000 }, async (t) => {

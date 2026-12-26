@@ -4,11 +4,12 @@ import { routeAssets } from '../src/assets.ts'
 
 const scan = {
   routes: [
-    { pattern: '/', page: '/p/app/page.tsx', layouts: ['/p/app/layout.tsx'], mode: 'static' as const },
-    { pattern: '/a', page: '/p/app/a/page.tsx', layouts: ['/p/app/layout.tsx'], mode: 'static' as const },
-    { pattern: '/lost', page: '/p/app/lost/page.tsx', layouts: [], mode: 'static' as const },
+    { pattern: '/', page: '/p/app/page.tsx', layouts: ['/p/app/layout.tsx'], layoutErrors: [], mode: 'static' as const },
+    { pattern: '/a', page: '/p/app/a/page.tsx', layouts: ['/p/app/layout.tsx'], layoutErrors: [], mode: 'static' as const },
+    { pattern: '/lost', page: '/p/app/lost/page.tsx', layouts: [], layoutErrors: [], mode: 'static' as const },
   ],
   layouts: ['/p/app/layout.tsx'],
+  layoutErrors: [],
   notFound: '/p/app/not-found.tsx',
 }
 const module = (name: string, chunk: string) => ({ name, chunks: [chunk] })

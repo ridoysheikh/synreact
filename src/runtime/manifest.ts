@@ -49,6 +49,8 @@ export type RouteManifest = {
   pattern: string
   page: Loader
   layouts: Loader[]
+  // For each layout, what shows when it throws.
+  layoutErrors?: (Loader | undefined)[]
   loading?: Loader
   error?: Loader
   notFound?: Loader
@@ -58,6 +60,7 @@ export type RouteManifest = {
 export type AppManifest = {
   routes: RouteManifest[]
   layouts: Loader[]
+  layoutErrors?: (Loader | undefined)[]
   notFound?: Loader
   // An app opens here, when it is asked for `/`.
   entry?: string

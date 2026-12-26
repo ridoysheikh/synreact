@@ -275,6 +275,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 
   if (!view || !state) return null
   const { page, Loading, ErrorPage = DefaultError, NotFound = DefaultNotFound } = view
+  const handlers = { view: view.id, NotFound, retry: state.refresh, redirect }
   const content =
     view.pending && Loading ? (
       <Loading />
@@ -282,12 +283,9 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       // A new navigation gets a fresh boundary, so an old error does not stick.
       <Boundary
         key={`${view.url.pathname} ${view.thrown ? view.id : ''}`}
+        {...handlers}
         thrown={view.thrown}
-        view={view.id}
         ErrorPage={ErrorPage}
-        NotFound={NotFound}
-        retry={state.refresh}
-        redirect={redirect}
       >
         {page && <page.default params={view.params} data={view.data} />}
       </Boundary>
@@ -301,9 +299,10 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
             partial && lacksData(view, view.layoutData, depth) ? (
               child
             ) : (
-              <Layout key={depth} data={view.layoutData?.[depth]}>
-                {child}
-              </Layout>
+              // Around each layout too, as the one above cannot catch what a layout itself throws.
+              <Boundary key={depth} {...handlers} ErrorPage={view.LayoutErrors?.[depth] ?? DefaultError}>
+                <Layout data={view.layoutData?.[depth]}>{child}</Layout>
+              </Boundary>
             ),
           content,
         )}

@@ -38,11 +38,12 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
     return `() => Promise.resolve(${name})`
   }
   const field = (name: string, file?: string) => (file ? `, ${name}: ${load(file)}` : '')
-  const list = (files: string[]) => `[${files.map((file) => load(file)).join(', ')}]`
+  const list = (files: (string | undefined)[]) => `[${files.map((file) => (file ? load(file) : 'undefined')).join(', ')}]`
+  const errors = (files: (string | undefined)[]) => (files.some(Boolean) ? `, layoutErrors: ${list(files)}` : '')
   const routes = scan.routes.map((r) => {
     const mode = exported && r.mode === 'server' ? 'browser' : r.mode
     return (
-      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && mode === 'browser' ? browserStub : undefined)}, layouts: ${list(r.layouts)}` +
+      `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && mode === 'browser' ? browserStub : undefined)}, layouts: ${list(r.layouts)}${errors(r.layoutErrors)}` +
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)}, mode: ${JSON.stringify(mode)} },`
     )
   })
@@ -54,7 +55,7 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
   routes: [
 ${routes.join('\n')}
   ],
-  layouts: ${list(scan.layouts)}${field('notFound', scan.notFound)},${entry ? `\n  entry: ${JSON.stringify(entry)},` : ''}${proxies}
+  layouts: ${list(scan.layouts)}${errors(scan.layoutErrors)}${field('notFound', scan.notFound)},${entry ? `\n  entry: ${JSON.stringify(entry)},` : ''}${proxies}
 }`
   // Dev says which files the server bundle has, so it is known when a page can be rendered.
   const has = seen && side === 'server' ? `, [${[...compiled].join(', ')}]` : ''

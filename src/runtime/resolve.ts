@@ -13,6 +13,7 @@ export type Route = {
   params: Params
   layouts: ComponentType<any>[]
   layoutModules?: PageModule[]
+  LayoutErrors?: (ComponentType<any> | undefined)[]
   page?: PageModule
   Loading?: ComponentType
   ErrorPage?: ComponentType<any>
@@ -26,7 +27,7 @@ function find(app: AppManifest, url: URL) {
 }
 
 const component = async (load?: Loader) => (await load?.())?.default
-const components = (loaders: Loader[]) => Promise.all(loaders.map(component)) as Promise<ComponentType<any>[]>
+const components = (loaders: (Loader | undefined)[] = []) => Promise.all(loaders.map(component))
 const modules = (loaders: Loader[]) => Promise.all(loaders.map((load) => load()))
 
 // What the layouts and the page say, root first.
@@ -37,29 +38,31 @@ export const routeMeta = ({ layoutModules = [], page }: Route, context: MetaCont
 export async function resolve(app: AppManifest, url: URL): Promise<Route> {
   const found = find(app, url)
   if (!found) {
-    const [layoutModules, NotFound] = await Promise.all([modules(app.layouts), component(app.notFound)])
-    return { params: {}, layouts: layoutModules.map((module) => module.default), layoutModules, NotFound, thrown: new NotFoundSignal() }
+    const [layoutModules, LayoutErrors, NotFound] = await Promise.all([modules(app.layouts), components(app.layoutErrors), component(app.notFound)])
+    return { params: {}, layouts: layoutModules.map((module) => module.default), layoutModules, LayoutErrors, NotFound, thrown: new NotFoundSignal() }
   }
   const { route, params } = found
   try {
-    const [page, layoutModules, Loading, ErrorPage, NotFound] = await orBroken(
+    const [page, layoutModules, LayoutErrors, Loading, ErrorPage, NotFound] = await orBroken(
       Promise.all([
         route.page(),
         modules(route.layouts),
+        components(route.layoutErrors),
         component(route.loading),
         component(route.error),
         component(route.notFound),
       ]),
     )
     const layouts = layoutModules.map((module) => module.default)
-    return { pattern: route.pattern, mode: route.mode, params, page, layouts, layoutModules, Loading, ErrorPage, NotFound }
+    return { pattern: route.pattern, mode: route.mode, params, page, layouts, layoutModules, LayoutErrors, Loading, ErrorPage, NotFound }
   } catch (thrown) {
-    const [layoutModules, ErrorPage] = await Promise.all([
+    const [layoutModules, LayoutErrors, ErrorPage] = await Promise.all([
       orBroken(modules(route.layouts)).catch(() => []),
+      orBroken(components(route.layoutErrors)).catch(() => []),
       orBroken(component(route.error)).catch(() => undefined),
     ])
     const layouts = layoutModules.map((module) => module.default)
-    return { params, layouts, layoutModules, ErrorPage, thrown: new Error('Loading this page failed', { cause: thrown }) }
+    return { params, layouts, layoutModules, LayoutErrors, ErrorPage, thrown: new Error('Loading this page failed', { cause: thrown }) }
   }
 }
 

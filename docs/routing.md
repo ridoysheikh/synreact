@@ -81,6 +81,10 @@ Shown when a page or its `load` throws. On a server, the visitor gets
 status 500 and an empty page. The browser then runs the page again, so `error.tsx`
 shows if that fails too, with the real message. The error is also in the server log.
 
+It is drawn inside the layouts of its folder, so a menu around it stays. For the same reason it cannot stand
+in for the `layout.tsx` beside it: when a layout itself throws, the `error.tsx` of the folder above shows.
+The root layout has none above, so `app/error.tsx` shows for it, without the layout.
+
 ```tsx title="app/not-found.tsx"
 export default function NotFound() {
   return <h1>Nothing here</h1>

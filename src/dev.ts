@@ -98,8 +98,8 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     const route = found && scan.routes[found.index]
     const files = (
       route
-        ? [...route.layouts, route.page, route.loading, route.error, route.notFound]
-        : [...scan.layouts, scan.notFound]
+        ? [...route.layouts, ...route.layoutErrors, route.page, route.loading, route.error, route.notFound]
+        : [...scan.layouts, ...scan.layoutErrors, scan.notFound]
     ).filter((file) => file !== undefined)
     const wanted = files.map((file) => specifierFor(entryDir, file))
     wanted.forEach(compile)

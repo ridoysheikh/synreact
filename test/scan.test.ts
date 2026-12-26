@@ -40,6 +40,18 @@ test('lists layouts root first and takes the nearest state files', () => {
   assert.deepEqual(layouts.map((f) => rel(f)), ['layout.tsx'])
 })
 
+test('each layout has the error page above its folder, and the outermost its own', () => {
+  const errorsOf = (files: string[]) => {
+    const { routes, layoutErrors, rel } = scan(files)
+    return [routes[0]!.layoutErrors.map((f) => f && rel(f)), layoutErrors.map((f) => f && rel(f))]
+  }
+  assert.deepEqual(
+    errorsOf(['layout.tsx', 'error.tsx', 'a/layout.tsx', 'a/error.tsx', 'a/b/layout.tsx', 'a/b/page.tsx']),
+    [['error.tsx', 'error.tsx', 'a/error.tsx'], ['error.tsx']],
+  )
+  assert.deepEqual(errorsOf(['layout.tsx', 'a/layout.tsx', 'a/error.tsx', 'a/page.tsx']), [[undefined, 'a/error.tsx'], [undefined]])
+})
+
 test('two pages for one URL is an error', () => {
   assert.throws(() => scan(['(a)/x/page.tsx', '(b)/x/page.tsx']), /Two pages define \/x/)
   assert.throws(() => scan(['p/[id]/page.tsx', 'p/[slug]/page.tsx']), /Two pages define/)

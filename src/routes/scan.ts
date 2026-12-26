@@ -9,6 +9,8 @@ export type RouteFiles = {
   pattern: string
   page: string
   layouts: string[]
+  // For each layout, the error page to show when it throws: the one beside it is drawn inside it.
+  layoutErrors: (string | undefined)[]
   loading?: string
   error?: string
   notFound?: string
@@ -17,6 +19,7 @@ export type RouteFiles = {
 export type Scan = {
   routes: RouteFiles[]
   layouts: string[]
+  layoutErrors: (string | undefined)[]
   notFound?: string
   // Shown before the first page, in the root of app/.
   loader?: string
@@ -60,7 +63,7 @@ const more = (a: Mode, b: Mode) => (modes.indexOf(a) >= modes.indexOf(b) ? a : b
 export function scanRoutes(appDir: string, platform?: Platform): Scan {
   const routes: RouteFiles[] = []
   const seen = new Map<string, string>()
-  let root: Inherited = { layouts: [], mode: 'static' }
+  let root: Inherited = { layouts: [], layoutErrors: [], mode: 'static' }
   let loader: string | undefined
 
   function walk(dir: string, segments: string[], above: Inherited) {
@@ -77,12 +80,15 @@ export function scanRoutes(appDir: string, platform?: Platform): Scan {
         throw new Error(lessDynamic(appDir, layout, declared, above))
       mode = declared ?? more(mode, implied)
     }
+    const error = file('error')
     const here: Inherited = {
       mode,
       ...((above.hidden || (layout && !isFor(layout, appDir, platform))) && { hidden: true as const }),
       layouts: layout ? [...above.layouts, layout] : above.layouts,
+      // With none above, its own is better than none.
+      layoutErrors: layout ? [...above.layoutErrors, above.error ?? error] : above.layoutErrors,
       loading: file('loading') ?? above.loading,
-      error: file('error') ?? above.error,
+      error: error ?? above.error,
       notFound: file('not-found') ?? above.notFound,
     }
     if (dir === appDir) {
@@ -115,9 +121,9 @@ export function scanRoutes(appDir: string, platform?: Platform): Scan {
     }
   }
 
-  walk(appDir, [], { layouts: [], mode: 'static' })
+  walk(appDir, [], { layouts: [], layoutErrors: [], mode: 'static' })
   routes.sort((a, b) => compare(a.pattern, b.pattern))
-  return { routes, layouts: root.layouts, notFound: root.notFound, loader }
+  return { routes, layouts: root.layouts, layoutErrors: root.layoutErrors, notFound: root.notFound, loader }
 }
 
 // `above` holds the layouts, the last of which sets the mode.

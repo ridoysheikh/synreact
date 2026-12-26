@@ -31,6 +31,15 @@ test('in dev imports only the files the browser has asked for', () => {
   assert.match(source, /^import\.meta\.turbopackHot\?\.accept\(\)$/m)
 })
 
+test('passes on the error page of each layout, and nothing where there is none', () => {
+  const source = generate(['app/layout.tsx', 'app/error.tsx', 'app/a/layout.tsx', 'app/a/page.tsx'])
+  const error = String.raw`\(\) => import\("\.\.\/app\/error\.tsx"\)`
+  assert.match(source, new RegExp(`pattern: "/a",.* layoutErrors: \\[${error}, ${error}\\]`))
+  assert.match(source, new RegExp(`^  layouts: .* layoutErrors: \\[${error}\\]`, 'm'))
+  assert.doesNotMatch(generate(['app/layout.tsx', 'app/page.tsx']), /layoutErrors/)
+  assert.match(generate(['app/layout.tsx', 'app/a/layout.tsx', 'app/a/error.tsx', 'app/a/page.tsx']), /layoutErrors: \[undefined, \(\) => import/)
+})
+
 test('only the browser entry in dev shows build errors', () => {
   const root = tree(['app/page.tsx'])
   const scan = scanRoutes(path.join(root, 'app'))

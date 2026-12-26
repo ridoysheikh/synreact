@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.4.2 - 2026-12-26
+
+### Fixes
+
+- show an error page when a layout throws (`4b4eba0`)
+
 ## 0.4.1 - 2026-12-26
 
 ### Fixes

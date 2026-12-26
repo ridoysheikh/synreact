@@ -14,6 +14,10 @@ test('reads a cookie header, and writes a cookie as Set-Cookie wants it', () => 
   assert.throws(() => cookieText('a b', '1'), /cannot be the name/)
 })
 
+test('of two cookies with one name, the one of the closest path counts', () => {
+  assert.equal(cookiesOf('a=near; b=1; a=far').a, 'near')
+})
+
 test('on a server it reads the request, and what it sets goes in the response', () => {
   const jar: Jar = { request: { user: 'ann' }, response: new Headers(), state: new Map() }
   provideJar(() => jar)

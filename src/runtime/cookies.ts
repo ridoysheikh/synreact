@@ -24,8 +24,9 @@ export function cookiesOf(header: string | null | undefined) {
     }
   }
   const pairs = header?.split(';').filter((pair) => pair.includes('=')) ?? []
+  // Of two with one name, the browser sends the one of the closest path first, and that one counts.
   return Object.fromEntries(
-    pairs.map((pair) => {
+    pairs.reverse().map((pair) => {
       const at = pair.indexOf('=')
       return [pair.slice(0, at).trim(), decode(pair.slice(at + 1).trim())]
     }),

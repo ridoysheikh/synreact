@@ -5,7 +5,7 @@ import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
 import { cookiesOf, provideJar, type Jar } from '../runtime/cookies.ts'
-import { runProxy } from '../runtime/proxy.ts'
+import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import { fixedHeaders } from '../runtime/response-headers.ts'
 import { serve } from '../serve.ts'
 import { builtSite } from '../settings.ts'
@@ -14,10 +14,14 @@ import { renderPage, type Cached } from './page.tsx'
 const requests = new AsyncLocalStorage<Jar>()
 provideJar(() => requests.getStore())
 
+// What the proxy made of a request, for a render that comes later.
+export type Visit = { jar?: Jar; proxied: Proxied }
+
+const jarFor = (request: Headers): Jar => ({ request: cookiesOf(request.get('cookie')), response: new Headers(), state: new Map() })
+
 // `cookies()` sees the request's cookies while `work` runs, and what it sets goes back in the headers.
-function withCookies<T extends { headers?: Headers }>(request: Headers | undefined, work: () => Promise<T>) {
-  if (!request) return work()
-  const jar: Jar = { request: cookiesOf(request.get('cookie')), response: new Headers(), state: new Map() }
+function withCookies<T extends { headers?: Headers }>(jar: Jar | undefined, work: () => Promise<T>) {
+  if (!jar) return work()
   return requests.run(jar, async () => {
     const result = await work()
     const headers = new Headers(result.headers)
@@ -29,17 +33,20 @@ function withCookies<T extends { headers?: Headers }>(request: Headers | undefin
 // The server bundle cannot export, so it registers on the global.
 export function register(app: AppManifest, compiled: string[] = []) {
   const apiBase = process.env.SYNREACT_API_BASE
-  const render = (url: URL, signal: AbortSignal, headers?: Headers, cache?: Map<string, Cached>) =>
-    withCookies(headers, () => renderPage(app, url, { apiBase, signal, headers, cache }))
-  // Dev asks, so as to build the page a rewrite leads to.
-  const target = async (url: URL, headers: Headers) => (await withCookies(headers, () => runProxy(app, url, headers))).target
+  const render = (url: URL, signal: AbortSignal, headers?: Headers, { cache, visit }: { cache?: Map<string, Cached>; visit?: Visit } = {}) =>
+    withCookies(visit?.jar ?? (headers && jarFor(headers)), () => renderPage(app, url, { apiBase, signal, headers, cache, proxied: visit?.proxied }))
+  // Dev runs the proxy first, so as to build the page a rewrite leads to, and then renders with what it said.
+  const proxy = async (url: URL, headers: Headers): Promise<Visit> => {
+    const jar = jarFor(headers)
+    return { jar, proxied: await requests.run(jar, () => runProxy(app, url, headers)) }
+  }
   // Dev renders afresh, as its pages change.
   const kept = new Map<string, Cached>()
   const listen = async (dir: string) =>
-    serve(dir, (url, signal, headers) => render(url, signal, headers, kept), { images: builtSettings(), site: builtSite(), loader: await loader() })
+    serve(dir, (url, signal, headers) => render(url, signal, headers, { cache: kept }), { images: builtSettings(), site: builtSite(), loader: await loader() })
   // The loader as plain HTML, for the page a browser renders.
   const loader = async () => (app.loader ? renderToStaticMarkup(createElement((await app.loader()).default)) : '')
-  Object.assign(globalThis, { __synreact: { render, target, listen, loader, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
+  Object.assign(globalThis, { __synreact: { render, proxy, listen, loader, urls: () => knownUrls(app), headerRules: () => fixedRules(app), compiled } })
 }
 
 // The URLs the static build can render: fixed routes, and those `staticParams` names.

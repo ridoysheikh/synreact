@@ -176,6 +176,43 @@ export default ({ url, responseHeaders }: any) => {
   }
 })
 
+test('runs the proxy once for a request, and keeps what it sets', async () => {
+  const proxy = file('proxy.ts')
+  const original = fs.readFileSync(proxy, 'utf8')
+  fs.writeFileSync(
+    proxy,
+    `import { cookies, notFound, rewrite } from 'synreact'
+
+const counter = globalThis as { proxyRuns?: number }
+
+export default ({ url, responseHeaders }: any) => {
+  counter.proxyRuns = (counter.proxyRuns ?? 0) + 1
+  responseHeaders.set('x-runs', String(counter.proxyRuns))
+  cookies().set('visits', String(counter.proxyRuns))
+  if (url.pathname === '/hop') rewrite('/cookie')
+  if (url.pathname === '/none') notFound()
+}
+`,
+  )
+  try {
+    await until(async () => (await fetch(`${origin}/server`)).headers.has('x-runs'), 10000)
+    const runs = async (url: string) => {
+      const response = await fetch(origin + url)
+      return { count: Number(response.headers.get('x-runs')), status: response.status, body: await response.text() }
+    }
+    const { count } = await runs('/server')
+    assert.equal((await runs('/server')).count, count + 1)
+    // Not visited before, so the page is built after the proxy has run.
+    const hop = await runs('/hop')
+    assert.equal(hop.count, count + 2)
+    assert.match(hop.body, new RegExp(`Visits (<!-- -->)?${count + 3}<`))
+    const none = await runs('/none')
+    assert.deepEqual([none.count, none.status], [count + 3, 404])
+  } finally {
+    fs.writeFileSync(proxy, original)
+  }
+})
+
 test('a page that cannot run on the server leaves the others rendering', async () => {
   fs.mkdirSync(path.dirname(about), { recursive: true })
   fs.writeFileSync(about, `const width = window.innerWidth\n\nexport default function About() {\n  return <h1>Wide {width > 0 && 'page'}</h1>\n}\n`)

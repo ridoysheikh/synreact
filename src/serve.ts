@@ -9,6 +9,7 @@ import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
 import type { Rendered } from './render/page.tsx'
+import type { Visit } from './render/register.ts'
 import type { Params } from './routes/match.ts'
 import { payloadTag } from './render/payload.ts'
 import { startServer } from './server.ts'
@@ -16,9 +17,9 @@ import { securityHeaders, siteSettings, type SiteSettings } from './settings.ts'
 
 export type Render = (url: URL, signal: AbortSignal, headers?: Headers) => Promise<Rendered>
 export type ServerBundle = {
-  render: Render
-  // Where the proxy sends a request.
-  target(url: URL, headers: Headers): Promise<URL>
+  render(url: URL, signal: AbortSignal, headers?: Headers, options?: { visit?: Visit }): Promise<Rendered>
+  // Runs the proxy, for a render that comes later.
+  proxy(url: URL, headers: Headers): Promise<Visit>
   listen(dir: string): unknown
   // The HTML of the loader, if there is one.
   loader(): Promise<string>
@@ -35,29 +36,21 @@ export const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-cont
 const aborted = (signal: AbortSignal) =>
   new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
 
-export const within = <T>(ms: number, work: Promise<T>) => Promise.race([work, aborted(AbortSignal.timeout(ms))])
-
 export const loadTimeout = () => Number(process.env.SYNREACT_LOAD_TIMEOUT ?? 10_000)
 
-// A failure, or a `load` that never answers, becomes a shell.
-export async function renderWithin(
-  render: Render,
-  url: URL,
-  timeout: number,
-  controller = new AbortController(),
-  headers?: Headers,
-) {
-  const { signal } = controller
-  // Without a limit a hung `load` would hold its request and memory for ever.
+// Without a limit a hung `load` or proxy would hold its request and memory for ever.
+export async function within<T>(timeout: number, work: (signal: AbortSignal) => Promise<T>, controller = new AbortController()) {
   const timer = setTimeout(() => controller.abort(new Error(`No answer within ${timeout} ms`)), timeout)
   try {
-    return await Promise.race([render(url, signal, headers), aborted(signal)])
-  } catch (error) {
-    return { kind: 'shell', status: 500, error } satisfies Rendered
+    return await Promise.race([work(controller.signal), aborted(controller.signal)])
   } finally {
     clearTimeout(timer)
   }
 }
+
+// A failure, or a `load` that never answers, becomes a shell.
+export const renderWithin = (render: Render, url: URL, timeout: number, controller?: AbortController, headers?: Headers): Promise<Rendered> =>
+  within(timeout, (signal) => render(url, signal, headers), controller).catch((error) => ({ kind: 'shell', status: 500, error }))
 
 export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, styles }: Assets) =>
   htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.lang, page.head, payloadTag(page.payload))

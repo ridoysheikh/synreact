@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { AppManifest } from '../src/runtime/manifest.ts'
 import { runProxy } from '../src/runtime/proxy.ts'
-import { notFound, redirect, Redirect, rewrite } from '../src/runtime/signals.ts'
+import { notFound, redirect, rewrite } from '../src/runtime/signals.ts'
 
 const app = (proxy?: (context: any) => unknown): AppManifest => ({
   routes: [],
@@ -15,9 +15,10 @@ const request = new Headers()
 test('carries on, rewrites, redirects, or says not found', async () => {
   assert.equal((await runProxy(app(), at, request)).target.href, at.href)
   assert.equal((await runProxy(app(() => rewrite('/b?x=2')), at, request)).target.href, 'http://site.test/b?x=2')
-  assert.equal(((await runProxy(app(() => redirect('/c')), at, request)).thrown as Redirect).href, '/c')
-  assert.ok((await runProxy(app(() => notFound()), at, request)).thrown)
-  assert.match(String((await runProxy(app(() => rewrite('https://other.test/')), at, request)).thrown), /another site/)
+  assert.deepEqual((await runProxy(app(() => redirect('/c')), at, request)).stopped, { redirect: '/c' })
+  assert.deepEqual((await runProxy(app(() => notFound()), at, request)).stopped, { notFound: true })
+  const { stopped } = await runProxy(app(() => rewrite('https://other.test/')), at, request)
+  assert.match(String((stopped as { error: unknown }).error), /another site/)
 })
 
 test('gets the request, and its response headers come back', async () => {

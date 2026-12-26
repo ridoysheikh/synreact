@@ -1,7 +1,7 @@
 import { renderToReadableStream } from 'react-dom/server'
 import { headTags, langOf, MetaSink } from '../runtime/head.ts'
 import { createFetch } from '../runtime/load.ts'
-import { runProxy, type Proxied } from '../runtime/proxy.ts'
+import { runProxy, signalOf, type Proxied } from '../runtime/proxy.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { currentJar } from '../runtime/cookies.ts'
 import { routeHeaders } from '../runtime/response-headers.ts'
@@ -33,16 +33,15 @@ export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'lang
 }
 const cacheLimit = 200
 
-// `headers` are the request's. A prerender has none.
-type Context = { apiBase?: string; signal: AbortSignal; headers?: Headers; cache?: Map<string, Cached> }
+// `headers` are the request's. A prerender has none. `proxied` is there if the proxy has run already.
+type Context = { apiBase?: string; signal: AbortSignal; headers?: Headers; cache?: Map<string, Cached>; proxied?: Proxied }
 
 const failed = (error: unknown): Rendered => ({ kind: 'shell', status: 500, error })
 
 export async function renderPage(app: AppManifest, url: URL, context: Context): Promise<Rendered> {
   // Static pages are made without the proxy, which runs when someone asks.
-  const proxied: Pick<Proxied, 'target' | 'thrown'> & { headers?: Headers } = context.headers
-    ? await runProxy(app, url, context.headers)
-    : { target: url }
+  const proxied: Omit<Proxied, 'headers'> & { headers?: Headers } =
+    context.proxied ?? (context.headers ? await runProxy(app, url, context.headers) : { target: url })
   const rendered = await renderProxied(app, url, proxied, context)
   // What the proxy sets comes last, so that it can replace the rest.
   const headers = rendered.headers ?? new Headers()
@@ -56,7 +55,7 @@ export async function renderPage(app: AppManifest, url: URL, context: Context): 
 async function renderProxied(
   app: AppManifest,
   url: URL,
-  { target, thrown: stopped }: Pick<Proxied, 'target' | 'thrown'>,
+  { target, stopped }: Omit<Proxied, 'headers'>,
   { apiBase, signal, cache }: Context,
 ): Promise<Rendered> {
   const jar = currentJar()
@@ -82,7 +81,7 @@ async function renderProxied(
     let needs: string | undefined
     const fetch = createFetch(apiBase, (address) => (needs = address))
     let { data, layoutData, thrown } =
-      stopped === undefined ? await runLoad(route, target, { fetch, signal }) : { data: undefined, layoutData: undefined, thrown: stopped }
+      stopped === undefined ? await runLoad(route, target, { fetch, signal }) : { data: undefined, layoutData: undefined, thrown: signalOf(stopped) }
     // Whatever `load` made of that failure, the browser would not see it.
     if (needs !== undefined) return { kind: 'shell', status: 200, needs }
     // Rendering sees what the browser will read back, so that both render the same.

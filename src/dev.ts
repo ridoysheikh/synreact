@@ -12,6 +12,7 @@ import { imageHandler } from './images/resize.ts'
 import { devHandlers } from './devtools/handlers.ts'
 import { logRequest } from './devtools/requests.ts'
 import { loadServer } from './load-server.ts'
+import type { Visit } from './render/register.ts'
 import { specifierFor } from './routes/generate.ts'
 import { matchRoute } from './routes/match.ts'
 import {
@@ -107,23 +108,26 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     const url = requestURL(req)
     let { route } = routeAt(url.pathname)
 
-    let target: URL | undefined
+    const asked = requestHeaders(req)
+    let visit: Visit | undefined
     // Both bundles, or the browser could not take over what the server rendered.
     for (const end = Date.now() + buildLimit; Date.now() < end && !res.destroyed; await sleep(50)) {
       const browser = client()
       const bundle = server()
       if (!browser || !bundle) continue
       // A rewrite may lead to a page that is not built yet.
-      // Asked once, as a proxy may count or call out. One that hangs is left to the render, which fails.
-      target ??= await within(loadTimeout(), bundle.target(url, requestHeaders(req))).catch(() => url)
-      const there = routeAt(target.pathname)
+      // It runs once, as a proxy may count, or use up a token.
+      visit ??= await within(loadTimeout(), () => bundle.proxy(url, asked)).catch((error) => ({
+        proxied: { target: url, stopped: { error }, headers: new Headers() },
+      }))
+      const there = routeAt(visit.proxied.target.pathname)
       route = there.route
       if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
       compiled()
       const assets = { scripts: browser.scripts, styles: {} }
       const shell = htmlPage(browser.scripts, site.lang, await bundle.loader().catch(() => ''))
-      return renderedPage(bundle.render, assets, loadTimeout(), shell)(req, res)
+      return renderedPage((to, signal, headers) => bundle.render(to, signal, headers, { visit }), assets, loadTimeout(), shell)(req, res)
     }
     const loader = await server()?.loader().catch(() => '')
     res.writeHead(route ? 200 : 404, headers).end(htmlPage(client()?.scripts ?? [], site.lang, loader))

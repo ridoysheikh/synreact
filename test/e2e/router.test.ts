@@ -173,3 +173,22 @@ test('code that sets the address itself moves the hooks, without running the loa
   await page.see(text('#room'), 'Room 2')
   assert.deepEqual(page.errors, [])
 })
+
+test('an address set by code reaches the hooks, and renders nothing else', async () => {
+  const page = await visit('/still')
+  await page.see(text('#filter'), 'Filter none')
+  await page.run('window.renders = {}')
+  await page.run('history.replaceState(null, "", "?q=tea")')
+  await page.see(text('#filter'), 'Filter tea')
+  assert.equal(await page.run('JSON.stringify(window.renders)'), '{}')
+  assert.deepEqual(page.errors, [])
+})
+
+test('a page keeps its state when code sets another path', async () => {
+  const page = await visit('/still')
+  await page.run(click('#clicks'))
+  await page.see(text('#clicks'), 'Clicks 1')
+  await page.run('history.pushState(null, "", "/still/open")')
+  await page.see(text('#path'), '/still/open')
+  await page.see(text('#clicks'), 'Clicks 1')
+})

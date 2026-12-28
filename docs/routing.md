@@ -100,4 +100,4 @@ query, and `useRouter()` has `push`, `replace`, `back` and `refresh`.
 
 `router.push` and `router.replace` run the page's `load` again for the new address. To change
 the address without that, for a filter or an open panel, call `history.replaceState` or
-`history.pushState` yourself: the hooks above follow it, and `load` does not run.
+`history.pushState` yourself: the hooks above follow it, `load` does not run, and the page keeps its state.

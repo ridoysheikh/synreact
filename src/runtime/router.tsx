@@ -1,6 +1,6 @@
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
-  type AnchorHTMLAttributes, type ReactNode,
+  type AnchorHTMLAttributes, type Context, type ReactNode,
 } from 'react'
 import { loaderId, payloadId, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
@@ -26,20 +26,22 @@ export type View = Route & {
 type Scroll = { y: number; hash: string }
 type Navigate = { replace?: boolean }
 
-type RouterState = {
-  url: URL
-  params: Params
+type Place = { url: URL; params: Params }
+type Actions = {
   navigate(href: string, options?: Navigate): void
   prefetch(href: string): void
   refresh(): void
 }
 
-const Context = createContext<RouterState | null>(null)
-const useRouterState = () => {
-  const state = useContext(Context)
-  if (!state) throw new Error('SynReact hooks only work inside a SynReact page or layout')
-  return state
+// Apart, as the actions stay the same: what uses only them does not render at each change of the address.
+const PlaceContext = createContext<Place | null>(null)
+const ActionsContext = createContext<Actions | null>(null)
+function useInside<T>(context: Context<T | null>) {
+  const value = useContext(context)
+  if (!value) throw new Error('SynReact hooks only work inside a SynReact page or layout')
+  return value
 }
+const usePlace = () => useInside(PlaceContext)
 
 // Code that sets the address itself, as `history.replaceState(null, '', '?room=2')`, moves the hooks too, but runs
 // no `load`. The router's own changes use `moveHistory`, which says nothing.
@@ -101,7 +103,11 @@ function anchorFor(hash: string) {
 export function Router({ app, initial, sink }: { app: AppManifest; initial?: View; sink?: MetaSink }) {
   const [meta] = useState(() => sink ?? new MetaSink())
   const browser = typeof window !== 'undefined'
-  const [view, setView] = useState<View | null>(initial ?? null)
+  // The address moves without the view when code sets it.
+  const [shown, setShown] = useState<{ view: View; url: URL } | null>(initial ? { view: initial, url: initial.url } : null)
+  const view = shown?.view
+  const url = shown?.url
+  const setView = useCallback((view: View) => setShown({ view, url: view.url }), [])
   const current = useRef(browser ? new URL(location.href) : initial!.url)
   const appRef = useRef(app)
   appRef.current = app
@@ -199,7 +205,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       // The entry keeps its key beside the caller's state, or its scroll position is lost.
       const own = history.state ?? {}
       if (typeof own === 'object') moveHistory!.replaceState.call(history, { ...own, key: entry.current }, '')
-      if (moved) setView((shown) => shown && { ...shown, url })
+      if (moved) setShown((shown) => shown && { ...shown, url })
     }
     addEventListener('popstate', onPop)
     addEventListener('pagehide', onLeave)
@@ -218,14 +224,14 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 
   // Dev only: the dev tools show the page on screen and what its `load` threw, and can run it again.
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'development' || !view) return
-    const { url, pattern, mode, params, pending = false, ms, thrown } = view
+    if (process.env.NODE_ENV !== 'development' || !view || !url) return
+    const { pattern, mode, params, pending = false, ms, thrown } = view
     const info: ViewInfo = {
       url: url.href, pattern, mode, params, pending, ms,
       error: thrown === undefined || isSignal(thrown) ? undefined : thrown instanceof Error ? thrown.message : String(thrown),
     }
     dispatchEvent(new CustomEvent(viewEvent, { detail: info }))
-  }, [view])
+  }, [view, url])
   const thrown = view?.thrown
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development' || thrown === undefined || isSignal(thrown)) return
@@ -258,24 +264,34 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     else scrollTo(0, target.y)
   }, [view])
 
-  const state = useMemo<RouterState | null>(
-    () =>
-      view && {
-        url: view.url,
-        params: view.params,
-        navigate,
-        refresh: () => void show(current.current),
-        prefetch: (href) => {
-          const url = new URL(href, location.href)
-          if (url.origin === location.origin) preload(appRef.current, url)
-        },
+  const actions = useMemo<Actions>(
+    () => ({
+      navigate,
+      refresh: () => void show(current.current),
+      prefetch: (href) => {
+        const url = new URL(href, location.href)
+        if (url.origin === location.origin) preload(appRef.current, url)
       },
-    [view, navigate, show],
+    }),
+    [navigate, show],
   )
+  const place = useMemo(() => view && url && { url, params: view.params }, [view, url])
+  const drawn = useMemo(() => view && draw(view, { retry: actions.refresh, redirect }), [view, actions, redirect])
 
-  if (!view || !state) return null
+  if (!place) return null
+  return (
+    <ActionsContext value={actions}>
+      <PlaceContext value={place}>
+        <SinkContext value={meta}>{drawn}</SinkContext>
+      </PlaceContext>
+    </ActionsContext>
+  )
+}
+
+// The page of a view inside its layouts.
+function draw(view: View, does: { retry(): void; redirect(href: string): void }) {
   const { page, Loading, ErrorPage = DefaultError, NotFound = DefaultNotFound } = view
-  const handlers = { view: view.id, NotFound, retry: state.refresh, redirect }
+  const handlers = { view: view.id, NotFound, ...does }
   const content =
     view.pending && Loading ? (
       <Loading />
@@ -291,23 +307,17 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       </Boundary>
     )
   const partial = view.pending || view.thrown !== undefined
-  return (
-    <Context value={state}>
-      <SinkContext value={meta}>
-        {view.layouts.reduceRight<ReactNode>(
-          (child, Layout, depth) =>
-            partial && lacksData(view, view.layoutData, depth) ? (
-              child
-            ) : (
-              // Around each layout too, as the one above cannot catch what a layout itself throws.
-              <Boundary key={depth} {...handlers} ErrorPage={view.LayoutErrors?.[depth] ?? DefaultError}>
-                <Layout data={view.layoutData?.[depth]}>{child}</Layout>
-              </Boundary>
-            ),
-          content,
-        )}
-      </SinkContext>
-    </Context>
+  return view.layouts.reduceRight<ReactNode>(
+    (child, Layout, depth) =>
+      partial && lacksData(view, view.layoutData, depth) ? (
+        child
+      ) : (
+        // Around each layout too, as the one above cannot catch what a layout itself throws.
+        <Boundary key={depth} {...handlers} ErrorPage={view.LayoutErrors?.[depth] ?? DefaultError}>
+          <Layout data={view.layoutData?.[depth]}>{child}</Layout>
+        </Boundary>
+      ),
+    content,
   )
 }
 
@@ -333,7 +343,7 @@ export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
 }
 
 export function Link({ href, replace, prefetch = true, onClick, onPointerEnter, onFocus, ...rest }: LinkProps) {
-  const router = useRouterState()
+  const router = useInside(ActionsContext)
   const preload = () => prefetch && router.prefetch(href)
   return (
     <a
@@ -347,7 +357,7 @@ export function Link({ href, replace, prefetch = true, onClick, onPointerEnter, 
         if (event.defaultPrevented || event.button !== 0 || modified) return
         if ((rest.target && rest.target !== '_self') || rest.download !== undefined) return
         const url = new URL(href, location.href)
-        if (url.origin !== location.origin || (url.hash && samePage(url, router.url))) return
+        if (url.origin !== location.origin || (url.hash && samePage(url, new URL(location.href)))) return
         event.preventDefault()
         router.navigate(url.href, { replace })
       }}
@@ -356,7 +366,7 @@ export function Link({ href, replace, prefetch = true, onClick, onPointerEnter, 
 }
 
 export function useRouter() {
-  const { navigate, refresh } = useRouterState()
+  const { navigate, refresh } = useInside(ActionsContext)
   return useMemo(
     () => ({
       push: (href: string) => navigate(href),
@@ -368,11 +378,11 @@ export function useRouter() {
   )
 }
 
-export const usePathname = () => useRouterState().url.pathname
-export const useParams = <T extends Params = Params>() => useRouterState().params as T
+export const usePathname = () => usePlace().url.pathname
+export const useParams = <T extends Params = Params>() => usePlace().params as T
 
 export function useSearchParams() {
-  const { search } = useRouterState().url
+  const { search } = usePlace().url
   return useMemo(() => new URLSearchParams(search), [search])
 }
 

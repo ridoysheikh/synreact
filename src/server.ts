@@ -23,6 +23,15 @@ export function fileIn(root: string, pathname: string) {
   }
 }
 
+// Weak, as the same file goes out compressed or not.
+function tagOf(file: string) {
+  const { mtimeMs, size } = fs.statSync(file)
+  return `W/"${size.toString(36)}-${Math.floor(mtimeMs).toString(36)}"`
+}
+
+const has = ({ headers }: http.IncomingMessage, tag: string) =>
+  headers['if-none-match']?.split(',').some((one) => ['*', tag, tag.slice(2)].includes(one.trim()))
+
 // Another site's page can post here too, and must not reach the dev tools.
 const sameOrigin = ({ headers }: http.IncomingMessage) =>
   headers.origin === undefined || URL.parse(headers.origin)?.host === headers.host
@@ -54,6 +63,12 @@ export async function startServer(options: ServerOptions) {
 
   function send(req: http.IncomingMessage, res: http.ServerResponse, status: number, file: string, built = false) {
     if (!isFile(file)) return res.writeHead(404).end()
+    if (status === 200 && !(immutable && built)) {
+      const tag = tagOf(file)
+      res.setHeader('etag', tag)
+      res.setHeader('cache-control', 'no-cache')
+      if (has(req, tag)) return res.writeHead(304).end()
+    }
     const sent = compress ? compressed(req, res, file, built) : { file, through: [] }
     res.writeHead(status, { 'content-type': typeOf(file) })
     pipeline([fs.createReadStream(sent.file), ...sent.through, res], () => {})

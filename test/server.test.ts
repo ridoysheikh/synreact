@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
@@ -141,4 +142,32 @@ test('stays up when the browser leaves before the bundler answers', async () => 
   assert.equal((await fetch(`http://localhost:${dev.port}/`, { method: 'PUT' })).status, 405)
   dev.close()
   bundler.close()
+})
+
+test('a file is sent again only once it has changed', async () => {
+  const dir = tree({ 'a.txt': 'one', '404.html': 'missing', '_synreact/a.js': 'built' })
+  const other = await startServer({ dir, immutable: true })
+  const ask = async (url: string, tag?: string) => {
+    const response = await fetch(`http://localhost:${other.port}${url}`, { headers: tag ? { 'if-none-match': tag } : {} })
+    const { headers } = response
+    return { status: response.status, body: await response.text(), etag: headers.get('etag'), cache: headers.get('cache-control') }
+  }
+  try {
+    const first = await ask('/a.txt')
+    assert.deepEqual([first.status, first.body, first.cache], [200, 'one', 'no-cache'])
+    assert.match(first.etag!, /^W\/"[^"]+"$/)
+    for (const tag of [first.etag!, first.etag!.slice(2), `"x", ${first.etag}`, '*']) {
+      const again = await ask('/a.txt', tag)
+      assert.deepEqual([again.status, again.body, again.etag], [304, '', first.etag], tag)
+    }
+    fs.writeFileSync(`${dir}/a.txt`, 'a second text')
+    const changed = await ask('/a.txt', first.etag!)
+    assert.deepEqual([changed.status, changed.body], [200, 'a second text'])
+    const built = await ask('/_synreact/a.js')
+    assert.deepEqual([built.etag, built.cache], [null, 'public, max-age=31536000, immutable'])
+    const missing = await ask('/none', '*')
+    assert.deepEqual([missing.status, missing.etag], [404, null])
+  } finally {
+    other.close()
+  }
 })

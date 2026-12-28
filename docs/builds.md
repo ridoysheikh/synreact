@@ -14,6 +14,9 @@ It sends text compressed to a browser that takes it: the built scripts and style
 build, and pages and the text files of `public/` as gzip. A proxy in front of it can pass that on, and need not
 compress again. An export is not compressed: its host does that.
 
+Built files are cached for good, as their names change with their content. The browser asks about a file of `public/`
+each time, and gets it again only once it has changed.
+
 ## Export to the web: `synreact export`
 
 `dist/static` holds plain files for any file host. Every page with a known address is

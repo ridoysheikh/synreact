@@ -1,9 +1,8 @@
 import path from 'node:path'
 import type { Platform } from '../config.ts'
-import type { Scan } from './scan.ts'
+import { exportedMode, type Scan } from './scan.ts'
 
 // With `seen`, for dev, only those files are imported, so the rest are not compiled yet.
-// An export has no server: what a server would render is left to the browser.
 export type EntryOptions = {
   seen?: ReadonlySet<string>
   side?: 'browser' | 'server'
@@ -41,7 +40,7 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
   const list = (files: (string | undefined)[]) => `[${files.map((file) => (file ? load(file) : 'undefined')).join(', ')}]`
   const errors = (files: (string | undefined)[]) => (files.some(Boolean) ? `, layoutErrors: ${list(files)}` : '')
   const routes = scan.routes.map((r) => {
-    const mode = exported && r.mode === 'server' ? 'browser' : r.mode
+    const mode = exported ? exportedMode(r.mode) : r.mode
     return (
       `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && mode === 'browser' ? browserStub : undefined)}, layouts: ${list(r.layouts)}${errors(r.layoutErrors)}` +
       `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)}, mode: ${JSON.stringify(mode)} },`

@@ -25,6 +25,9 @@ rendered to HTML, with its `load` data in it. The dynamic pages:
 - an address in `staticParams` gets its own HTML file,
 - any other address gets the app, and the browser runs `load` and shows the page.
 
+A page left to the browser gets a file too, if its address has no parameter: the app, with the code of that page named
+so that the browser fetches it at once.
+
 A host must send that app for addresses it has no file for. SynReact writes no config for any host.
 It writes `dist/routes.json`, beside the folder so that it is not served, and a host's rules are
 made from it:

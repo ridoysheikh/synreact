@@ -5,7 +5,7 @@ import { Readable } from 'node:stream'
 import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
 import { sendPage } from './compress.ts'
-import { htmlPage, htmlParts, preloadTags } from './html.ts'
+import { htmlParts, preloadTags, shells } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
@@ -83,7 +83,7 @@ function begin(res: http.ServerResponse, status: number, own: Record<string, str
   res.statusCode = status
 }
 
-export function renderedPage(render: Render, assets: Assets, timeout: number, shell: string) {
+export function renderedPage(render: Render, assets: Assets, timeout: number, shell: (pattern?: string) => string) {
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const controller = new AbortController()
     res.on('close', () => res.writableEnded || controller.abort())
@@ -112,15 +112,15 @@ export function renderedPage(render: Render, assets: Assets, timeout: number, sh
         console.error("If this page needs the browser to render, add `export const render = 'browser'` to it.")
       }
       begin(res, result.status, headers, result.headers)
-      return res.end(shell)
+      return res.end(shell(result.pattern))
     }
     const { body } = result
-    const [before, after] = pageParts(result, assets)
+    const { before, after, end } = pageParts(result, assets)
     begin(res, result.status, headers, result.headers)
     async function* page() {
       yield before
       yield* body
-      yield after
+      yield after + end
     }
     await sendPage(req, res, Readable.from(page()))
   }
@@ -133,7 +133,7 @@ export async function serve(dir: string, render: Render, { images, loader, site 
   v8.setFlagsFromString('--semi-space-growth-factor=1')
   const assets: Assets = readJson(path.join(dir, 'assets.json'))
   const host = process.env.HOST ?? '0.0.0.0'
-  const rendered = renderedPage(render, assets, loadTimeout(), htmlPage(assets.scripts, site.lang, loader))
+  const rendered = renderedPage(render, assets, loadTimeout(), shells(assets, site.lang, loader))
   const server = await startServer({
     dir: path.join(dir, 'static'),
     port: Number(process.env.PORT ?? 3000),

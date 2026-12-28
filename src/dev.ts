@@ -7,7 +7,7 @@ import { moduleName, type Stats } from './assets.ts'
 import { findRoot, imageSettings, isProxyFile, readStats, writeEntry } from './build.ts'
 import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
-import { htmlPage } from './html.ts'
+import { htmlPage, shells } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import { devHandlers } from './devtools/handlers.ts'
 import { logRequest } from './devtools/requests.ts'
@@ -138,7 +138,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
       log.compiled()
       const assets = { scripts: browser.scripts, styles: {}, preloads: {} }
-      const shell = htmlPage(browser.scripts, site.lang, await bundle.loader().catch(() => ''))
+      const shell = shells(assets, site.lang, await bundle.loader().catch(() => ''))
       return renderedPage((to, signal, headers) => bundle.render(to, signal, headers, { visit }), assets, loadTimeout(), shell)(req, res)
     }
     log.unbuilt()

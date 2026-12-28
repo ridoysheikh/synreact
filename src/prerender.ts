@@ -58,10 +58,10 @@ export async function prerender(bundle: ServerBundle, out: string, assets: Asset
       })
     }
     if (result.status !== 200) return console.log(`${url.pathname}: not found, no page written`)
-    const [before, after] = pageParts(result, assets)
+    const { before, after, end } = pageParts(result, assets)
     const target = path.join(out, file)
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, before + (await new Response(result.body).text()) + after)
+    fs.writeFileSync(target, before + (await new Response(result.body).text()) + after + end)
   }
 
   // A few at a time, so that a large site is not all in memory at once.

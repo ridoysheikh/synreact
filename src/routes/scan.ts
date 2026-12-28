@@ -4,6 +4,8 @@ import type { Platform } from '../config.ts'
 
 export type Mode = 'static' | 'server' | 'browser'
 export const modes: Mode[] = ['static', 'server', 'browser']
+// An export has no server: what one would render is left to the browser.
+export const exportedMode = (mode: Mode): Mode => (mode === 'static' ? mode : 'browser')
 
 export type RouteFiles = {
   pattern: string

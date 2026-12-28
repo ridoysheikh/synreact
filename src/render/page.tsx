@@ -23,7 +23,8 @@ export type Rendered = (
     }
   | { kind: 'redirect'; location: string }
   // `needs` is an address `load` fetches that the server cannot resolve.
-  | { kind: 'shell'; status: 200 | 500; error?: unknown; needs?: string }
+  // `pattern` is there if the browser is to render this route.
+  | { kind: 'shell'; status: 200 | 500; pattern?: string; error?: unknown; needs?: string }
 ) & { headers?: Headers }
 
 // What a static page rendered as. Kept by URL, for a server to send again.
@@ -67,7 +68,7 @@ async function renderProxied(
       routeHeaders([...(route.layoutModules ?? []), route.page], { data, params: route.params, url })
     if (route.mode === 'browser' && stopped === undefined) {
       // A page the server does not load has no headers of its own.
-      if (target.href === url.href) return { kind: 'shell', status: 200, headers: headersOf(undefined) }
+      if (target.href === url.href) return { kind: 'shell', status: 200, pattern: route.pattern, headers: headersOf(undefined) }
       // The browser would not know where the server sent it.
       throw new Error(
         `proxy.ts rewrote ${url.pathname} to ${target.pathname}, a page that renders in the browser. ` +
@@ -83,7 +84,7 @@ async function renderProxied(
     let { data, layoutData, thrown } =
       stopped === undefined ? await runLoad(route, target, { fetch, signal }) : { data: undefined, layoutData: undefined, thrown: signalOf(stopped) }
     // Whatever `load` made of that failure, the browser would not see it.
-    if (needs !== undefined) return { kind: 'shell', status: 200, needs }
+    if (needs !== undefined) return { kind: 'shell', status: 200, pattern: route.pattern, needs }
     // Rendering sees what the browser will read back, so that both render the same.
     const json = JSON.stringify({ data, layoutData })
     ;({ data, layoutData } = JSON.parse(json))

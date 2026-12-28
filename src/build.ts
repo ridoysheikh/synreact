@@ -5,14 +5,14 @@ import { buildBundle, entryFile } from './bundler.ts'
 import { precompress } from './compress.ts'
 import { loadConfig, publicPath, type Config, type Platform } from './config.ts'
 import { routesManifest } from './hosting.ts'
-import { htmlPage } from './html.ts'
+import { htmlPage, shells } from './html.ts'
 import { buildVariants, publicImages } from './images/resize.ts'
 import { resizable, type ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
 import { loadServer } from './load-server.ts'
 import { prerender } from './prerender.ts'
 import { generateEntry, type EntryOptions } from './routes/generate.ts'
-import { scanRoutes, type Scan } from './routes/scan.ts'
+import { exportedMode, scanRoutes, type Scan } from './routes/scan.ts'
 import type { ServerBundle } from './serve.ts'
 import { securityHeaders, siteSettings } from './settings.ts'
 
@@ -78,6 +78,18 @@ function readAssets(assetDir: string, scan: Scan, rootDir: string) {
   return routeAssets(stats, code.map((f) => fs.readFileSync(path.join(assetDir, f), 'utf8')), scan, rootDir)
 }
 
+// A page the browser renders has its own shell, which names its code. One with a parameter has no one address to
+// be written at, and a file that is already there is served in its place.
+function writeShells(out: string, { routes }: Scan, shell: (pattern: string) => string) {
+  for (const { pattern, mode } of routes) {
+    if (exportedMode(mode) !== 'browser' || pattern.includes('[')) continue
+    const file = path.join(out, pattern === '/' ? 'index.html' : `${pattern}.html`)
+    if (fs.existsSync(file)) continue
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, shell(pattern))
+  }
+}
+
 type HeaderRules = Awaited<ReturnType<ServerBundle['headerRules']>>
 
 function writeHostFiles(out: string, patterns: string[], shell: string, headerRules: HeaderRules, headers: Record<string, string>) {
@@ -105,7 +117,7 @@ export function exportReport({ routes }: Scan, kind: 'static' | 'app') {
   const width = Math.max(...routes.map((r) => r.pattern.length))
   return routes
     .map(({ pattern, mode }) => {
-      const now = kind === 'app' || mode === 'server' ? 'browser' : mode
+      const now = kind === 'app' ? 'browser' : exportedMode(mode)
       return `  ${pattern.padEnd(width)}  ${now === mode ? mode : `${mode} -> ${now}`}`
     })
     .join('\n')
@@ -168,7 +180,8 @@ export async function buildSite(projectDir: string, target: Target) {
     fs.writeFileSync(path.join(scratch, 'package.json'), '{"type":"commonjs"}')
     bundle = loadServer(scratch)
   }
-  const shell = htmlPage(files, settings.lang, await bundle?.loader())
+  const loader = await bundle?.loader()
+  const shell = htmlPage(files, settings.lang, loader)
   if (kind === 'static') {
     await prerender(bundle!, out, rendered!).catch((error) => {
       // Not left half written, where it could be deployed.
@@ -176,6 +189,7 @@ export async function buildSite(projectDir: string, target: Target) {
       throw error
     })
     writeHostFiles(out, scan.routes.map((r) => r.pattern), shell, await bundle!.headerRules(), securityHeaders(settings))
+    writeShells(out, scan, shells(rendered!, settings.lang, loader))
   }
   if (serverDir) fs.rmSync(scratch, { recursive: true, force: true })
   const index = path.join(out, 'index.html')

@@ -23,7 +23,13 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   assert.match(read('products/1.html'), /PRODUCT_PAGE (<!-- -->)?1.*id="synreact-data"/s)
   assert.match(read('_shell.html'), /<div id="root"><\/div><div id="synreact-loader"><p id="boot">Starting<\/p><\/div>/)
   assert.doesNotMatch(read('index.html'), /synreact-loader/)
-  for (const file of ['server.html', 'missing.html', 'hidden.html', 'old.html', 'local.html', 'data.html', 'relative.html']) assert.ok(!exists(file), file)
+  for (const file of ['hidden.html', 'products/[id].html']) assert.ok(!exists(file), file)
+  // A page the browser renders has its own shell, which names its code.
+  for (const file of ['server.html', 'missing.html', 'old.html', 'local.html', 'data.html', 'relative.html']) {
+    assert.match(read(file), /<div id="root"><\/div>.*<link rel="preload" as="script"/s, file)
+    assert.doesNotMatch(read(file), /synreact-data/, file)
+  }
+  assert.doesNotMatch(read('_shell.html'), /rel="preload"/)
   assert.equal(read('404.html'), read('_shell.html'))
   const manifest = JSON.parse(read('../routes.json'))
   const routes = manifest.routes.map((r: { pattern: string }) => r.pattern)
@@ -49,7 +55,7 @@ test('a static page with a load is baked, and a server page is left to the brows
   fs.writeFileSync(path.join(added, 'later/page.tsx'), "export const load = () => 'LATE_DATA'\nexport default ({ data }) => <p>{data}</p>\n")
   const out = await buildSite(project, { static: true })
   assert.match(fs.readFileSync(path.join(out, 'zz.html'), 'utf8'), /BAKED_DATA/)
-  assert.ok(!fs.existsSync(path.join(out, 'zz/later.html')))
+  assert.doesNotMatch(fs.readFileSync(path.join(out, 'zz/later.html'), 'utf8'), /LATE_DATA/)
   assert.ok(JSON.parse(fs.readFileSync(path.join(out, '../routes.json'), 'utf8')).routes.some((r: { pattern: string }) => r.pattern === '/zz/later'))
 })
 

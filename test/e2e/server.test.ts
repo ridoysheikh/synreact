@@ -342,15 +342,15 @@ test('links the styles of the page it renders, once', async () => {
   await page.see(`document.querySelectorAll('link[rel="stylesheet"]').length`, 2)
 })
 
-test('the scripts of a page are asked for with its HTML, once each', async () => {
-  const { body } = await get('/products/7')
+for (const url of ['/products/7', '/local']) test(`the scripts of ${url} are asked for with its HTML, once each`, async () => {
+  const { body } = await get(url)
   const named = (pattern: RegExp) => [...body.matchAll(pattern)].map((match) => match[1]!)
   const preloads = named(/<link rel="preload" as="script" fetchpriority="low" href="([^"]+)">/g)
   const scripts = named(/<script src="([^"]+)"/g)
   assert.ok(preloads.length > 0)
   // Before the head ends they would hold back the styles.
   assert.ok(body.indexOf(preloads[0]!) > body.indexOf('</head>'))
-  const page = await visit('/products/7')
+  const page = await visit(url)
   await page.see(hydrated, true)
   const asked = page.requests.map((url) => new URL(url).pathname).filter((name) => name.endsWith('.js'))
   assert.deepEqual(asked.sort(), [...preloads, ...scripts].sort())

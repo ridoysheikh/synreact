@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.6.1 - 2026-12-28
+
+### Fixes
+
+- keep worker code out of the page in dev (`5cef7d5`)
+
 ## 0.6.0 - 2026-12-28
 
 ### Features

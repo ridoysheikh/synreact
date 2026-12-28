@@ -1,3 +1,4 @@
+import { startTransition } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import type { AppManifest } from './manifest.ts'
 import { Router, serverView } from './router.tsx'
@@ -11,7 +12,11 @@ async function mount(mounted: Mounted) {
   const { entry } = mounted.app
   if (entry && location.pathname === '/') history.replaceState(null, '', entry + location.search + location.hash)
   const initial = await serverView(mounted.app)
-  if (initial) mounted.root = hydrateRoot(element, <Router app={mounted.app} initial={initial} />)
+  // In a transition React works in slices, and the browser can answer between them.
+  if (initial)
+    startTransition(() => {
+      mounted.root = hydrateRoot(element, <Router app={mounted.app} initial={initial} />)
+    })
   else (mounted.root = createRoot(element)).render(<Router app={mounted.app} />)
 }
 

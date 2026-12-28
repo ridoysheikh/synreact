@@ -370,3 +370,11 @@ test('the head tags the server wrote stay as the page starts', async () => {
   assert.equal(await page.run(`document.querySelectorAll('title').length`), 1)
   await page.close()
 })
+
+test('the browser can answer while a long page is taken over', async () => {
+  const page = await chrome.open(`${origin}/long`, { init: 'window.ticks = 0; setInterval(() => window.ticks++, 0)' })
+  await see(page, 'window.parts?.length >= 100', true)
+  assert.ok((await page.run('window.parts.at(-1) - window.parts[0]')) > 0, 'rendered in one go')
+  assert.deepEqual(page.errors, [])
+  await page.close()
+})

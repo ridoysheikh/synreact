@@ -37,7 +37,7 @@ export async function startChrome() {
       socket.send(JSON.stringify({ id, method, params, sessionId }))
     })
 
-  async function open(url: string, { scripts = true, init = '' } = {}) {
+  async function open(url: string, { scripts = true, init = '', whole = true } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const requests: string[] = []
@@ -55,7 +55,8 @@ export async function startChrome() {
     const run = async (expression: string) =>
       // Undefined while the page is being replaced.
       (await send('Runtime.evaluate', { expression, returnByValue: true }, sessionId))?.result?.value
-    await until(async () => (await run('document.readyState')) === 'complete')
+    // Without `whole`, a page can be used while the server is still sending it.
+    if (whole) await until(async () => (await run('document.readyState')) === 'complete')
     const mouse = (type: string, x: number, y: number, buttons = 1) =>
       send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: 1 }, sessionId)
     async function drag([x, y]: [number, number], [toX, toY]: [number, number]) {

@@ -104,7 +104,7 @@ test('a page or layout less dynamic than a layout above it is an error', () => {
 })
 
 test('a render that is not a mode is an error', () => {
-  assert.throws(() => modes({ 'app/page.tsx': "export const render = 'later'\n" }), /render must be 'static', 'server' or 'browser', not 'later'/)
+  assert.throws(() => modes({ 'app/page.tsx': "export const render = 'later'\n" }), /render must be 'static', 'server', 'stream' or 'browser', not 'later'/)
 })
 
 test('a loader is the loader.tsx in the root of app/, and no other', () => {
@@ -132,4 +132,10 @@ test('platforms names the platforms it knows', () => {
   const read = (source: string) => scanRoutes(path.join(tree({ 'app/page.tsx': source }), 'app'))
   assert.throws(() => read("export const platforms = ['web', 'tv']\n"), /not 'tv'/)
   assert.throws(() => read('export const platforms = []\n'), /platforms must list/)
+})
+
+test('stream is more dynamic than server and less than browser', () => {
+  const layout = { 'app/layout.tsx': "export const render = 'stream'\n" }
+  assert.deepEqual(modes({ ...layout, 'app/page.tsx': 'export const load = () => 1\n', 'app/a/page.tsx': "export const render = 'browser'\n" }), { '/': 'stream', '/a': 'browser' })
+  assert.throws(() => modes({ ...layout, 'app/page.tsx': "export const render = 'server'\n" }), /less dynamic/)
 })

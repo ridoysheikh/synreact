@@ -6,7 +6,7 @@ import { issuesOf, type Actions, type Panel, type State } from './state.ts'
 
 const words = (name: string) => (name[0]!.toUpperCase() + name.slice(1)).replace('-', ' ')
 
-const modes: Record<string, string> = { server: 'Server', static: 'Static', browser: 'Browser' }
+const modes: Record<string, string> = { server: 'Server', static: 'Static', stream: 'Stream', browser: 'Browser' }
 
 function menu(state: State, actions: Actions) {
   const { length } = issuesOf(state)

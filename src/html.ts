@@ -13,8 +13,9 @@ export const preloadTags = (files: string[] = []) =>
 
 export type Parts = { before: string; after: string; end: string }
 
-// What goes before and after the content of the root element.
-export function htmlParts(files: string[], lang: string, head = '', data = '', loader = ''): Parts {
+// What goes before and after the content of the root element. `defer` scripts wait for the end of the document,
+// `async` ones do not.
+export function htmlParts(files: string[], lang: string, head = '', data = '', loader = '', scripts: 'defer' | 'async' = 'defer'): Parts {
   return {
     before:
       `<!doctype html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8">` +
@@ -23,7 +24,7 @@ export function htmlParts(files: string[], lang: string, head = '', data = '', l
       linkTags(files, '.css', (u) => `<link rel="stylesheet" href="${u}">`) +
       '</head><body><div id="root">',
     after:
-      '</div>' + (loader && `<div id="${loaderId}">${loader}</div>`) + data + linkTags(files, '.js', (u) => `<script src="${u}" defer></script>`),
+      '</div>' + (loader && `<div id="${loaderId}">${loader}</div>`) + data + linkTags(files, '.js', (u) => `<script src="${u}" ${scripts}></script>`),
     end: '</body></html>',
   }
 }

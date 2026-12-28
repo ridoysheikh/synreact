@@ -119,3 +119,16 @@ test('an app opens on its entry page', () => {
   assert.match(generateEntry(scan, path.join(root, '.synreact'), { entry: '/home' }), /\n  entry: "\/home",/)
   assert.doesNotMatch(generateEntry(scan, path.join(root, '.synreact')), /entry:/)
 })
+
+test('an export leaves to the browser what needs a server', () => {
+  const root = tree({
+    'app/page.tsx': 'export default 1\n',
+    'app/a/page.tsx': "export const render = 'server'\n",
+    'app/b/page.tsx': "export const render = 'stream'\n",
+  })
+  const scan = scanRoutes(path.join(root, 'app'))
+  const modes = (exported: boolean) =>
+    [...generateEntry(scan, path.join(root, '.synreact'), { exported }).matchAll(/pattern: "([^"]+)".* mode: "(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`)
+  assert.deepEqual(modes(false), ['/ static', '/a server', '/b stream'])
+  assert.deepEqual(modes(true), ['/ static', '/a browser', '/b browser'])
+})

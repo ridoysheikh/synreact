@@ -4,15 +4,15 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
-import { sendPage } from './compress.ts'
+import { sendPage, sendParts } from './compress.ts'
 import { htmlParts, preloadTags, shells } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
-import type { Rendered } from './render/page.tsx'
+import type { Rendered, Unfinished } from './render/page.tsx'
 import type { Visit } from './render/register.ts'
 import type { Params } from './routes/match.ts'
-import { payloadTag } from './render/payload.ts'
+import { lateTag, payloadTag, type Late } from './render/payload.ts'
 import { startServer } from './server.ts'
 import { securityHeaders, siteSettings, type SiteSettings } from './settings.ts'
 
@@ -54,7 +54,7 @@ export const renderWithin = (render: Render, url: URL, timeout: number, controll
   within(timeout, (signal) => render(url, signal, headers), controller).catch((error) => ({ kind: 'shell', status: 500, error }))
 
 export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, styles, preloads }: Assets) =>
-  htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.lang, page.head, payloadTag(page.payload) + preloadTags(preloads[page.pattern]))
+  htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.lang, page.head, payloadTag(page.payload) + preloadTags(preloads[page.pattern]), '', page.late ? 'async' : 'defer')
 
 export const needsOrigin = (address: string) =>
   `load() fetches "${address}", which only the browser can resolve. ` +
@@ -62,6 +62,14 @@ export const needsOrigin = (address: string) =>
 
 // Said once: the one setting mends every page.
 let toldOfOrigin = false
+
+function logUnfinished(address: string | undefined, { error, needs }: Unfinished) {
+  if (needs !== undefined && !toldOfOrigin) {
+    toldOfOrigin = true
+    console.log(`${address}: ${needsOrigin(needs)}`)
+  }
+  if (error) console.error(`${address}:`, error)
+}
 
 export const requestHeaders = ({ rawHeaders }: http.IncomingMessage) =>
   new Headers(rawHeaders.flatMap((name, i): [string, string][] => (i % 2 ? [] : [[name, rawHeaders[i + 1]!]])))
@@ -103,20 +111,30 @@ export function renderedPage(render: Render, assets: Assets, timeout: number, sh
       result = { kind: 'shell', status: 500, error: new Error(`Cannot redirect to ${result.location}`) }
     }
     if (result.kind === 'shell') {
-      if (result.needs !== undefined && !toldOfOrigin) {
-        toldOfOrigin = true
-        console.log(`${req.url}: ${needsOrigin(result.needs)}`)
-      }
-      if (result.error) {
-        console.error(`${req.url}:`, result.error)
-        console.error("If this page needs the browser to render, add `export const render = 'browser'` to it.")
-      }
+      logUnfinished(req.url, result)
+      if (result.error) console.error("If this page needs the browser to render, add `export const render = 'browser'` to it.")
       begin(res, result.status, headers, result.headers)
       return res.end(shell(result.pattern))
     }
-    const { body } = result
+    const { body, late } = result
     const { before, after, end } = pageParts(result, assets)
     begin(res, result.status, headers, result.headers)
+    if (late) {
+      // Else Nginx keeps an answer until it is whole.
+      res.setHeader('x-accel-buffering', 'no')
+      const unfinished = (why: Unfinished) => {
+        if (!res.destroyed) logUnfinished(req.url, why)
+        return lateTag({ failed: true })
+      }
+      const rest = within(timeout, () => late, controller)
+        .then((done) => ('error' in done || 'needs' in done ? unfinished(done) : lateTag(done as Late)))
+        .catch((error) => unfinished({ error }))
+      async function* parts() {
+        yield before + (await new Response(body).text()) + after
+        yield (await rest) + end
+      }
+      return sendParts(req, res, parts())
+    }
     async function* page() {
       yield before
       yield* body

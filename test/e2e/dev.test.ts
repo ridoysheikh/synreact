@@ -263,3 +263,10 @@ test('a page that is open takes the update as another page is built', async () =
     fs.rmSync(path.dirname(eager), { recursive: true })
   }
 })
+
+test('a stream page shows its loading page first, then its data', async () => {
+  const page = await visit('/stream')
+  await page.see(text('h1'), 'Stream from the server </script>')
+  assert.equal(await page.run('window.streamLoads ?? 0'), 0)
+  assert.deepEqual(page.errors, [])
+})

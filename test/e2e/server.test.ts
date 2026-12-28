@@ -289,8 +289,8 @@ test('serves files with their types and caching, and only reads', async () => {
   assert.equal((await get('/', { method: 'HEAD' })).status, 200)
 })
 
-async function visit(url: string) {
-  const page = await chrome.open(origin + url)
+async function visit(url: string, options?: { whole?: boolean }) {
+  const page = await chrome.open(origin + url, options)
   const see = async (expression: string, wanted: unknown) => {
     await until(async () => (await page.run(expression)) === wanted, 5000)
     assert.equal(await page.run(expression), wanted)
@@ -342,7 +342,7 @@ test('links the styles of the page it renders, once', async () => {
   await page.see(`document.querySelectorAll('link[rel="stylesheet"]').length`, 2)
 })
 
-for (const url of ['/products/7', '/local']) test(`the scripts of ${url} are asked for with its HTML, once each`, async () => {
+for (const url of ['/products/7', '/local', '/stream']) test(`the scripts of ${url} are asked for with its HTML, once each`, async () => {
   const { body } = await get(url)
   const named = (pattern: RegExp) => [...body.matchAll(pattern)].map((match) => match[1]!)
   const preloads = named(/<link rel="preload" as="script" fetchpriority="low" href="([^"]+)">/g)
@@ -384,4 +384,88 @@ test('built scripts are sent compressed', async () => {
   const { headers } = await get(body.match(/<script src="([^"]+)"/)![1]!, { headers: { 'accept-encoding': 'br' } })
   assert.equal(headers.get('content-encoding'), 'br')
   assert.match(headers.get('cache-control')!, /immutable/)
+})
+
+const streaming = (query = '', options?: { whole?: boolean }) => visit(`/stream${query}`, options)
+
+test('a stream page is sent before its load is done, and its data in the same answer', async () => {
+  for (const encoding of ['identity', 'gzip']) {
+    const response = await fetch(`${origin}/stream`, { headers: { 'accept-encoding': encoding } })
+    assert.equal(response.headers.get('content-encoding'), encoding === 'gzip' ? 'gzip' : null)
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    const first = (await reader.read()).value!
+    assert.match(first, /<title data-synreact>Streaming<\/title>.*Closed.*Loading stream.*<script src="[^"]+" async>/s)
+    assert.doesNotMatch(first, /from the server/)
+    let rest = ''
+    for (let part = await reader.read(); !part.done; part = await reader.read()) rest += part.value
+    assert.match(rest, /id="synreact-late">.*from the server \\u003c\/script>.*<\/html>$/s)
+  }
+})
+
+test('the layout of a stream page works while it loads, and the browser does not load again', async () => {
+  const page = await streaming('?basket', { whole: false })
+  await page.see(hydrated, true)
+  assert.equal(await page.run(text('h1')), 'Loading stream')
+  await page.run(click('#open'))
+  await page.see(text('#open'), 'Open')
+  assert.equal(await page.run('document.title'), 'Streaming')
+  await page.see(text('h1'), 'Stream from the server </script>')
+  await page.see('document.title', 'Stream from the server')
+  await page.see(text('#basket'), 'full')
+  assert.equal(await page.run(text('#open')), 'Open')
+  assert.equal(await page.run('window.streamLoads ?? 0'), 0)
+  assert.equal(await page.run("document.querySelector('meta[name=description]').content"), 'Known at once')
+  assert.deepEqual(page.errors, [])
+})
+
+test('a stream page can turn out missing, or send the visitor on', async () => {
+  const gone = await streaming('?gone')
+  await gone.see(text('h1'), 'Nothing here')
+  const away = await streaming('?away')
+  await away.see(text('h1'), 'Server: server data')
+  await away.see('location.pathname', '/server')
+  assert.deepEqual([...gone.errors, ...away.errors], [])
+})
+
+test('what the server cannot finish of a stream page, the browser loads', async () => {
+  // A failure, a load over its time, and a cookie that is too late for the headers.
+  for (const query of ['?fail', '?hang', '?cookie']) {
+    const page = await streaming(query)
+    await page.see(text('h1'), 'Stream from the browser')
+    assert.equal(await page.run('window.streamLoads'), 1, query)
+    assert.deepEqual(page.errors, [], query)
+    if (query === '?cookie') assert.match(String(await page.run('document.cookie')), /late=yes/)
+  }
+  assert.doesNotMatch((await get('/stream?fail')).body, /SECRET_STREAM/)
+  assert.match(log, /SECRET_STREAM/)
+  assert.match(log, /Cannot set a cookie/)
+})
+
+test('a visitor who leaves a stream page while it loads is not brought back', async () => {
+  const page = await streaming('', { whole: false })
+  await page.see(hydrated, true)
+  assert.equal(await page.run(text('h1')), 'Loading stream')
+  await page.run(click('a[href="/products/7"]'))
+  await page.see(text('h1'), 'PRODUCT_PAGE 7')
+  await sleep(700)
+  assert.equal(await page.run(text('h1')), 'PRODUCT_PAGE 7')
+  assert.equal(await page.run('document.title'), 'Product 7')
+  assert.deepEqual(page.errors, [])
+  // Leaving the site stops the load.
+  const before = log.split('STREAM ABORTED').length
+  const controller = new AbortController()
+  await fetch(`${origin}/stream`, { signal: controller.signal })
+  controller.abort()
+  assert.ok(await until(() => log.split('STREAM ABORTED').length > before, 400))
+})
+
+test('a stream page goes back to where the visitor had scrolled', async () => {
+  const page = await streaming()
+  await page.see(text('h1'), 'Stream from the server </script>')
+  await page.run("document.body.style.minHeight = '3000px'; scrollTo(0, 700)")
+  await page.run('location.reload()')
+  await sleep(300)
+  await page.run("document.addEventListener('DOMContentLoaded', () => (document.body.style.minHeight = '3000px'))")
+  await page.see(text('h1'), 'Stream from the server </script>')
+  await page.see('scrollY', 700)
 })

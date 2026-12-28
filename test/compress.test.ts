@@ -4,7 +4,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import zlib from 'node:zlib'
-import { precompress } from '../src/compress.ts'
+import { precompress, sendParts } from '../src/compress.ts'
 import { startServer } from '../src/server.ts'
 import { tree } from './helpers/files.ts'
 
@@ -77,5 +77,35 @@ test('nothing is compressed unless asked for, as in dev', async () => {
     assert.equal((await get('/data.json', 'gzip, br', dev.port)).encoding, undefined)
   } finally {
     dev.close()
+  }
+})
+
+test('parts are sent as they come, and make one gzip stream', async () => {
+  let go = () => {}
+  const wait = new Promise<void>((resolve) => (go = resolve))
+  async function* parts() {
+    yield `first ${code}`
+    await wait
+    yield 'é last'
+  }
+  const page = await startServer({ dir: root, page: (req, res) => sendParts(req, res, parts()) })
+  try {
+    const { body, encoding } = await new Promise<{ body: Buffer; encoding?: string }>((resolve) => {
+      http.get({ host: 'localhost', port: page.port, path: '/x', headers: { 'accept-encoding': 'gzip' } }, (res) => {
+        const seen: Buffer[] = []
+        res.on('data', (part) => {
+          seen.push(part)
+          // Only once the first part can be read does the server get to make the next.
+          const early = zlib.gunzipSync(Buffer.concat(seen), { finishFlush: zlib.constants.Z_SYNC_FLUSH }).toString()
+          if (early === `first ${code}`) go()
+        })
+        res.on('end', () => resolve({ body: Buffer.concat(seen), encoding: res.headers['content-encoding'] }))
+      })
+    })
+    assert.equal(encoding, 'gzip')
+    // Checks the length and the sum at its end.
+    assert.equal(zlib.gunzipSync(body).toString(), `first ${code}é last`)
+  } finally {
+    page.close()
   }
 })

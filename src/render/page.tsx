@@ -5,10 +5,10 @@ import { runProxy, signalOf, type Proxied } from '../runtime/proxy.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { currentJar } from '../runtime/cookies.ts'
 import { routeHeaders } from '../runtime/response-headers.ts'
-import { resolve, routeMeta, runLoad } from '../runtime/resolve.ts'
+import { earlyMeta, hasLoad, resolve, routeMeta, runLoad, type Route } from '../runtime/resolve.ts'
 import { Router } from '../runtime/router.tsx'
 import { NotFoundSignal, Redirect } from '../runtime/signals.ts'
-import type { Payload } from './payload.ts'
+import type { Late, Payload } from './payload.ts'
 
 export type Rendered = (
   | {
@@ -20,12 +20,15 @@ export type Rendered = (
       head: string
       body: ReadableStream<Uint8Array>
       payload: Payload
+      // Of a `stream` page, what comes once `load` is done.
+      late?: Promise<Late | Unfinished>
     }
   | { kind: 'redirect'; location: string }
-  // `needs` is an address `load` fetches that the server cannot resolve.
   // `pattern` is there if the browser is to render this route.
-  | { kind: 'shell'; status: 200 | 500; pattern?: string; error?: unknown; needs?: string }
+  | ({ kind: 'shell'; status: 200 | 500; pattern?: string } & Unfinished)
 ) & { headers?: Headers }
+// Why a page is left to the browser. `needs` is an address `load` fetches that the server cannot resolve.
+export type Unfinished = { error?: unknown; needs?: string }
 
 // What a static page rendered as. Kept by URL, for a server to send again.
 export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'lang' | 'head' | 'payload'> & {
@@ -79,6 +82,8 @@ async function renderProxied(
     const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href && !jar?.state.size
     const hit = kept ? cache?.get(url.pathname) : undefined
     if (hit) return { kind: 'page', status: 200, ...hit, headers: new Headers(hit.headers), body: new Response(hit.html).body! }
+    if (route.mode === 'stream' && stopped === undefined && hasLoad(route))
+      return { ...(await renderEarly(app, route, url, target, { apiBase, signal })), headers: headersOf(undefined) }
     let needs: string | undefined
     const fetch = createFetch(apiBase, (address) => (needs = address))
     let { data, layoutData, thrown } =
@@ -131,4 +136,43 @@ async function renderProxied(
   } catch (error) {
     return failed(error)
   }
+}
+
+// The page as it is while it loads, and the promise of the rest.
+async function renderEarly(
+  app: AppManifest,
+  route: Route,
+  url: URL,
+  target: URL,
+  { apiBase, signal }: Pick<Context, 'apiBase' | 'signal'>,
+): Promise<Rendered> {
+  let needs: string | undefined
+  const fetch = createFetch(apiBase, (address) => (needs = address))
+  // Begun first, so that rendering does not hold it up.
+  const loading = runLoad(route, target, { fetch, signal })
+  const sink = new MetaSink()
+  const initial = { ...route, url, pending: true, id: 0 }
+  const body = await renderToReadableStream(<Router app={app} initial={initial} sink={sink} />, { signal, onError: () => {} })
+  await body.allReady
+  sink.base = earlyMeta(route)
+  const meta = sink.all()
+  const jar = currentJar()
+  const known = new Map(jar?.state)
+  const payload: Payload = {
+    path: url.pathname,
+    search: url.search,
+    pending: true,
+    ...(known.size && { stores: Object.fromEntries(known) }),
+    ...(target.href !== url.href && { rewrite: target.pathname + target.search }),
+  }
+  const late = loading.then(({ data, layoutData, thrown }): Late | Unfinished => {
+    if (needs !== undefined) return { needs }
+    const set = [...(jar?.state ?? [])].filter(([name, state]) => known.get(name) !== state)
+    const stores = set.length ? { stores: Object.fromEntries(set) } : {}
+    if (thrown instanceof Redirect) return { ...stores, redirect: thrown.href }
+    if (thrown instanceof NotFoundSignal) return { ...stores, notFound: true }
+    if (thrown !== undefined) return { error: thrown }
+    return { ...stores, data, ...(layoutData && { layoutData }) }
+  })
+  return { kind: 'page', status: 200, pattern: route.pattern ?? '', lang: langOf(meta), head: headTags(meta), body, payload, late }
 }

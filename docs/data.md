@@ -74,23 +74,24 @@ export default function Members({ children, data }: { children: ReactNode; data:
 
 ## Render modes
 
-`export const render = 'static' | 'server' | 'browser'` says where a page is rendered.
+`export const render = 'static' | 'server' | 'stream' | 'browser'` says where a page is rendered.
 The line has to be written exactly so, as it is read from the file.
 
 | Mode | Standalone (`synreact build`) | Export (`synreact export`) |
 |---|---|---|
 | `static` | rendered once, kept in memory, unless it reads a cookie | rendered at build time, with its `load` data |
 | `server` | rendered on each request | left to the browser |
+| `stream` | layouts and `loading.tsx` at once, the data when `load` is done | left to the browser |
 | `browser` | left to the browser | left to the browser |
 
 - A page with no `load` is `static`. A page with a `load` is `server`. Write `static` to bake one.
 - A layout has a mode too, and it sets the lowest mode of every page under it. A page or layout
-  cannot be less dynamic than a layout above it (`static`, then `server`, then `browser`).
+  cannot be less dynamic than a layout above it (`static`, `server`, `stream`, then `browser`).
   The build says which files clash.
 - A `static` page whose `load` cannot run at build time stops the export. For example, it fetches a
   path and `apiBase` is not a full URL. Make the page `server` or `browser`, or set `apiBase`.
 - `static` data is as old as the build. Use `server` or `browser` for data that changes.
-- `synreact export` lists each route and its mode, and shows which `server` pages became `browser`.
+- `synreact export` lists each route and its mode, and shows which pages became `browser`.
 
 A page that uses `window` when it renders must be `browser`:
 
@@ -118,6 +119,22 @@ export default function Shop({ data }: PageProps<string[]>) {
 
 The server sends an empty page and the browser renders everything, layouts included,
 so crawlers see none of it.
+
+### A slow `load`
+
+A `server` page is sent once its `load` is done, and until then the visitor sees nothing. With
+`export const render = 'stream'` the server sends the layouts and `loading.tsx` at once, and the data follows in the
+same answer. The visitor can use the layout meanwhile, and the browser does not run `load` again.
+
+Use it for a page behind a sign-in, a dashboard or a search, and not for one that search engines should read:
+
+- The answer has begun before `load` is done, so its status is always 200. `notFound()` and `redirect()` in `load`
+  still work, but the browser follows them. What `proxy.ts` decides comes first, with its proper status.
+- The content needs JavaScript. A crawler without it sees `loading.tsx`.
+- A `meta` that is an object is in the HTML, and one that is a function is applied when the data is there. A `headers`
+  function gets no `data`.
+- `load` cannot set a cookie on the server. If it does, or if it fails, the browser runs it instead.
+- A layout with a `load` of its own shows when all the data is there.
 
 ## `meta`
 

@@ -34,6 +34,10 @@ const modules = (loaders: Loader[]) => Promise.all(loaders.map((load) => load())
 export const routeMeta = ({ layoutModules = [], page }: Route, context: MetaContext): Meta[] =>
   [...layoutModules, page].map((module) => evaluate(module?.meta, context))
 
+// What they say before there is any data.
+export const earlyMeta = ({ layoutModules = [], page }: Route): Meta[] =>
+  [...layoutModules, page].map((module) => (typeof module?.meta === 'function' ? {} : (module?.meta ?? {})))
+
 // The code for a URL. A failed download is kept in `thrown`.
 export async function resolve(app: AppManifest, url: URL): Promise<Route> {
   const found = find(app, url)

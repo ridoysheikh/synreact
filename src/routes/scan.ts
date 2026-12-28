@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Platform } from '../config.ts'
 
-export type Mode = 'static' | 'server' | 'browser'
-export const modes: Mode[] = ['static', 'server', 'browser']
+export type Mode = 'static' | 'server' | 'stream' | 'browser'
+// Least dynamic first.
+export const modes: Mode[] = ['static', 'server', 'stream', 'browser']
 // An export has no server: what one would render is left to the browser.
 export const exportedMode = (mode: Mode): Mode => (mode === 'static' ? mode : 'browser')
 
@@ -41,7 +42,7 @@ function modeOf(file: string, root: string): { declared?: Mode; implied: Mode } 
   const source = fs.readFileSync(file, 'utf8')
   const value = declaration.exec(source)?.[2]
   if (value !== undefined && !modes.includes(value as Mode))
-    throw new Error(`${path.relative(root, file)}: render must be 'static', 'server' or 'browser', not '${value}'`)
+    throw new Error(`${path.relative(root, file)}: render must be 'static', 'server', 'stream' or 'browser', not '${value}'`)
   return { declared: value as Mode | undefined, implied: hasLoad.test(source) ? 'server' : 'static' }
 }
 

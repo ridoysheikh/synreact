@@ -25,7 +25,7 @@ test('writes HTML for fixed routes and staticParams, and leaves the rest to the 
   assert.doesNotMatch(read('index.html'), /synreact-loader/)
   for (const file of ['hidden.html', 'products/[id].html']) assert.ok(!exists(file), file)
   // A page the browser renders has its own shell, which names its code.
-  for (const file of ['server.html', 'missing.html', 'old.html', 'local.html', 'data.html', 'relative.html']) {
+  for (const file of ['server.html', 'missing.html', 'old.html', 'local.html', 'data.html', 'relative.html', 'stream.html']) {
     assert.match(read(file), /<div id="root"><\/div>.*<link rel="preload" as="script"/s, file)
     assert.doesNotMatch(read(file), /synreact-data/, file)
   }

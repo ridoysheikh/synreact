@@ -2,14 +2,14 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext,
   type AnchorHTMLAttributes, type Context, type ReactNode,
 } from 'react'
-import { loaderId, payloadId, type Payload } from '../render/payload.ts'
+import { lateId, loaderId, payloadId, type Late, type Payload } from '../render/payload.ts'
 import type { Params } from '../routes/match.ts'
 import { MetaSink, SinkContext } from './head.ts'
 import { refreshEvent, reportError, viewEvent, type ViewInfo } from './devtools/events.ts'
 import { createFetch } from './load.ts'
 import { seedStores } from './store.ts'
 import type { AppManifest } from './manifest.ts'
-import { hasLoad, keptLayoutData, lacksData, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
+import { earlyMeta, hasLoad, keptLayoutData, lacksData, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
 import { isSignal, NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
 import { Boundary, DefaultError, DefaultNotFound } from './states.tsx'
@@ -101,7 +101,11 @@ function anchorFor(hash: string) {
 // `initial` is the page as the server renders it, and as the browser hydrates it.
 // The server passes its `sink`, to read what the page's components say.
 export function Router({ app, initial, sink }: { app: AppManifest; initial?: View; sink?: MetaSink }) {
-  const [meta] = useState(() => sink ?? new MetaSink())
+  const [meta] = useState(() => {
+    const own = sink ?? new MetaSink()
+    if (initial?.pending) own.base = earlyMeta(initial)
+    return own
+  })
   const browser = typeof window !== 'undefined'
   // The address moves without the view when code sets it.
   const [shown, setShown] = useState<{ view: View; url: URL } | null>(initial ? { view: initial, url: initial.url } : null)
@@ -222,6 +226,23 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     if (app !== hydrated) void show(current.current, wanted.current)
   }, [app, hydrated, show])
 
+  // The server sent the page before its data.
+  useEffect(() => {
+    if (!initial?.pending || !hydrated) return
+    const { current: id } = renders
+    void readLate().then((late) => {
+      // The visitor has moved on.
+      if (renders.current !== id) return
+      if (!late || late.failed) return void show(current.current)
+      if (late.stores) seedStores(late.stores)
+      if (late.redirect !== undefined) return navigateRef.current(late.redirect, { replace: true })
+      const { data, layoutData } = late
+      const view: View = { ...initial, pending: false, data, layoutData, thrown: late.notFound ? new NotFoundSignal() : undefined }
+      settled.current = view
+      setShown((shown) => ({ view, url: shown?.url ?? view.url }))
+    })
+  }, [initial, hydrated, show])
+
   // Dev only: the dev tools show the page on screen and what its `load` threw, and can run it again.
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development' || !view || !url) return
@@ -257,7 +278,8 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
 
   useLayoutEffect(() => {
     const target = scroll.current
-    if (!view || !target) return
+    // A page that is still loading may be too short.
+    if (!view || view.pending || !target) return
     scroll.current = null
     const anchor = target.hash && anchorFor(target.hash)
     if (anchor) anchor.scrollIntoView()
@@ -293,8 +315,8 @@ function draw(view: View, does: { retry(): void; redirect(href: string): void })
   const { page, Loading, ErrorPage = DefaultError, NotFound = DefaultNotFound } = view
   const handlers = { view: view.id, NotFound, ...does }
   const content =
-    view.pending && Loading ? (
-      <Loading />
+    view.pending ? (
+      Loading && <Loading />
     ) : (
       // A new navigation gets a fresh boundary, so an old error does not stick.
       <Boundary
@@ -325,7 +347,7 @@ function draw(view: View, does: { retry(): void; redirect(href: string): void })
 export async function serverView(app: AppManifest): Promise<View | undefined> {
   const written = document.getElementById(payloadId)?.textContent
   if (!written) return
-  const { path, search, data, layoutData, stores, notFound, rewrite } = JSON.parse(written) as Payload
+  const { path, search, data, layoutData, stores, notFound, rewrite, pending } = JSON.parse(written) as Payload
   if (stores) seedStores(stores)
   const url = new URL(location.origin + path + search)
   const target = rewrite ? new URL(rewrite, url) : url
@@ -333,7 +355,17 @@ export async function serverView(app: AppManifest): Promise<View | undefined> {
   // Its code did not load: rendering afresh reports that, or reloads.
   if (!route.page && !notFound) return
   const thrown = notFound ? new NotFoundSignal() : undefined
-  return { ...route, url, data, layoutData, thrown, id: 0 }
+  return { ...route, url, data, layoutData, thrown, pending, id: 0 }
+}
+
+// The end of a page that was sent before its data, or nothing if the connection broke.
+async function readLate(): Promise<Late | undefined> {
+  if (document.readyState === 'loading') await new Promise((done) => document.addEventListener('DOMContentLoaded', done, { once: true }))
+  try {
+    return JSON.parse(document.getElementById(lateId)!.textContent)
+  } catch {
+    return undefined
+  }
 }
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {

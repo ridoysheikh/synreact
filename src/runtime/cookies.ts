@@ -50,8 +50,8 @@ export function cookieText(name: string, value: string, { path = '/', ...options
 }
 
 // What a request has, and what the response will set. The server provides it for each request.
-// `state` is what the request's stores hold. `used` says that `cookies()` was asked for.
-export type Jar = { request: Record<string, string>; response: Headers; state: Map<string, unknown>; used?: boolean }
+// `state` is what the request's stores hold. `used` says that `cookies()` was asked for, `sent` that the headers are gone.
+export type Jar = { request: Record<string, string>; response: Headers; state: Map<string, unknown>; used?: boolean; sent?: boolean }
 let provider: () => Jar | undefined = () => undefined
 export const provideJar = (get: () => Jar | undefined) => void (provider = get)
 export const currentJar = () => provider()
@@ -63,6 +63,10 @@ const nowhere = (what: string) => () => {
   throw new Error(`Cannot ${what} a cookie here: there is no request, as in a build. Do it in the browser.`)
 }
 
+function tooLate(): never {
+  throw new Error('Cannot set a cookie here: this `stream` page has begun, and its headers are sent. The browser will run `load` instead.')
+}
+
 // Reads and sets cookies where the code runs: the request on the server, the page in the browser.
 export function cookies(): Cookies {
   const jar = provider()
@@ -72,10 +76,12 @@ export function cookies(): Cookies {
       get: (name) => jar.request[name],
       all: () => ({ ...jar.request }),
       set(name, value, options) {
+        if (jar.sent) tooLate()
         jar.request[name] = value
         jar.response.append('set-cookie', cookieText(name, value, options))
       },
       delete(name, options) {
+        if (jar.sent) tooLate()
         delete jar.request[name]
         jar.response.append('set-cookie', removal(name, options))
       },

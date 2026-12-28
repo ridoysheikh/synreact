@@ -26,6 +26,7 @@ function withCookies<T extends { headers?: Headers }>(jar: Jar | undefined, work
     const result = await work()
     const headers = new Headers(result.headers)
     for (const [name, value] of jar.response) headers.append(name, value)
+    jar.sent = true
     return { ...result, headers }
   })
 }

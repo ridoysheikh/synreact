@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import type http from 'node:http'
 import path from 'node:path'
-import { pipeline, type Readable, type Transform } from 'node:stream'
+import { pipeline, Readable, type Transform } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
 import { promisify } from 'node:util'
 import zlib from 'node:zlib'
@@ -36,6 +36,30 @@ function asGzip(req: http.IncomingMessage, res: http.ServerResponse) {
 export async function sendPage(req: http.IncomingMessage, res: http.ServerResponse, page: Readable) {
   if (!asGzip(req, res)) return pipeline(page, res, () => {})
   res.end(zlib.gzipSync(await buffer(page)))
+}
+
+// One gzip stream of parts that are each compressed whole. An encoder kept open for every answer that waits for its
+// next part doubled the memory at the peak.
+async function* gzipParts(parts: AsyncIterable<string>) {
+  let sum = 0
+  let size = 0
+  let header = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3])
+  for await (const part of parts) {
+    const data = Buffer.from(part)
+    sum = zlib.crc32(data, sum)
+    size += data.length
+    yield Buffer.concat([header, zlib.deflateRawSync(data, { finishFlush: zlib.constants.Z_SYNC_FLUSH })])
+    header = Buffer.alloc(0)
+  }
+  const trailer = Buffer.alloc(8)
+  trailer.writeUInt32LE(sum)
+  trailer.writeUInt32LE(size % 2 ** 32, 4)
+  yield Buffer.concat([header, zlib.deflateRawSync(''), trailer])
+}
+
+// A page whose parts come one by one: each goes out as it comes.
+export function sendParts(req: http.IncomingMessage, res: http.ServerResponse, parts: AsyncIterable<string>) {
+  pipeline(Readable.from(asGzip(req, res) ? gzipParts(parts) : parts), res, () => {})
 }
 
 // The file to send in place of `file`, and what to send it through. `built` files were made ready by the build.

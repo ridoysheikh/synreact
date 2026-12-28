@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.6.0 - 2026-12-28
+
+### Features
+
+- add a render mode that streams the data (`ea4cad2`)
+
+### Performance
+
+- preload the code of pages the browser renders (`dd51d1c`)
+- send public files again only when they change (`92d38f9`)
+
 ## 0.5.0 - 2026-12-28
 
 ### Features

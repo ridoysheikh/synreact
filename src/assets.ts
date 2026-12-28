@@ -4,7 +4,8 @@ import type { Scan } from './routes/scan.ts'
 // `styles` and `preloads`, the scripts, are by the route's pattern.
 export type Assets = { scripts: string[]; styles: Record<string, string[]>; preloads: Record<string, string[]> }
 export type Stats = {
-  entrypoints: { client: { chunks: string[] } }
+  // The page is `client`. Each worker has its own.
+  entrypoints: { client: { chunks: string[] }; [worker: string]: { chunks: string[] } }
   // Every built file, those of lazy imports too.
   chunks: { files: string[] }[]
   modules: { name: string; chunks: string[] }[]

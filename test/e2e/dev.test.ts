@@ -264,6 +264,35 @@ test('a page that is open takes the update as another page is built', async () =
   }
 })
 
+test('a worker runs only as a worker, not in the page', async () => {
+  const page = file('app/worker/page.tsx')
+  fs.mkdirSync(path.dirname(page), { recursive: true })
+  fs.writeFileSync(file('app/worker/echo.worker.ts'), `self.onmessage = (e: MessageEvent) => self.postMessage('Echo: ' + e.data)\n`)
+  fs.writeFileSync(page, `import { useState } from 'react'
+
+export default function Page() {
+  const [said, setSaid] = useState('Silent')
+  function ask() {
+    const worker = new Worker(new URL('./echo.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (e) => setSaid(e.data)
+    worker.postMessage('hi')
+  }
+  return <h1 onClick={ask}>{said}</h1>
+}
+`)
+  try {
+    await sleep(500)
+    const tab = await visit('/worker')
+    await tab.see(text('h1'), 'Silent')
+    await tab.see('window.onmessage === null', true)
+    await tab.run(click('h1'))
+    await tab.see(text('h1'), 'Echo: hi')
+    assert.deepEqual(tab.errors, [])
+  } finally {
+    fs.rmSync(path.dirname(page), { recursive: true })
+  }
+})
+
 test('a stream page shows its loading page first, then its data', async () => {
   const page = await visit('/stream')
   await page.see(text('h1'), 'Stream from the server </script>')

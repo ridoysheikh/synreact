@@ -50,7 +50,9 @@ function latest<T>(file: string, read: () => T) {
 // page had it. A page without them reloads when another one comes to import that code.
 function devScripts({ entrypoints, chunks }: Stats) {
   const initial = entrypoints.client.chunks
-  const lazy = chunks.flatMap((c) => c.files).filter((f) => f.endsWith('.js') && !initial.includes(f))
+  // The other entries are workers. The script named after one starts it, and in a page it would run there.
+  const starts = (f: string) => f.slice(0, -'.js'.length) in entrypoints
+  const lazy = chunks.flatMap((c) => c.files).filter((f) => f.endsWith('.js') && !initial.includes(f) && !starts(f))
   return [...initial, ...new Set(lazy)]
 }
 

@@ -356,3 +356,17 @@ test('the scripts of a page are asked for with its HTML, once each', async () =>
   assert.deepEqual(asked.sort(), [...preloads, ...scripts].sort())
   assert.deepEqual(page.errors, [])
 })
+
+test('the head tags the server wrote stay as the page starts', async () => {
+  const init = `window.removed = 0; new MutationObserver((list) => list.forEach((change) =>
+    change.removedNodes.forEach((node) => node.dataset?.synreact !== undefined && window.removed++))).observe(document, { subtree: true, childList: true })`
+  const page = await chrome.open(`${origin}/seo`, { init })
+  await see(page, hydrated, true)
+  await sleep(200)
+  assert.equal(await page.run('window.removed'), 0)
+  assert.equal(await page.run(`document.querySelectorAll('title').length`), 1)
+  await page.run(click('#child'))
+  await see(page, 'document.title', 'Child | Seo Shop')
+  assert.equal(await page.run(`document.querySelectorAll('title').length`), 1)
+  await page.close()
+})

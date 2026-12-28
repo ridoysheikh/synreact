@@ -99,15 +99,20 @@ export const headTags = (meta: Meta) =>
     .join('')
 
 export function applyHead(meta: Meta) {
-  document.documentElement.lang = langOf(meta)
-  document.head.querySelectorAll(`[${marker}]`).forEach((element) => element.remove())
+  const lang = langOf(meta)
+  if (document.documentElement.lang !== lang) document.documentElement.lang = lang
+  // A tag that is right stays: replacing an icon fetches it again.
+  const old = [...document.head.querySelectorAll(`[${marker}]`)]
   for (const { name, attributes = {}, text = '' } of tags(meta)) {
     const element = document.createElement(name)
     element.setAttribute(marker, '')
     for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
     element.textContent = text
-    document.head.append(element)
+    const same = old.findIndex((other) => other.isEqualNode(element))
+    if (same === -1) document.head.append(element)
+    else old.splice(same, 1)
   }
+  old.forEach((element) => element.remove())
 }
 
 // What the page and its layouts say, and what components say as they render.

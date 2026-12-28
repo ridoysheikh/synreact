@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import sharp from 'sharp'
-import { diskCache, imageHandler, queue } from '../src/images/resize.ts'
+import { diskCache, imageHandler } from '../src/images/resize.ts'
+import { queue } from '../src/queue.ts'
 import { startServer } from '../src/server.ts'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-resize-'))

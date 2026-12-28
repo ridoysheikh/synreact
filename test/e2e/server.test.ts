@@ -378,3 +378,10 @@ test('the browser can answer while a long page is taken over', async () => {
   assert.deepEqual(page.errors, [])
   await page.close()
 })
+
+test('built scripts are sent compressed', async () => {
+  const { body } = await get('/')
+  const { headers } = await get(body.match(/<script src="([^"]+)"/)![1]!, { headers: { 'accept-encoding': 'br' } })
+  assert.equal(headers.get('content-encoding'), 'br')
+  assert.match(headers.get('cache-control')!, /immutable/)
+})

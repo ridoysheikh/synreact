@@ -58,3 +58,27 @@ test('a running server does not let V8 grow its young space for a burst of reque
   fs.rmSync(dir, { recursive: true })
   assert.ok(largest <= 16 * 1024 * 1024, `young space grew to ${largest / 1024 / 1024} MB`)
 })
+
+test('a rendered page is compressed for a browser that takes it, and keeps its own vary', async () => {
+  const dir = site()
+  const text = 'tea '.repeat(1000)
+  const server = await serve(dir, async () => ({
+    kind: 'page', status: 200, pattern: '/', lang: 'en', head: '', payload: { path: '/', search: '' },
+    body: new Response(text).body!, headers: new Headers({ vary: 'cookie' }),
+  }))
+  const get = async (accept: string) => {
+    const response = await fetch(`http://127.0.0.1:${server.port}/`, { headers: { 'accept-encoding': accept } })
+    const { headers } = response
+    return { encoding: headers.get('content-encoding'), vary: headers.get('vary'), body: await response.text() }
+  }
+  try {
+    const [small, plain] = [await get('gzip'), await get('identity')]
+    assert.deepEqual([small.encoding, plain.encoding], ['gzip', null])
+    assert.deepEqual([small.vary, plain.vary], ['cookie, accept-encoding', 'cookie, accept-encoding'])
+    assert.ok(small.body.includes(text))
+    assert.equal(small.body, plain.body)
+  } finally {
+    server.close()
+    fs.rmSync(dir, { recursive: true })
+  }
+})

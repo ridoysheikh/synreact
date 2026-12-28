@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { routeAssets, type Assets, type Stats } from './assets.ts'
 import { buildBundle, entryFile } from './bundler.ts'
+import { precompress } from './compress.ts'
 import { loadConfig, publicPath, type Config, type Platform } from './config.ts'
 import { routesManifest } from './hosting.ts'
 import { htmlPage } from './html.ts'
@@ -155,6 +156,7 @@ export async function buildSite(projectDir: string, target: Target) {
   fs.rmSync(path.join(assets, 'stats.json'))
   if (kind === 'server') {
     writeServerFiles(out, rendered!)
+    await precompress(assets)
     // Native, so not in the bundle. Without an image to resize, not in the folder either.
     if (images.hosts.length || fs.readdirSync(site, { recursive: true, encoding: 'utf8' }).some(resizable))
       copyPackage('sharp', import.meta.dirname, path.join(out, 'node_modules'))

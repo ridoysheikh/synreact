@@ -10,6 +10,10 @@ a folder to copy: sharp, which it needs for images, is inside it.
 
 Set `PORT` (default 3000) and `HOST` (default 0.0.0.0).
 
+It sends text compressed to a browser that takes it: the built scripts and styles as brotli or gzip, made by the
+build, and pages and the text files of `public/` as gzip. A proxy in front of it can pass that on, and need not
+compress again. An export is not compressed: its host does that.
+
 ## Export to the web: `synreact export`
 
 `dist/static` holds plain files for any file host. Every page with a known address is

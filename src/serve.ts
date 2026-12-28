@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import type http from 'node:http'
 import path from 'node:path'
-import { pipeline, Readable } from 'node:stream'
+import { Readable } from 'node:stream'
 import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
+import { sendPage } from './compress.ts'
 import { htmlPage, htmlParts, preloadTags } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
@@ -79,7 +80,7 @@ function begin(res: http.ServerResponse, status: number, own: Record<string, str
   for (const [name, value] of proxied ?? [])
     if (name === 'set-cookie') res.appendHeader(name, value)
     else res.setHeader(name, value)
-  res.writeHead(status)
+  res.statusCode = status
 }
 
 export function renderedPage(render: Render, assets: Assets, timeout: number, shell: string) {
@@ -121,7 +122,7 @@ export function renderedPage(render: Render, assets: Assets, timeout: number, sh
       yield* body
       yield after
     }
-    pipeline(Readable.from(page()), res, () => {})
+    await sendPage(req, res, Readable.from(page()))
   }
 }
 
@@ -138,6 +139,7 @@ export async function serve(dir: string, render: Render, { images, loader, site 
     port: Number(process.env.PORT ?? 3000),
     host,
     immutable: true,
+    compress: true,
     headers: securityHeaders(site),
     image: imageHandler({
       roots: [path.join(dir, 'static')],

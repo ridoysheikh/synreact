@@ -3,19 +3,11 @@ import http from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
 import { pipeline } from 'node:stream'
+import { compressed } from './compress.ts'
+import { typeOf } from './content-types.ts'
 import { imagePath } from './images/url.ts'
 import { publicPath } from './paths.ts'
 import { matchRoute } from './routes/match.ts'
-
-const types: Record<string, string> = {
-  '.css': 'text/css', '.html': 'text/html', '.ico': 'image/x-icon', '.jpg': 'image/jpeg',
-  '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.txt': 'text/plain', '.webp': 'image/webp', '.woff2': 'font/woff2',
-  '.avif': 'image/avif', '.gif': 'image/gif', '.mjs': 'text/javascript', '.pdf': 'application/pdf',
-  '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff',
-  '.xml': 'application/xml', '.jpeg': 'image/jpeg', '.csv': 'text/csv', '.map': 'application/json',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg',
-}
 
 export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => unknown
 
@@ -48,20 +40,23 @@ type ServerOptions = {
   host?: string
   // Names under the public path change with their content.
   immutable?: boolean
+  // Makes text smaller on its way.
+  compress?: boolean
   // In dev, assets and the reload socket come from the bundler. `post` answers the page's dev tools, by name.
   dev?: { upstream: number; post: Record<string, Handler> }
 }
 
 export async function startServer(options: ServerOptions) {
-  const { dir, patterns = [], page, headers = {}, image, port = 0, host = 'localhost', immutable, dev } = options
+  const { dir, patterns = [], page, headers = {}, image, port = 0, host = 'localhost', immutable, compress, dev } = options
   const root = path.resolve(dir)
 
   const fileFor = (pathname: string) => fileIn(root, pathname)
 
-  function send(res: http.ServerResponse, status: number, file: string) {
+  function send(req: http.IncomingMessage, res: http.ServerResponse, status: number, file: string, built = false) {
     if (!isFile(file)) return res.writeHead(404).end()
-    res.writeHead(status, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' })
-    pipeline(fs.createReadStream(file), res, () => {})
+    const sent = compress ? compressed(req, res, file, built) : { file, through: [] }
+    res.writeHead(status, { 'content-type': typeOf(file) })
+    pipeline([fs.createReadStream(sent.file), ...sent.through, res], () => {})
   }
 
   function forward(req: http.IncomingMessage, res: http.ServerResponse, upstream: number) {
@@ -96,17 +91,18 @@ export async function startServer(options: ServerOptions) {
     if (!reads) return res.writeHead(405).end()
     const file = fileFor(pathname)
     if (file) {
-      if (immutable && pathname.startsWith(publicPath)) res.setHeader('cache-control', 'public, max-age=31536000, immutable')
-      return send(res, 200, file)
+      const built = pathname.startsWith(publicPath)
+      if (immutable && built) res.setHeader('cache-control', 'public, max-age=31536000, immutable')
+      return send(req, res, 200, file, built)
     }
     // A missing asset must not be answered by a route, or an old tab runs a page as a script.
-    if (pathname.startsWith(publicPath)) return send(res, 404, path.join(root, '404.html'))
+    if (pathname.startsWith(publicPath)) return send(req, res, 404, path.join(root, '404.html'))
     if (page) return handle(page, req, res)
     const known = matchRoute(typeof patterns === 'function' ? patterns() : patterns, pathname)
-    if (!known) return send(res, 404, path.join(root, '404.html'))
+    if (!known) return send(req, res, 404, path.join(root, '404.html'))
     // As on a static host: the prerendered page, or else the shell.
     const written = pathname === '/' ? path.join(root, 'index.html') : fileFor(`${pathname.replace(/\/$/, '')}.html`)
-    send(res, 200, written ?? path.join(root, '_shell.html'))
+    send(req, res, 200, written ?? path.join(root, '_shell.html'))
   })
 
   const sockets = new Set<net.Socket>()

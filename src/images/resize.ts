@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import type http from 'node:http'
 import path from 'node:path'
 import { publicPath } from '../paths.ts'
+import { queue, Refused } from '../queue.ts'
 import { fileIn } from '../server.ts'
 import {
   candidates, defaultQuality, isRemote, resizable, urlPath, variantFile, widest, widths, type ImageSettings, type Size,
@@ -27,32 +28,6 @@ const day = 24 * 60 * 60 * 1000
 
 // An image that cannot be resized, which the browser is left to load as it is.
 class Unsupported extends Error {}
-
-class Refused extends Error {
-  status: number
-  constructor(status: number) {
-    super(`Refused with ${status}`)
-    this.status = status
-  }
-}
-
-// Runs `parallel` at once, lets `most` wait, and turns the rest away.
-export function queue(parallel: number, most: number) {
-  let running = 0
-  const waiting: (() => void)[] = []
-  return async <T>(work: () => Promise<T>) => {
-    if (running < parallel) running++
-    else if (waiting.length < most) await new Promise<void>((go) => waiting.push(go))
-    else throw new Refused(503)
-    try {
-      return await work()
-    } finally {
-      const next = waiting.shift()
-      if (next) next()
-      else running--
-    }
-  }
-}
 
 // Loaded at the first image, so that a site without any pays nothing.
 let loaded: Promise<typeof import('sharp').default> | undefined

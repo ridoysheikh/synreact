@@ -2,6 +2,10 @@ import { escapeHtml } from './escape.ts'
 import { loaderId } from './render/payload.ts'
 import { publicPath } from './paths.ts'
 
+// Last in the page and of low priority, so that styles and images come first.
+export const preloadTags = (scripts: string[] = []) =>
+  scripts.map((file) => `<link rel="preload" as="script" fetchpriority="low" href="${publicPath}${file}">`).join('')
+
 // What goes before and after the content of the root element.
 export function htmlParts(files: string[], lang: string, head = '', data = '', loader = ''): [string, string] {
   const tags = (ext: string, tag: (url: string) => string) =>

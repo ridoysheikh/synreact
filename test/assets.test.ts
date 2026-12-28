@@ -27,9 +27,11 @@ const stats = {
 }
 const code = 'x(["g.css","l.js"]) y(["h.js"]) z(["a.css","shared.js","a.js"]) w(["n.css","n.js"])'
 
-test('finds the styles of each route in the chunk load lists, or gives it all of them', () => {
+test('finds the styles and scripts of each route in the chunk load lists', () => {
   assert.deepEqual(routeAssets(stats, [code], scan, '/p'), {
     scripts: ['entry.js'],
     styles: { '/': ['g.css'], '/a': ['g.css', 'a.css'], '/lost': ['g.css', 'a.css', 'n.css'], '': ['g.css', 'n.css'] },
+    // What is not in the lists is not guessed at.
+    preloads: { '/': ['l.js', 'h.js'], '/a': ['l.js', 'shared.js', 'a.js'], '/lost': [], '': ['l.js', 'n.js'] },
   })
 })

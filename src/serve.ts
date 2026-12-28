@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pipeline, Readable } from 'node:stream'
 import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
-import { htmlPage, htmlParts } from './html.ts'
+import { htmlPage, htmlParts, preloadTags } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
@@ -52,8 +52,8 @@ export async function within<T>(timeout: number, work: (signal: AbortSignal) => 
 export const renderWithin = (render: Render, url: URL, timeout: number, controller?: AbortController, headers?: Headers): Promise<Rendered> =>
   within(timeout, (signal) => render(url, signal, headers), controller).catch((error) => ({ kind: 'shell', status: 500, error }))
 
-export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, styles }: Assets) =>
-  htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.lang, page.head, payloadTag(page.payload))
+export const pageParts = (page: Extract<Rendered, { kind: 'page' }>, { scripts, styles, preloads }: Assets) =>
+  htmlParts([...(styles[page.pattern] ?? []), ...scripts], page.lang, page.head, payloadTag(page.payload) + preloadTags(preloads[page.pattern]))
 
 export const needsOrigin = (address: string) =>
   `load() fetches "${address}", which only the browser can resolve. ` +

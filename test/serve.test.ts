@@ -8,7 +8,7 @@ import { serve } from '../src/serve.ts'
 
 const site = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-serve-'))
-  fs.writeFileSync(path.join(dir, 'assets.json'), '{"scripts":[],"styles":{}}')
+  fs.writeFileSync(path.join(dir, 'assets.json'), '{"scripts":[],"styles":{},"preloads":{}}')
   process.env.PORT = '0'
   process.env.HOST = '127.0.0.1'
   return dir

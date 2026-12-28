@@ -137,7 +137,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       if (!there.files.every((file) => browser.modules.has(moduleName(rootDir, file)))) continue
       if (!there.wanted.every((file) => bundle.compiled.includes(file))) continue
       log.compiled()
-      const assets = { scripts: browser.scripts, styles: {} }
+      const assets = { scripts: browser.scripts, styles: {}, preloads: {} }
       const shell = htmlPage(browser.scripts, site.lang, await bundle.loader().catch(() => ''))
       return renderedPage((to, signal, headers) => bundle.render(to, signal, headers, { visit }), assets, loadTimeout(), shell)(req, res)
     }

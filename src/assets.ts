@@ -1,7 +1,8 @@
 import path from 'node:path'
 import type { Scan } from './routes/scan.ts'
 
-export type Assets = { scripts: string[]; styles: Record<string, string[]> }
+// `styles` and `preloads`, the scripts, are by the route's pattern.
+export type Assets = { scripts: string[]; styles: Record<string, string[]>; preloads: Record<string, string[]> }
 export type Stats = {
   entrypoints: { client: { chunks: string[] } }
   // Every built file, those of lazy imports too.
@@ -15,25 +16,33 @@ const loadList = /\[(?:"[^"\\\]]+\.(?:js|css)",?)+\]/g
 export const moduleName = (rootDir: string, file: string) =>
   path.relative(rootDir, file).split(path.sep).join('/')
 
-// `''` holds the styles of the not-found page.
+// `''` holds those of the not-found page.
 export function routeAssets(stats: Stats, chunkSources: string[], scan: Scan, rootDir: string): Assets {
   const lists = chunkSources.flatMap((code) => code.match(loadList) ?? []).map((l) => JSON.parse(l) as string[])
-  const css = (files: string[]) => [...new Set(files.filter((f) => f.endsWith('.css')))]
-  const all = css(lists.flat())
+  const { chunks: scripts } = stats.entrypoints.client
+  const all = lists.flat()
 
-  function stylesOf(files: (string | undefined)[]) {
+  // What the browser loads for some of the app's files, or `unknown` for one that is not in the lists.
+  function loadedFor(files: (string | undefined)[], ending: string, unknown: string[]) {
     const found = files.flatMap((file) => {
       if (!file) return []
       const name = moduleName(rootDir, file)
       const chunks = new Set(stats.modules.filter((m) => m.name === name).flatMap((m) => m.chunks))
       const own = lists.filter((list) => list.some((f) => chunks.has(f)))
-      // Unknown to the lists: better too many styles than a page without them.
-      return own.length ? own.flat() : all
+      return own.length ? own.flat() : unknown
     })
-    return css(found)
+    return [...new Set(found.filter((f) => f.endsWith(ending)))]
   }
+  // Better too many styles than a page without them. A script too many only costs a download.
+  const stylesOf = (files: (string | undefined)[]) => loadedFor(files, '.css', all)
+  const preloadsOf = (files: (string | undefined)[]) => loadedFor(files, '.js', []).filter((f) => !scripts.includes(f))
 
   const styles = Object.fromEntries(scan.routes.map((r) => [r.pattern, stylesOf([...r.layouts, r.page, r.notFound])]))
   styles[''] = stylesOf([...scan.layouts, scan.notFound])
-  return { scripts: stats.entrypoints.client.chunks, styles }
+  // All that the router loads before it shows the page.
+  const preloads = Object.fromEntries(
+    scan.routes.map((r) => [r.pattern, preloadsOf([...r.layouts, ...r.layoutErrors, r.page, r.loading, r.error, r.notFound])]),
+  )
+  preloads[''] = preloadsOf([...scan.layouts, ...scan.layoutErrors, scan.notFound])
+  return { scripts, styles, preloads }
 }

@@ -2,6 +2,19 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.5.0 - 2026-12-28
+
+### Features
+
+- compress what start sends (`d86e393`)
+
+### Performance
+
+- hydrate in slices (`2da6276`)
+- render only the hooks when code sets the address (`f2e67c2`)
+- keep head tags that are already right (`95a4306`)
+- preload the scripts of a page (`b3fcf39`)
+
 ## 0.4.3 - 2026-12-26
 
 ### Fixes

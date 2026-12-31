@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 0.7.0 - 2026-12-31
+
+### Features
+
+- log each request in production (`04ecee6`)
+
 ## 0.6.1 - 2026-12-28
 
 ### Fixes

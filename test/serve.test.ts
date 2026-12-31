@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { stripVTControlCharacters } from 'node:util'
 import v8 from 'node:v8'
 import { serve } from '../src/serve.ts'
 
@@ -77,6 +78,25 @@ test('a rendered page is compressed for a browser that takes it, and keeps its o
     assert.deepEqual([small.vary, plain.vary], ['cookie, accept-encoding', 'cookie, accept-encoding'])
     assert.ok(small.body.includes(text))
     assert.equal(small.body, plain.body)
+  } finally {
+    server.close()
+    fs.rmSync(dir, { recursive: true })
+  }
+})
+
+test('each request leaves a line with its path, and without the query', async (t) => {
+  const dir = site()
+  fs.mkdirSync(path.join(dir, 'static'))
+  fs.writeFileSync(path.join(dir, 'static', 'tea.txt'), 'tea')
+  const server = await serve(dir, async (url) => ({ kind: 'shell', status: 200 }))
+  const lines: string[] = []
+  t.mock.method(console, 'log', (line: string) => lines.push(stripVTControlCharacters(line)))
+  try {
+    for (const address of ['/?token=secret', '/tea.txt', '/_synreact/missing.js'])
+      await (await fetch(`http://127.0.0.1:${server.port}${address}`, { signal: AbortSignal.timeout(3000) })).text()
+    // The line is written once the answer is closed, which may be after it has arrived.
+    for (let waited = 0; lines.length < 3 && waited < 100; waited++) await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.deepEqual(lines.map((line) => line.replace(/ in \d+ms$/, '')), [' GET / 200', ' GET /tea.txt 200', ' GET /_synreact/missing.js 404'])
   } finally {
     server.close()
     fs.rmSync(dir, { recursive: true })

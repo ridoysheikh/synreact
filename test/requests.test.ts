@@ -3,7 +3,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { test, type TestContext } from 'node:test'
 import { stripVTControlCharacters } from 'node:util'
-import { logRequest } from '../src/devtools/requests.ts'
+import { logRequest } from '../src/requests.ts'
 
 type Answer = (log: ReturnType<typeof logRequest>, res: http.ServerResponse) => void
 

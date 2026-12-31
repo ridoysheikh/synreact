@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { startDev } from '../../src/dev.ts'
-import { plain } from '../../src/devtools/terminal.ts'
+import { plain } from '../../src/requests.ts'
 import { sleep, startChrome, until } from '../helpers/chrome.ts'
 import { hydrated, project } from '../helpers/site.ts'
 

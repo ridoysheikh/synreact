@@ -45,6 +45,8 @@ type ServerOptions = {
   headers?: Record<string, string>
   // Resizes images, where there is a server to.
   image?: Handler
+  // Called with each request as it comes in.
+  log?: Handler
   port?: number
   host?: string
   // Names under the public path change with their content.
@@ -56,7 +58,7 @@ type ServerOptions = {
 }
 
 export async function startServer(options: ServerOptions) {
-  const { dir, patterns = [], page, headers = {}, image, port = 0, host = 'localhost', immutable, compress, dev } = options
+  const { dir, patterns = [], page, headers = {}, image, log, port = 0, host = 'localhost', immutable, compress, dev } = options
   const root = path.resolve(dir)
 
   const fileFor = (pathname: string) => fileIn(root, pathname)
@@ -95,6 +97,7 @@ export async function startServer(options: ServerOptions) {
   }
 
   const server = http.createServer((req, res) => {
+    log?.(req, res)
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
     const [pathname = '/'] = req.url!.split('?')
     const name = pathname.slice(publicPath.length)

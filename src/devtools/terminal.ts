@@ -1,12 +1,9 @@
 import colours from 'picocolors'
+import { plain } from '../requests.ts'
 import { place, type Frame } from '../runtime/devtools/stack.ts'
 import { traceFrames, type Dirs } from './frames.ts'
 
 export type LogEntry = { level: string; text: string; error: boolean; frames: Frame[] }
-
-// A page must not move the cursor or recolour the terminal.
-export const plain = (text: string) =>
-  text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
 
 const paint: Record<string, (text: string) => string> = { error: colours.red, warn: colours.yellow }
 

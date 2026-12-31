@@ -5,7 +5,7 @@ import path from 'node:path'
 import { after, test } from 'node:test'
 import { ownFile, traceFrames } from '../src/devtools/frames.ts'
 import { devHandlers } from '../src/devtools/handlers.ts'
-import { plain } from '../src/devtools/terminal.ts'
+import { plain } from '../src/requests.ts'
 import { startServer } from '../src/server.ts'
 
 const rootDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'synreact-devtools-')))

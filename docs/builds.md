@@ -10,6 +10,13 @@ a folder to copy: sharp, which it needs for images, is inside it.
 
 Set `PORT` (default 3000) and `HOST` (default 0.0.0.0).
 
+It prints a line for each request, once the answer is sent, with its status and the time it took. The query is left
+out, as it can carry tokens:
+
+```
+ GET /products/1 200 in 12ms
+```
+
 It sends text compressed to a browser that takes it: the built scripts and styles as brotli or gzip, made by the
 build, and pages and the text files of `public/` as gzip. A proxy in front of it can pass that on, and need not
 compress again. An export is not compressed: its host does that.

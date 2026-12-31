@@ -9,6 +9,7 @@ import { htmlParts, preloadTags, shells } from './html.ts'
 import { imageHandler } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
+import { logRequest } from './requests.ts'
 import type { Rendered, Unfinished } from './render/page.tsx'
 import type { Visit } from './render/register.ts'
 import type { Params } from './routes/match.ts'
@@ -166,6 +167,8 @@ export async function serve(dir: string, render: Render, { images, loader, site 
       quality: images?.quality,
     }),
     page: rendered,
+    // Without the query, which can carry tokens into logs that are kept.
+    log: (req, res) => logRequest(req, res, req.url!.split('?')[0]),
   })
   console.log(`http://${host === '0.0.0.0' ? 'localhost' : host}:${server.port}`)
   return server

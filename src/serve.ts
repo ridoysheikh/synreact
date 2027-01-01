@@ -14,7 +14,7 @@ import type { Rendered, Unfinished } from './render/page.tsx'
 import type { Visit } from './render/register.ts'
 import type { Params } from './routes/match.ts'
 import { lateTag, payloadTag, type Late } from './render/payload.ts'
-import { startServer } from './server.ts'
+import { addresses, startServer } from './server.ts'
 import { securityHeaders, siteSettings, type SiteSettings } from './settings.ts'
 
 export type Render = (url: URL, signal: AbortSignal, headers?: Headers) => Promise<Rendered>
@@ -170,7 +170,7 @@ export async function serve(dir: string, render: Render, { images, loader, site 
     // Without the query, which can carry tokens into logs that are kept.
     log: (req, res) => logRequest(req, res, req.url!.split('?')[0]),
   })
-  console.log(`http://${host === '0.0.0.0' ? 'localhost' : host}:${server.port}`)
+  console.log(addresses(host, server.port)[0])
   // A container's stop. As its first process Node would ignore it, and elsewhere it would cut answers off.
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.once(signal, () => {

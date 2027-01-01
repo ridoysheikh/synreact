@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { startDev } from '../../src/dev.ts'
+import { addresses } from '../../src/server.ts'
 import { sleep, until } from '../helpers/chrome.ts'
 import { project } from '../helpers/site.ts'
 
@@ -107,5 +109,19 @@ test('a mistake that is already there at the first build does not end dev', asyn
   } finally {
     await dev.close()
     fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+const networkAddress = Object.values(os.networkInterfaces()).flat().find((a) => a?.family === 'IPv4' && !a.internal)?.address
+
+test('another device on the network can open it', { skip: !networkAddress }, async () => {
+  const dev = await started()
+  try {
+    const page = await fetch(`http://${networkAddress}:${dev.port}/`, { signal: AbortSignal.timeout(30000) })
+    assert.match(await page.text(), /SynReact home/)
+    assert.deepEqual(addresses(dev.host, dev.port).slice(0, 1), [`http://localhost:${dev.port}`])
+    assert.ok(addresses(dev.host, dev.port).includes(`http://${networkAddress}:${dev.port}`))
+  } finally {
+    await dev.close()
   }
 })

@@ -57,6 +57,8 @@ function devScripts({ entrypoints, chunks }: Stats) {
 }
 
 export async function startDev(projectDir: string, port = 0, platform: Platform = 'web') {
+  // Open to the network, to try a page on a phone. `HOST=localhost` keeps it to this machine.
+  const host = process.env.HOST ?? '0.0.0.0'
   const rootDir = findRoot(projectDir)
   const devDir = path.join(projectDir, '.synreact/dev')
   const outDir = path.join(devDir, publicPath)
@@ -174,6 +176,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       quality: images.quality,
     }),
     port,
+    host,
     dev: {
       files: outDir,
       upgrade(req, socket, head) {
@@ -211,5 +214,5 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     httpServer.close()
     await (await starting?.catch(() => undefined))?.close()
   }
-  return { port: httpServer.port, close }
+  return { host, port: httpServer.port, close }
 }

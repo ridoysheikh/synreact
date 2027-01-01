@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import http from 'node:http'
 import type net from 'node:net'
+import os from 'node:os'
 import path from 'node:path'
 import { pipeline } from 'node:stream'
 import { compressed } from './compress.ts'
@@ -10,6 +11,18 @@ import { publicPath } from './paths.ts'
 import { matchRoute } from './routes/match.ts'
 
 export type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => unknown
+
+// Where a server listening on `host` can be asked, from this machine first.
+export function addresses(host: string, port: number) {
+  if (host !== '0.0.0.0') return [`http://${host}:${port}`]
+  // Docker's own networks are of no use to another device.
+  const others = Object.entries(os.networkInterfaces())
+    .filter(([name]) => !/^(docker|br-|veth|virbr)/.test(name))
+    .flatMap(([, list]) => list ?? [])
+    .filter((one) => one.family === 'IPv4' && !one.internal)
+    .map((one) => one.address)
+  return ['localhost', ...others].map((name) => `http://${name}:${port}`)
+}
 
 const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()
 

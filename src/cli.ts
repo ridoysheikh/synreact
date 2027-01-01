@@ -10,7 +10,7 @@ import { loadConfig, type AppPlatform } from './config.ts'
 import { createApp } from './create.ts'
 import { startDev } from './dev.ts'
 import { scanRoutes } from './routes/scan.ts'
-import { startServer } from './server.ts'
+import { addresses, startServer } from './server.ts'
 import { securityHeaders, siteSettings } from './settings.ts'
 import { setTitle } from './title.ts'
 
@@ -95,8 +95,8 @@ try {
     // Named before the bundler starts, which takes a while on a big app: the system shows `MainThread` until then.
     setTitle('dev')
     const dev = await startDev(project, Number(values.port ?? 3000), app)
-    const url = `http://localhost:${dev.port}`
-    console.log(url)
+    const [url, ...network] = addresses(dev.host, dev.port) as [string, ...string[]]
+    console.log([url, ...network.map((address) => `${address} on your network`)].join('\n'))
     if (app !== undefined) {
       await devApp(project, app, url, env).finally(dev.close)
       process.exit(0)

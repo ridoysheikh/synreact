@@ -62,6 +62,9 @@ a CSS file with `@import 'tailwindcss';`.
 
 ## Dev
 
+`synreact dev` also answers on your network, and prints that address, so a phone on the same router can open the
+page. Anyone there can read what dev serves. `HOST=localhost synreact dev` keeps it to your computer.
+
 `synreact dev` compiles a page when it is first visited, so a big app starts fast
 and stays small in memory. The bundler itself starts with the first visit, so what stops it, such as a mistake
 in the build, is said then. A badge in a corner of the page is there only in dev. Drag it to

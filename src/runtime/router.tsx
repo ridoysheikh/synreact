@@ -9,6 +9,7 @@ import { refreshEvent, reportError, viewEvent, type ViewInfo } from './devtools/
 import { createFetch } from './load.ts'
 import { seedStores } from './store.ts'
 import type { AppManifest } from './manifest.ts'
+import { keepRecent } from './recent.ts'
 import { earlyMeta, hasLoad, keptLayoutData, lacksData, preload, resolve, routeMeta, runLoad, type Route } from './resolve.ts'
 import { isSignal, NotFoundSignal, Redirect } from './signals.ts'
 import { stored, store } from './storage.ts'
@@ -71,6 +72,8 @@ const apiFetch = createFetch(process.env.SYNREACT_API_BASE)
 const reloadMark = 'synreact:reloaded'
 const scrollMark = 'synreact:scroll'
 const maxRedirects = 10
+// More than a browser keeps history entries.
+const scrollKept = 100
 
 // After a new deploy an open tab asks for code that is gone. Reload once to get the new build.
 function reloadOnce(url: URL) {
@@ -172,7 +175,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       // Where to go often comes from the address, which anyone can write.
       if (url.protocol === 'javascript:') return console.error(`Blocked a javascript: address: ${href}`)
       if (url.origin !== location.origin) return void location[replace ? 'replace' : 'assign'](url)
-      positions.current.set(entry.current, scrollY)
+      keepRecent(positions.current, entry.current, scrollY, scrollKept)
       if (!replace) entry.current = newKey()
       moveHistory![replace ? 'replaceState' : 'pushState'].call(history, { key: entry.current }, '', url)
       void show(url, { y: 0, hash: url.hash })
@@ -188,7 +191,7 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
     moveHistory!.replaceState.call(history, { key: entry.current }, '')
     const onPop = (event: PopStateEvent) => {
       const url = new URL(location.href)
-      positions.current.set(entry.current, scrollY)
+      keepRecent(positions.current, entry.current, scrollY, scrollKept)
       entry.current = event.state?.key ?? newKey()
       const y = positions.current.get(entry.current)
       if (!samePage(url, current.current)) return void show(url, { y: y ?? 0, hash: '' })
@@ -197,14 +200,14 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
       else if (y !== undefined) scrollTo(0, y)
     }
     const onLeave = () => {
-      positions.current.set(entry.current, scrollY)
-      store(scrollMark, JSON.stringify([...positions.current].slice(-50)))
+      keepRecent(positions.current, entry.current, scrollY, scrollKept)
+      store(scrollMark, JSON.stringify([...positions.current]))
     }
     const onAddress = (event: Event) => {
       const url = new URL(location.href)
       const moved = url.href !== current.current.href
       if ((event as CustomEvent<string>).detail === 'pushState') {
-        positions.current.set(entry.current, scrollY)
+        keepRecent(positions.current, entry.current, scrollY, scrollKept)
         entry.current = newKey()
       }
       current.current = url

@@ -1,3 +1,5 @@
+import { keepRecent } from './recent.ts'
+
 type Entry = { value?: unknown; at?: number; asked?: Promise<unknown> }
 
 // Few, as each may hold a whole list.
@@ -26,10 +28,7 @@ function ask(key: string, entry: Entry, get: () => unknown) {
 // What `get` returned for `key` within the last `seconds`. An older value is given at once, and renewed meanwhile.
 export function cached<T>(key: string, seconds: number, get: () => T | Promise<T>): Promise<T> {
   const entry = entries.get(key) ?? {}
-  // Put back last, so that the first is the one longest unasked for.
-  entries.delete(key)
-  entries.set(key, entry)
-  if (entries.size > limit) entries.delete(entries.keys().next().value!)
+  keepRecent(entries, key, entry, limit)
   if (entry.at === undefined) return (entry.asked ?? ask(key, entry, get)) as Promise<T>
   if (!entry.asked && Date.now() - entry.at >= seconds * 1000)
     ask(key, entry, get).catch((error) => {

@@ -34,11 +34,21 @@ export type Unfinished = { error?: unknown; needs?: string }
 export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'lang' | 'head' | 'payload'> & {
   html: string
   headers: [string, string][]
+  // When it is to be made again, and how long the next one is good for, in ms.
+  renew?: { at: number; every: number }
 }
 const cacheLimit = 200
 
 // `headers` are the request's. A prerender has none. `proxied` is there if the proxy has run already.
-type Context = { apiBase?: string; signal: AbortSignal; headers?: Headers; cache?: Map<string, Cached>; proxied?: Proxied }
+type Context = {
+  apiBase?: string
+  signal: AbortSignal
+  headers?: Headers
+  cache?: Map<string, Cached>
+  proxied?: Proxied
+  // Makes an old page again, on the side.
+  onOld?: () => void
+}
 
 const failed = (error: unknown): Rendered => ({ kind: 'shell', status: 500, error })
 
@@ -60,7 +70,7 @@ async function renderProxied(
   app: AppManifest,
   url: URL,
   { target, stopped }: Omit<Proxied, 'headers'>,
-  { apiBase, signal, cache }: Context,
+  { apiBase, signal, cache, onOld }: Context,
 ): Promise<Rendered> {
   const jar = currentJar()
   // What the proxy asked for does not make the page differ.
@@ -81,7 +91,15 @@ async function renderProxied(
     // A static page is the same for everyone: not rewritten, no query, no store set for this visitor, and not yet failed.
     const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href && !jar?.state.size
     const hit = kept ? cache?.get(url.pathname) : undefined
-    if (hit) return { kind: 'page', status: 200, ...hit, headers: new Headers(hit.headers), body: new Response(hit.html).body! }
+    if (hit) {
+      const { renew, html, headers, ...page } = hit
+      if (renew && Date.now() >= renew.at) {
+        // Moved on first, so that it is asked for once.
+        renew.at = Date.now() + renew.every
+        onOld?.()
+      }
+      return { kind: 'page', status: 200, ...page, headers: new Headers(headers), body: new Response(html).body! }
+    }
     if (route.mode === 'stream' && stopped === undefined && hasLoad(route))
       return { ...(await renderEarly(app, route, url, target, { apiBase, signal })), headers: headersOf(undefined) }
     let needs: string | undefined
@@ -125,7 +143,10 @@ async function renderProxied(
         if (kept && cache && !notFound && !jar?.used && !jar?.state.size) {
           const html = await new Response(body).text()
           if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!)
-          cache.set(url.pathname, { pattern, lang, head, payload, html, headers: [...own] })
+          const seconds = [...(route.layoutModules ?? []), route.page].map((module) => module?.revalidate).filter((n) => n !== undefined)
+          const every = Math.min(...seconds) * 1000
+          const renew = seconds.length ? { at: Date.now() + every, every } : undefined
+          cache.set(url.pathname, { pattern, lang, head, payload, html, headers: [...own], renew })
           return { kind: 'page', status: 200, pattern, lang, head, payload, headers: own, body: new Response(html).body! }
         }
         return { kind: 'page', status: notFound ? 404 : 200, pattern, lang, head, body, payload, headers: own }

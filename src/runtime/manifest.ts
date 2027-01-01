@@ -31,6 +31,8 @@ export type PageModule = {
   load?: (context: LoadContext) => unknown
   meta?: MetaExport
   headers?: HeadersExport
+  // Seconds after which a server renews the `static` page it kept.
+  revalidate?: number
   // The URLs of a dynamic route that the static build renders.
   staticParams?: () => Params[] | Promise<Params[]>
 }

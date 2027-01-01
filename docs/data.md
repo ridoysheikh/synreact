@@ -126,7 +126,11 @@ The line has to be written exactly so, as it is read from the file.
   The build says which files clash.
 - A `static` page whose `load` cannot run at build time stops the export. For example, it fetches a
   path and `apiBase` is not a full URL. Make the page `server` or `browser`, or set `apiBase`.
-- `static` data is as old as the build. Use `server` or `browser` for data that changes.
+- In an export, `static` data is as old as the build. Use `server` or `browser` there for data that changes.
+- A server keeps a `static` page until it restarts, unless the page or a layout says `export const revalidate = 60`.
+  After that many seconds the page is still sent at once, and made again behind the visitor. One that is then not
+  found, or redirects, is dropped; one that fails is kept. If its `load` also uses `cached()`, give a time to one of
+  the two, or the page can be two times behind.
 - `synreact export` lists each route and its mode, and shows which pages became `browser`.
 
 A page that uses `window` when it renders must be `browser`:

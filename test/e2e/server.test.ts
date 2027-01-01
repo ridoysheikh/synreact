@@ -500,3 +500,22 @@ test("cached() is got once for all visitors, and cannot read one visitor's cooki
   assert.equal((await get('/mistake', { headers: { cookie: 'name=Ann' } })).status, 500)
   assert.ok(await until(() => log.slice(before).includes('cached() is shared by all')))
 })
+
+test('a kept page is renewed behind its visitor, stays when that fails, and goes when it is gone', async () => {
+  const made = async () => {
+    const page = await get('/renewed')
+    return page.status === 200 ? page.body.match(/Made (?:<!-- -->)?(\d+)/)?.[1] : page.status
+  }
+  // The one who finds it old still gets it, and the next one gets the new one.
+  const whenOld = async () => {
+    await sleep(1100)
+    const old = await made()
+    await sleep(300)
+    return [old, await made()]
+  }
+  assert.deepEqual([await made(), await made()], ['1', '1'])
+  assert.deepEqual(await whenOld(), ['1', '2'])
+  assert.deepEqual(await whenOld(), ['2', '2'])
+  assert.match(log, /\/renewed: Error: RENEWAL_FAILS/)
+  assert.deepEqual(await whenOld(), ['2', 404])
+})

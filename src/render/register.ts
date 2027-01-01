@@ -4,11 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
+import { queue } from '../queue.ts'
 import { provideApart } from '../runtime/cache.ts'
 import { cookiesOf, provideJar, type Jar } from '../runtime/cookies.ts'
 import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import { fixedHeaders } from '../runtime/response-headers.ts'
-import { serve } from '../serve.ts'
+import { loadTimeout, serve, within } from '../serve.ts'
 import { builtSite } from '../settings.ts'
 import { renderPage, type Cached } from './page.tsx'
 
@@ -42,8 +43,26 @@ function withCookies<T extends { headers?: Headers }>(jar: Jar | undefined, work
 // The server bundle cannot export, so it registers on the global.
 export function register(app: AppManifest, compiled: string[] = []) {
   const apiBase = process.env.SYNREACT_API_BASE
-  const render = (url: URL, signal: AbortSignal, headers?: Headers, { cache, visit }: { cache?: Map<string, Cached>; visit?: Visit } = {}) =>
-    withCookies(visit?.jar ?? (headers && jarFor(headers)), () => renderPage(app, url, { apiBase, signal, headers, cache, proxied: visit?.proxied }))
+  const render = (url: URL, signal: AbortSignal, headers?: Headers, { cache, visit }: { cache?: Map<string, Cached>; visit?: Visit } = {}) => {
+    const onOld = cache && (() => renew(url, cache))
+    return withCookies(visit?.jar ?? (headers && jarFor(headers)), () => renderPage(app, url, { apiBase, signal, headers, cache, onOld, proxied: visit?.proxied }))
+  }
+  // Few at a time: each is a page being rendered beside those being asked for.
+  const renewals = queue(2, 200)
+  // Renders a kept page again, as for a visitor with no cookies, whom the proxy is not asked about.
+  const renew = (url: URL, cache: Map<string, Cached>) =>
+    void renewals(async () => {
+      const path = url.pathname
+      const made = new Map<string, Cached>()
+      const visit = { proxied: { target: url, headers: new Headers() } }
+      const result = await within(loadTimeout(), (signal) => render(url, signal, new Headers(), { cache: made, visit }))
+      const next = made.get(path)
+      if (next) {
+        if (cache.has(path)) cache.set(path, next)
+      } else if (result.kind === 'shell') console.error(`${path}:`, result.error ?? result.needs)
+      // Gone, sent elsewhere, or now one visitor's alone.
+      else cache.delete(path)
+    }).catch((error) => console.error(`${url.pathname}:`, error))
   // Dev runs the proxy first, so as to build the page a rewrite leads to, and then renders with what it said.
   const proxy = async (url: URL, headers: Headers): Promise<Visit> => {
     const jar = jarFor(headers)

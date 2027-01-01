@@ -5,6 +5,7 @@ import path from 'node:path'
 import { publicPath } from '../paths.ts'
 import { queue, Refused } from '../queue.ts'
 import { fileIn } from '../server.ts'
+import { siteSettings, type SiteSettings } from '../settings.ts'
 import {
   candidates, defaultQuality, isRemote, resizable, urlPath, variantFile, widest, widths, type ImageSettings, type Size,
 } from './url.ts'
@@ -16,7 +17,9 @@ export type ResizeOptions = {
   hosts: string[]
   quality?: number
   cacheDir: string
+  // The most bytes kept, and how long a remote picture is fresh, in ms.
   cacheLimit?: number
+  maxAge?: number
   // The most pixels it will decode for a request.
   maxPixels?: number
 }
@@ -24,7 +27,12 @@ export type ResizeOptions = {
 const largest = 20 * 1024 * 1024
 const pixels = 50_000_000
 const redirects = 3
-const day = 24 * 60 * 60 * 1000
+
+export const imageLimits = ({ revalidate, cacheMB }: SiteSettings['images']) => ({
+  maxAge: revalidate * 1000,
+  cacheLimit: cacheMB * 1024 * 1024,
+})
+const defaults = imageLimits(siteSettings({}).images)
 
 // An image that cannot be resized, which the browser is left to load as it is.
 class Unsupported extends Error {}
@@ -151,7 +159,7 @@ export function diskCache(dir: string, limit: number) {
 const tagOf = (name: string, made: number) => `"${name.slice(0, 16)}-${Math.floor(made)}"`
 
 export function imageHandler({
-  roots, hosts, quality = defaultQuality, cacheDir, cacheLimit = 500 * 1024 * 1024, maxPixels = pixels,
+  roots, hosts, quality = defaultQuality, cacheDir, cacheLimit = defaults.cacheLimit, maxAge: fresh = defaults.maxAge, maxPixels = pixels,
 }: ResizeOptions) {
   const cache = diskCache(cacheDir, cacheLimit)
   const limited = queue(2, 100)
@@ -169,7 +177,7 @@ export function imageHandler({
       const url = URL.parse(src, 'https://localhost')
       if (!url || !/^https?:$/.test(url.protocol)) throw new Refused(400)
       if (!hosts.includes(url.hostname)) throw new Refused(403)
-      return { key: src, built: false, maxAge: day, input: () => download(url, hosts) }
+      return { key: src, built: false, maxAge: fresh, input: () => download(url, hosts) }
     }
     if (!src.startsWith('/') || !resizable(urlPath(src))) throw new Refused(400)
     const file = roots.map((root) => fileIn(path.resolve(root), urlPath(src))).find((f) => f !== undefined)
@@ -189,7 +197,7 @@ export function imageHandler({
       const data = cache.read(name)
       if (data) return { tag, data }
     }
-    // Past its day, a remote picture is sent as saved, and fetched again on the side.
+    // Past its time, a remote picture is sent as saved, and fetched again on the side.
     const old = maxAge === Infinity ? undefined : cache.stat(name, Infinity)
     const data = old === undefined ? undefined : cache.read(name)
     if (data) {

@@ -8,7 +8,7 @@ import { findRoot, imageSettings, isProxyFile, readStats, writeEntry } from './b
 import { entryFile, serveBundle } from './bundler.ts'
 import { loadConfig, publicPath, type Platform } from './config.ts'
 import { htmlPage, shells } from './html.ts'
-import { imageHandler } from './images/resize.ts'
+import { imageHandler, imageLimits } from './images/resize.ts'
 import { devHandlers } from './devtools/handlers.ts'
 import { logRequest } from './requests.ts'
 import { loadServer } from './load-server.ts'
@@ -174,6 +174,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
       cacheDir: path.join(devDir, 'image-cache'),
       hosts: images.hosts,
       quality: images.quality,
+      ...imageLimits(site.images),
     }),
     port,
     host,

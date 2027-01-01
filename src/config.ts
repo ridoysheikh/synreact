@@ -16,7 +16,12 @@ export type Config = {
     // Hosts whose images a server may resize.
     remoteHosts?: string[]
     quality?: number
+    // Seconds a remote picture is fresh, and the most the resized ones may take on a server's disk.
+    revalidate?: number
+    cacheMB?: number
   }
+  // The `static` pages a server keeps: seconds until one is made again, unless it says itself, and how many at most.
+  pages?: { revalidate?: number; max?: number }
   // Sent with every answer, unless this is false.
   securityHeaders?: boolean
   // Which console messages of the page `synreact dev` prints: warnings and errors, errors, all, or none.

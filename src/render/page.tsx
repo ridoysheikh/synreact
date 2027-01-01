@@ -8,6 +8,7 @@ import { routeHeaders } from '../runtime/response-headers.ts'
 import { earlyMeta, hasLoad, resolve, routeMeta, runLoad, type Route } from '../runtime/resolve.ts'
 import { Router } from '../runtime/router.tsx'
 import { NotFoundSignal, Redirect } from '../runtime/signals.ts'
+import { builtSite } from '../settings.ts'
 import type { Late, Payload } from './payload.ts'
 
 export type Rendered = (
@@ -37,7 +38,8 @@ export type Cached = Pick<Extract<Rendered, { kind: 'page' }>, 'pattern' | 'lang
   // When it is to be made again, and how long the next one is good for, in ms.
   renew?: { at: number; every: number }
 }
-const cacheLimit = 200
+// From synreact.config.ts, as the server was built.
+const limits = builtSite().pages
 
 // `headers` are the request's. A prerender has none. `proxied` is there if the proxy has run already.
 type Context = {
@@ -92,7 +94,7 @@ async function renderProxied(
       )
     }
     // A static page is the same for everyone: not rewritten, no query, no store set for this visitor, and not yet failed.
-    const kept = route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href && !jar?.state.size
+    const kept = limits.max > 0 && route.mode === 'static' && stopped === undefined && !url.search && target.href === url.href && !jar?.state.size
     const hit = kept ? cache?.get(url.pathname) : undefined
     if (hit) {
       const { renew, html, headers, ...page } = hit
@@ -145,10 +147,10 @@ async function renderProxied(
         // One that read a cookie, or set a store, is this visitor's alone.
         if (kept && cache && !notFound && !jar?.used && !jar?.state.size) {
           const html = await new Response(body).text()
-          if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!)
-          const seconds = [...(route.layoutModules ?? []), route.page].map((module) => module?.revalidate).filter((n) => n !== undefined)
-          const every = Math.min(...seconds) * 1000
-          const renew = seconds.length ? { at: Date.now() + every, every } : undefined
+          if (cache.size >= limits.max) cache.delete(cache.keys().next().value!)
+          const said = [...(route.layoutModules ?? []), route.page].map((module) => module?.revalidate).filter((n) => n !== undefined)
+          const seconds = said.length ? Math.min(...said) : limits.revalidate
+          const renew = seconds === undefined ? undefined : { at: Date.now() + seconds * 1000, every: seconds * 1000 }
           cache.set(url.pathname, { pattern, lang, head, payload, html, headers: [...own], renew })
           return { kind: 'page', status: 200, pattern, lang, head, payload, headers: own, body: new Response(html).body! }
         }

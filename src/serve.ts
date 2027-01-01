@@ -6,7 +6,7 @@ import v8 from 'node:v8'
 import type { Assets } from './assets.ts'
 import { sendPage, sendParts } from './compress.ts'
 import { htmlParts, preloadTags, shells } from './html.ts'
-import { imageHandler } from './images/resize.ts'
+import { imageHandler, imageLimits } from './images/resize.ts'
 import type { ImageSettings } from './images/url.ts'
 import { readJson } from './json.ts'
 import { logRequest } from './requests.ts'
@@ -165,6 +165,7 @@ export async function serve(dir: string, render: Render, { images, loader, site 
       cacheDir: path.join(dir, 'image-cache'),
       hosts: images?.hosts ?? [],
       quality: images?.quality,
+      ...imageLimits(site.images),
     }),
     page: rendered,
     // Without the query, which can carry tokens into logs that are kept.

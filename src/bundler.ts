@@ -1,6 +1,5 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build, serve } from './pack/cjs/index.js'
 import { publicPath, type Platform } from './config.ts'
 import type { ImageSettings } from './images/url.ts'
 import type { SiteSettings } from './settings.ts'
@@ -70,8 +69,11 @@ function options({ outDir, platform = 'web', apiBase = '', images, site, dev = f
   }
 }
 
-export const buildBundle = (o: BundleOptions) => build(options(o), o.projectDir, o.rootDir)
+// Loaded when first used: it brings the native engine, which dev does without until it is asked for a page.
+const pack = () => import('./pack/cjs/index.js')
+
+export const buildBundle = async (o: BundleOptions) => (await pack()).build(options(o), o.projectDir, o.rootDir)
 
 // `tracing: false` keeps the bundler's own progress lines out of the terminal.
 export const serveBundle = async (o: BundleOptions) =>
-  serve({ ...options({ ...o, dev: true }), tracing: false }, o.projectDir, o.rootDir)
+  (await pack()).serve({ ...options({ ...o, dev: true }), tracing: false }, o.projectDir, o.rootDir)

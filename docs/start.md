@@ -60,7 +60,8 @@ a CSS file with `@import 'tailwindcss';`.
 ## Dev
 
 `synreact dev` compiles a page when it is first visited, so a big app starts fast
-and stays small in memory. A badge in a corner of the page is there only in dev. Drag it to
+and stays small in memory. The bundler itself starts with the first visit, so what stops it, such as a mistake
+in the build, is said then. A badge in a corner of the page is there only in dev. Drag it to
 the corner you like. Click it for the route on screen, how it renders, its params and how long
 its `load` took, and for the preferences: theme, corner, size, and a shortcut that shows and
 hides it. While a build takes a moment, it says "Compiling…".

@@ -73,7 +73,8 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
   let scan = writeEntries()
   const site = siteSettings(config)
   const images = imageSettings(config, 'server')
-  const bundler = await serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, site, serverDir, devtools: { log: config.browserToTerminal ?? 'warn', version: ownVersion() } })
+  let bundler: Awaited<ReturnType<typeof serveBundle>> | undefined
+  let starting: ReturnType<typeof serveBundle> | undefined
 
   const client = latest(path.join(outDir, 'stats.json'), () => {
     const stats = readStats(outDir)
@@ -83,19 +84,31 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
 
   let timer: NodeJS.Timeout | undefined
   // Waits a little, so that files asked for or saved together make one rebuild.
+  function flush() {
+    clearTimeout(timer)
+    timer = undefined
+    try {
+      scan = writeEntries()
+    } catch (error) {
+      console.error((error as Error).message)
+    }
+  }
   function refresh() {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = undefined
-      try {
-        scan = writeEntries()
-      } catch (error) {
-        console.error((error as Error).message)
-      }
-    }, 50)
+    timer = setTimeout(flush, 50)
+  }
+  // The engine starts when a page is first asked for. Until then dev is up at once, and holds little.
+  function start() {
+    if (starting) return starting
+    // So that the first build has the page it was asked for.
+    if (timer) flush()
+    const devtools = { log: config.browserToTerminal ?? 'warn', version: ownVersion() }
+    starting = serveBundle({ projectDir, rootDir, outDir, platform, apiBase: config.apiBase, images, site, serverDir, devtools })
+    starting.then((handle) => (bundler = handle), () => (starting = undefined))
+    return starting
   }
   // Until then, the files on disk are those of the build before the last change.
-  const settling = () => timer !== undefined || bundler.building()
+  const settling = () => timer !== undefined || !bundler || bundler.building()
   function compile(file: string) {
     if (seen.has(file)) return
     seen.add(file)
@@ -123,6 +136,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
 
     const asked = requestHeaders(req)
     let visit: Visit | undefined
+    await start()
     // Both bundles, or the browser could not take over what the server rendered.
     for (const end = Date.now() + buildLimit; Date.now() < end && !res.destroyed; await sleep(50)) {
       if (settling()) continue
@@ -162,7 +176,13 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     port,
     dev: {
       files: outDir,
-      upgrade: (req, socket, head) => bundler.upgrade(req, socket, head),
+      upgrade(req, socket, head) {
+        // A tab left open by an earlier run asks for this before it asks for a page.
+        void start().then((handle) => handle.upgrade(req, socket, head), (error) => {
+          console.error(error)
+          socket.destroy()
+        })
+      },
       post: {
         ...devHandlers({ rootDir, projectDir, outDir }),
         compile(req, res) {
@@ -171,9 +191,6 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
         },
       },
     },
-  }).catch(async (error) => {
-    await bundler.close()
-    throw error
   })
 
   const watchers = [
@@ -185,7 +202,7 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     clearTimeout(timer)
     watchers.forEach((watcher) => watcher.close())
     httpServer.close()
-    await bundler.close()
+    await (await starting?.catch(() => undefined))?.close()
   }
   return { port: httpServer.port, close }
 }

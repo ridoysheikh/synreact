@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { startDev } from '../../src/dev.ts'
+import { sleep } from '../helpers/chrome.ts'
+import { project } from '../helpers/site.ts'
+
+const cache = path.join(project, '.turbopack')
+const built = path.join(project, '.synreact/dev/_synreact/stats.json')
+const engine = () => (process.report.getReport() as unknown as { sharedObjects: string[] }).sharedObjects.some((f) => /pack\.[^/]*\.node$/.test(f))
+
+async function started() {
+  const dev = await startDev(project)
+  const get = () => fetch(`http://localhost:${dev.port}/`, { signal: AbortSignal.timeout(30000) })
+  return { ...dev, get }
+}
+
+// First, as an engine that was loaded stays loaded.
+test('the engine is not loaded until a page is asked for', async () => {
+  fs.rmSync(path.join(project, '.synreact/dev'), { recursive: true, force: true })
+  const dev = await started()
+  try {
+    await sleep(1000)
+    assert.deepEqual([engine(), fs.existsSync(built)], [false, false])
+    const page = await dev.get()
+    assert.equal(page.status, 200)
+    assert.match(await page.text(), /SynReact home/)
+    assert.equal(engine(), true)
+  } finally {
+    await dev.close()
+  }
+})
+
+test('a tab left open from an earlier run reaches the reload socket', async () => {
+  const dev = await started()
+  const socket = new WebSocket(`ws://localhost:${dev.port}/turbopack-hmr`)
+  try {
+    const first = await new Promise<string>((resolve, reject) => {
+      socket.onmessage = (event) => resolve(String(event.data))
+      socket.onerror = () => reject(new Error('no socket'))
+      setTimeout(() => reject(new Error('nothing was sent')), 20000)
+    })
+    assert.match(first, /turbopack-connected/)
+  } finally {
+    socket.close()
+    await dev.close()
+  }
+})
+
+test('closes when nothing was ever asked of it', { timeout: 10000 }, async () => {
+  const dev = await started()
+  await dev.close()
+})
+
+test('a bundler that cannot start is said in the terminal, answers 500, and is tried again', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {})
+  fs.rmSync(cache, { recursive: true, force: true })
+  // A file where the cache folder belongs.
+  fs.writeFileSync(cache, '')
+  let dev: Awaited<ReturnType<typeof started>> | undefined
+  try {
+    dev = await started()
+    assert.equal((await dev.get()).status, 500)
+    assert.ok(errors.mock.callCount() > 0)
+    fs.rmSync(cache)
+    assert.equal((await dev.get()).status, 200)
+  } finally {
+    fs.rmSync(cache, { recursive: true, force: true })
+    await dev?.close()
+  }
+})

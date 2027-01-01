@@ -37,18 +37,27 @@ export async function startChrome() {
       socket.send(JSON.stringify({ id, method, params, sessionId }))
     })
 
-  async function open(url: string, { scripts = true, init = '', whole = true } = {}) {
+  async function open(url: string, { scripts = true, init = '', whole = true, cache = true } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const requests: string[] = []
     const errors: string[] = []
+    // What arrived: `bytes` as sent, headers and compression included, and `size` once unpacked.
+    const received = new Map<string, { url: string; type: string; bytes: number; size: number }>()
     listeners.set(sessionId, ({ method, params }) => {
-      if (method === 'Network.requestWillBeSent') requests.push(params.request.url)
+      if (method === 'Network.requestWillBeSent') {
+        requests.push(params.request.url)
+        received.set(params.requestId, { url: params.request.url, type: params.type, bytes: 0, size: 0 })
+      }
+      const arrived = received.get(params.requestId)
+      if (arrived && method === 'Network.dataReceived') arrived.size += params.dataLength
+      if (arrived && method === 'Network.loadingFinished') arrived.bytes = params.encodedDataLength
       if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description)
       if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type))
         errors.push(params.args.map((a: any) => a.value ?? a.description).join(' '))
     })
     for (const domain of ['Runtime', 'Network', 'Page']) await send(`${domain}.enable`, {}, sessionId)
+    if (!cache) await send('Network.setCacheDisabled', { cacheDisabled: true }, sessionId)
     await send('Emulation.setScriptExecutionDisabled', { value: !scripts }, sessionId)
     if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }, sessionId)
     await send('Page.navigate', { url }, sessionId)
@@ -66,7 +75,12 @@ export async function startChrome() {
       await sleep(150)
       await mouse('mouseReleased', toX, toY, 0)
     }
-    return { run, drag, requests, errors, close: () => send('Target.closeTarget', { targetId }) }
+    // Of the page's JavaScript, once what is free has been collected.
+    const heap = async () => {
+      await send('HeapProfiler.collectGarbage', {}, sessionId)
+      return (await send('Runtime.getHeapUsage', {}, sessionId)).usedSize as number
+    }
+    return { run, drag, requests, errors, received, heap, close: () => send('Target.closeTarget', { targetId }) }
   }
 
   const close = async () => {

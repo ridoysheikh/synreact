@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { sleep, startChrome, until } from './chrome.ts'
+import { memory } from './pss.ts'
 
 // Usage: node test/helpers/memory.ts <dir> <command> [args...]
 // A command that ends is measured until it does. One that prints a URL is measured
@@ -14,27 +15,8 @@ const child = spawn(command, args, { cwd: dir, detached: true, env: { ...process
 let output = ''
 for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => (output += d))
 
-const read = (file: string) => {
-  try {
-    return fs.readFileSync(file, 'utf8')
-  } catch {
-    return ''
-  }
-}
-
-// Proportional memory of every process in the command's group, in MB.
-function memory() {
-  let kb = 0
-  for (const pid of fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p))) {
-    const group = read(`/proc/${pid}/stat`).split(') ').pop()!.split(' ')[2]
-    if (group !== String(child.pid)) continue
-    for (const m of read(`/proc/${pid}/smaps_rollup`).matchAll(/^(?:Pss|SwapPss):\s+(\d+)/gm)) kb += Number(m[1])
-  }
-  return Math.round(kb / 1024)
-}
-
 let peak = 0
-const sampler = setInterval(() => (peak = Math.max(peak, memory())), 100)
+const sampler = setInterval(() => (peak = Math.max(peak, memory(child.pid!))), 100)
 
 async function underLoad(origin: string, idle: number, atOnce: number) {
   const rounds = Number(process.env.ROUNDS ?? 20)
@@ -48,7 +30,7 @@ async function underLoad(origin: string, idle: number, atOnce: number) {
   for (let round = 0; round < rounds; round++) await Promise.all(Array.from({ length: atOnce }, (_, i) => request(i)))
   const seconds = (Date.now() - from) / 1000
   await sleep(10000)
-  console.log(JSON.stringify({ idle, requests: rounds * atOnce, seconds, afterLoad: memory(), peak, failed }))
+  console.log(JSON.stringify({ idle, requests: rounds * atOnce, seconds, afterLoad: memory(child.pid!), peak, failed }))
 }
 
 async function developing(origin: string, idle: number) {
@@ -66,7 +48,7 @@ async function developing(origin: string, idle: number) {
       await other.close()
     }
     await sleep(5000)
-    const visited = memory()
+    const visited = memory(child.pid!)
 
     let missed = 0
     // Tells growth that levels off from a leak.
@@ -76,10 +58,10 @@ async function developing(origin: string, idle: number) {
       fs.writeFileSync(page, original.replace('SynReact home', `SynReact edit ${i}`))
       if (!(await until(async () => (await home.run(heading)) === `SynReact edit ${i}`, 20000))) missed++
       await (await fetch(`${origin}/`)).text()
-      if (i % 100 === 0) curve.push(memory())
+      if (i % 100 === 0) curve.push(memory(child.pid!))
     }
     await sleep(10000)
-    console.log(JSON.stringify({ idle, visited, edits, afterEdits: memory(), peak, missed, curve }))
+    console.log(JSON.stringify({ idle, visited, edits, afterEdits: memory(child.pid!), peak, missed, curve }))
   } finally {
     fs.writeFileSync(page, original)
     await chrome.close()
@@ -93,7 +75,7 @@ try {
   } else {
     const origin = output.match(/http:\/\/localhost:\d+/)![0]
     await sleep(5000)
-    const idle = memory()
+    const idle = memory(child.pid!)
     if (process.env.REQUESTS) await underLoad(origin, idle, Number(process.env.REQUESTS))
     else await developing(origin, idle)
   }

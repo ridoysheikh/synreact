@@ -34,6 +34,10 @@ They need `google-chrome` on your path, and Docker for `test/e2e/output.test.ts`
 build behind real nginx. Run only the files that touch what you changed while you work. Run
 everything once before you open the pull request.
 
+`npm run bench` compares weight and memory with Next.js, and fails when a figure no longer
+supports what `test/bench/claims.ts` says. It downloads Next.js into `~/.cache/synreact-bench`,
+needs `google-chrome` and Linux, and takes about ten minutes. Run it on a quiet machine.
+
 ## Where things are
 
 | Folder | What is in it |

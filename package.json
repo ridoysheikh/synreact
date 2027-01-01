@@ -34,6 +34,7 @@
     "test": "tsc -p . && node --test test/*.test.ts",
     "package": "node scripts/package.ts",
     "test:e2e": "node --test --test-concurrency=1 test/e2e/*.test.ts",
+    "bench": "node --test --test-reporter=spec test/bench/compare.test.ts",
     "release": "bash scripts/release.sh"
   },
   "engines": {

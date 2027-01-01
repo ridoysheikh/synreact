@@ -88,7 +88,8 @@ export async function startChrome() {
     chrome.kill()
     await exited
     // Chrome's child processes may still be writing. A failure here would skip the rest of the cleanup.
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    // Not `rmSync`, which on Node 22 gives up on a folder that is still being written to.
+    await fs.promises.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
   return { open, close }
 }

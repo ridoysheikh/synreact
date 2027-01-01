@@ -98,6 +98,9 @@ Shown for an address with no page, and when `load` calls `notFound()`. The statu
 `useParams()` gives the `[name]` parts, `usePathname()` the path, `useSearchParams()` the
 query, and `useRouter()` has `push`, `replace`, `back` and `refresh`.
 
+`router.push` and `router.replace` refuse a `javascript:` address, as where to go often comes from the address
+bar, which anyone can write.
+
 `router.push` and `router.replace` run the page's `load` again for the new address. To change
 the address without that, for a filter or an open panel, call `history.replaceState` or
 `history.pushState` yourself: the hooks above follow it, `load` does not run, and the page keeps its state.

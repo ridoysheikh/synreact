@@ -9,6 +9,7 @@ to plain static files, or to the web files of a native app.
 - Built on Turbopack, so `dev` compiles a page only when it is visited.
 - File routes, `load` for data, `proxy.ts` for redirects and rewrites.
 - Built-in image optimizer.
+- Keeps static pages, fetched data and resized images, and `'no cache'` turns that off for a page.
 - The same pages as an Android, iOS or Windows app, through Tauri.
 - Static builds handle dynamic routes with ids that are not known when you build.
 - Very little to configure. Written in TypeScript.
@@ -28,7 +29,7 @@ Open <http://localhost:3000>. Edit `app/page.tsx` and save.
 
 | Command | What it does |
 |---|---|
-| `synreact dev [--port 3000] [--app android\|ios\|windows]` | Dev server. Build errors show over the page. With `--app`, in the app on a device (reopen the app to see edits). |
+| `synreact dev [--port 3000] [--app android\|ios\|windows]` | Dev server, on your network too. Build errors show over the page. With `--app`, in the app on a device (reopen the app to see edits). |
 | `synreact build` | A Node server in `dist/server`. Run it with `synreact start`. |
 | `synreact export` | Plain files in `dist/static`, for any file host. |
 | `synreact add android\|ios\|windows` | The project an app is made from, in `src-tauri/`. |

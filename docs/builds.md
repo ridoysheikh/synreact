@@ -4,11 +4,14 @@ One app, two modes: **standalone** (`synreact build`) and **export** (`synreact 
 
 ## Server: `synreact build`
 
-`dist/server` holds a Node server that renders `server` pages on request, keeps `static` pages once rendered, resizes images, and runs
-`proxy.ts`. Start it with `synreact start`, or `node dist/server/index.js`. It is
+`dist/server` holds a Node server that renders `server` pages on request, keeps `static` pages once rendered (see [Caching](caching.md)), resizes images,
+and runs `proxy.ts`. Start it with `synreact start`, or `node dist/server/index.js`. It is
 a folder to copy: sharp, which it needs for images, is inside it.
 
 Set `PORT` (default 3000) and `HOST` (default 0.0.0.0).
+
+`proxy.ts` and `load` have 10 seconds to answer a request, and `SYNREACT_LOAD_TIMEOUT` sets another time, in
+milliseconds. After that the visitor gets an empty page with status 500, and the browser runs the page itself.
 
 On `SIGTERM` or `SIGINT`, as from `docker stop`, it takes no new requests, answers those it has, and exits.
 
@@ -24,7 +27,8 @@ build, and pages and the text files of `public/` as gzip. A proxy in front of it
 compress again. An export is not compressed: its host does that.
 
 Built files are cached for good, as their names change with their content. The browser asks about a file of `public/`
-each time, and gets it again only once it has changed.
+each time, and gets it again only once it has changed. Video, sound and other files that are not text are sent in
+parts when a browser asks, so a player can skip ahead.
 
 ## Export to the web: `synreact export`
 

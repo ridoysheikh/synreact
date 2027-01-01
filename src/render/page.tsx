@@ -77,8 +77,11 @@ async function renderProxied(
   if (jar) jar.used = false
   try {
     const route = await resolve(app, target)
-    const headersOf = (data: unknown) =>
-      routeHeaders([...(route.layoutModules ?? []), route.page], { data, params: route.params, url })
+    const headersOf = (data: unknown) => {
+      const own = routeHeaders([...(route.layoutModules ?? []), route.page], { data, params: route.params, url })
+      if (route.noCache && !own.has('cache-control')) own.set('cache-control', 'no-store')
+      return own
+    }
     if (route.mode === 'browser' && stopped === undefined) {
       // A page the server does not load has no headers of its own.
       if (target.href === url.href) return { kind: 'shell', status: 200, pattern: route.pattern, headers: headersOf(undefined) }

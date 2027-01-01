@@ -56,6 +56,7 @@ export type RouteManifest = {
   loading?: Loader
   error?: Loader
   notFound?: Loader
+  noCache?: boolean
   mode: Mode
 }
 // Root layouts and not-found also serve URLs that match no route.

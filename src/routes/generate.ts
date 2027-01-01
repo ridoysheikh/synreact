@@ -43,7 +43,7 @@ export function generateEntry(scan: Scan, entryDir: string, { seen, side = 'brow
     const mode = exported ? exportedMode(r.mode) : r.mode
     return (
       `    { pattern: ${JSON.stringify(r.pattern)}, page: ${load(r.page, side === 'server' && mode === 'browser' ? browserStub : undefined)}, layouts: ${list(r.layouts)}${errors(r.layoutErrors)}` +
-      `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)}, mode: ${JSON.stringify(mode)} },`
+      `${field('loading', r.loading)}${field('error', r.error)}${field('notFound', r.notFound)}${r.noCache ? ', noCache: true' : ''}, mode: ${JSON.stringify(mode)} },`
     )
   })
   const register = side === 'server' ? 'register' : 'start'

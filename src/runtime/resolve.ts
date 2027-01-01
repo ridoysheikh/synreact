@@ -10,6 +10,7 @@ export type Route = {
   // Of the matched route; not-found has none.
   pattern?: string
   mode?: Mode
+  noCache?: boolean
   params: Params
   layouts: ComponentType<any>[]
   layoutModules?: PageModule[]
@@ -58,7 +59,7 @@ export async function resolve(app: AppManifest, url: URL): Promise<Route> {
       ]),
     )
     const layouts = layoutModules.map((module) => module.default)
-    return { pattern: route.pattern, mode: route.mode, params, page, layouts, layoutModules, LayoutErrors, Loading, ErrorPage, NotFound }
+    return { pattern: route.pattern, mode: route.mode, noCache: route.noCache, params, page, layouts, layoutModules, LayoutErrors, Loading, ErrorPage, NotFound }
   } catch (thrown) {
     const [layoutModules, LayoutErrors, ErrorPage] = await Promise.all([
       orBroken(modules(route.layouts)).catch(() => []),

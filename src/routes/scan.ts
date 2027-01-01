@@ -18,6 +18,8 @@ export type RouteFiles = {
   error?: string
   notFound?: string
   mode: Mode
+  // The page, or a layout of it, says 'no cache'.
+  noCache?: true
 }
 export type Scan = {
   routes: RouteFiles[]
@@ -36,14 +38,20 @@ type Inherited = Omit<RouteFiles, 'pattern' | 'page' | 'mode'> & { mode: Mode; h
 // Read from the source, as importing the page may already need a browser.
 const declaration = /^export const render\b(?:\s*:[^=\n]+)?\s*=\s*(['"])(\w*)\1/m
 const hasLoad = /^export\s+(?:(?:async\s+)?function\s+load\b|(?:const|let)\s+load\b)/m
+// A directive, first in the file as 'use client' is: only comments and other directives may be above it.
+// Each comment is taken whole, so that a directive written in one does not count.
+const noCache = /^(?:\s|\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/|(['"])[^'"\n]*\1(?:[ \t]*;)?)*?(['"])no[ -]cache\2/
 
 // What a file says, and else what its `load` implies.
-function modeOf(file: string, root: string): { declared?: Mode; implied: Mode } {
+function modeOf(file: string, root: string): { declared?: Mode; implied: Mode; fresh: boolean } {
   const source = fs.readFileSync(file, 'utf8')
   const value = declaration.exec(source)?.[2]
   if (value !== undefined && !modes.includes(value as Mode))
     throw new Error(`${path.relative(root, file)}: render must be 'static', 'server', 'stream' or 'browser', not '${value}'`)
-  return { declared: value as Mode | undefined, implied: hasLoad.test(source) ? 'server' : 'static' }
+  const fresh = noCache.test(source)
+  if (fresh && value === 'static') throw new Error(`${path.relative(root, file)}: 'no cache' and render = 'static' cannot both be`)
+  // One that is not to be kept is rendered when it is asked for.
+  return { declared: value as Mode | undefined, implied: fresh || hasLoad.test(source) ? 'server' : 'static', fresh }
 }
 
 const platformsOf = /^export const platforms\b(?:\s*:[^=\n]+)?\s*=\s*\[([^\]]*)\]/m
@@ -77,15 +85,19 @@ export function scanRoutes(appDir: string, platform?: Platform): Scan {
     }
     const layout = file('layout')
     let mode = above.mode
+    let fresh = above.noCache
     if (layout) {
-      const { declared, implied } = modeOf(layout, appDir)
+      const found = modeOf(layout, appDir)
+      const { declared, implied } = found
       if (declared && modes.indexOf(declared) < modes.indexOf(mode))
         throw new Error(lessDynamic(appDir, layout, declared, above))
       mode = declared ?? more(mode, implied)
+      if (found.fresh) fresh = true
     }
     const error = file('error')
     const here: Inherited = {
       mode,
+      ...(fresh && { noCache: true as const }),
       ...((above.hidden || (layout && !isFor(layout, appDir, platform))) && { hidden: true as const }),
       layouts: layout ? [...above.layouts, layout] : above.layouts,
       // With none above, its own is better than none.
@@ -109,12 +121,12 @@ export function scanRoutes(appDir: string, platform?: Platform): Scan {
       const rest = segments.findIndex((s) => s.includes('...'))
       if (rest >= 0 && rest < segments.length - 1) throw new Error(`A catch-all segment must be last: ${pattern}`)
       seen.set(shape, page)
-      const { declared, implied } = modeOf(page, appDir)
+      const { declared, implied, fresh } = modeOf(page, appDir)
       if (declared && modes.indexOf(declared) < modes.indexOf(here.mode))
         throw new Error(lessDynamic(appDir, page, declared, here))
       const { hidden, ...inherited } = here
       if (!hidden && isFor(page, appDir, platform))
-        routes.push({ pattern, page, ...inherited, mode: declared ?? more(here.mode, implied) })
+        routes.push({ pattern, page, ...inherited, ...(fresh && { noCache: true }), mode: declared ?? more(here.mode, implied) })
     }
 
     for (const entry of entries) {

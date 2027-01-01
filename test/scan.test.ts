@@ -139,3 +139,29 @@ test('stream is more dynamic than server and less than browser', () => {
   assert.deepEqual(modes({ ...layout, 'app/page.tsx': 'export const load = () => 1\n', 'app/a/page.tsx': "export const render = 'browser'\n" }), { '/': 'stream', '/a': 'browser' })
   assert.throws(() => modes({ ...layout, 'app/page.tsx': "export const render = 'server'\n" }), /less dynamic/)
 })
+
+test("'no cache' first in a page or layout makes it render on each request", () => {
+  const root = tree({
+    'page.tsx': "'no cache'\nexport default () => null",
+    'a/page.tsx': "// Fresh.\n/* Always. */\n'use client';\n\"no-cache\";\nexport default () => null",
+    'b/page.tsx': "// 'no cache'\nexport default () => null",
+    'c/page.tsx': "export const note = 1\n'no cache'",
+    'd/layout.tsx': "'no cache'\nexport default () => null",
+    'd/e/page.tsx': 'export default () => null',
+    'f/page.tsx': "'no cache'\nexport const render = 'browser'",
+  })
+  const found = scanRoutes(root).routes.map((r) => [r.pattern, r.mode, r.noCache ?? false])
+  assert.deepEqual(found, [
+    ['/', 'server', true],
+    ['/a', 'server', true],
+    ['/b', 'static', false],
+    ['/c', 'static', false],
+    ['/f', 'browser', true],
+    ['/d/e', 'server', true],
+  ])
+})
+
+test("'no cache' cannot go with render = 'static'", () => {
+  const page = { 'page.tsx': "'no cache'\nexport const render = 'static'" }
+  assert.throws(() => scanRoutes(tree(page)), /page\.tsx: 'no cache' and render = 'static'/)
+})

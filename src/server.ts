@@ -126,6 +126,8 @@ export async function startServer(options: ServerOptions) {
       sockets.add(socket)
       socket.on('error', () => socket.destroy())
       socket.on('close', () => sockets.delete(socket))
+      // It carries the source as it compiles.
+      if (!sameOrigin(req)) return socket.destroy()
       dev.upgrade(req, socket, head)
     })
   }

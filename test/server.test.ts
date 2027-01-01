@@ -88,6 +88,21 @@ test('in dev, a built file that is not there is a 404, and nothing outside the b
   }
 })
 
+test("in dev, another site's page cannot open the reload socket", async () => {
+  const sockets = new WebSocketServer({ noServer: true })
+  const { port, close } = await devServer((req, socket, head) => sockets.handleUpgrade(req, socket, head, () => {}))
+  try {
+    const answer = await new Promise((resolve) => {
+      const request = http.get({ port, headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', origin: 'http://evil.test' } })
+      request.on('upgrade', (response, socket) => (socket.destroy(), resolve(response.statusCode)))
+      request.on('error', () => resolve('refused'))
+    })
+    assert.equal(answer, 'refused')
+  } finally {
+    close()
+  }
+})
+
 test('in dev, the reload socket is handed to the bundler', async () => {
   const sockets = new WebSocketServer({ noServer: true })
   const { port, close } = await devServer((req, socket, head) => sockets.handleUpgrade(req, socket, head, (ws: WebSocket) => ws.send(req.url!)))

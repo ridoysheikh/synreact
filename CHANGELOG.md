@@ -2,6 +2,12 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 1.0.1 - 2027-01-01
+
+### Features
+
+- give the starter app a favicon (`bca309b`)
+
 ## 1.0.0 - 2027-01-01
 
 ### Features

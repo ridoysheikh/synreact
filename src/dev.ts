@@ -161,7 +161,8 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     }),
     port,
     dev: {
-      upstream: bundler.port,
+      files: outDir,
+      upgrade: (req, socket, head) => bundler.upgrade(req, socket, head),
       post: {
         ...devHandlers({ rootDir, projectDir, outDir }),
         compile(req, res) {

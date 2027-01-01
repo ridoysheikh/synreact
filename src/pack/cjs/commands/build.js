@@ -16,8 +16,6 @@ const cleanOutput_1 = require("../utils/cleanOutput");
 const common_1 = require("../utils/common");
 const env_1 = require("../utils/env");
 const findRoot_1 = require("../utils/findRoot");
-const HtmlGenerationManager_1 = require("../utils/HtmlGenerationManager");
-const htmlEntry_1 = require("../utils/htmlEntry");
 const lockfile_1 = require("../utils/lockfile");
 const normalizePath_1 = require("../utils/normalizePath");
 const runtimePluginStratety_1 = require("../utils/runtimePluginStratety");
@@ -42,7 +40,6 @@ async function buildInternal(bundleOptions, projectPath, rootPath) {
     const smallPreallocation = (0, env_1.isTruthyEnv)(process.env.UTOO_TURBOPACK_SMALL_PREALLOCATION);
     const shouldCreateWebpackStats = Boolean(process.env.ANALYZE) || Boolean(bundleOptions.config.stats);
     const showProgress = (_a = bundleOptions.tracing) !== null && _a !== void 0 ? _a : true;
-    (0, htmlEntry_1.processHtmlEntry)(bundleOptions.config, resolvedProjectPath);
     (0, validateEntry_1.validateEntryPaths)(bundleOptions.config, resolvedProjectPath);
     await (0, cleanOutput_1.cleanOutput)(bundleOptions.config, resolvedProjectPath);
     const createProject = (0, project_1.projectFactory)();
@@ -91,9 +88,6 @@ async function buildInternal(bundleOptions, projectPath, rootPath) {
             console.log(`Compiled in ${(0, taskProgress_1.formatDuration)(Date.now() - compileStart)} (${(0, taskProgress_1.formatTaskCount)(completedTasks)})`);
         }
         (0, pack_shared_1.handleIssues)(entrypoints.issues);
-        const htmlGenerationManager = new HtmlGenerationManager_1.HtmlGenerationManager(bundleOptions.config, (0, cleanOutput_1.getOutputPath)(bundleOptions.config, resolvedProjectPath), (_f = bundleOptions.config.output) === null || _f === void 0 ? void 0 : _f.publicPath);
-        htmlGenerationManager.setEntrypoints(entrypoints);
-        await htmlGenerationManager.generateAll();
         if (process.env.ANALYZE) {
             await analyzeBundle(((_g = bundleOptions.config.output) === null || _g === void 0 ? void 0 : _g.path) || "dist");
         }

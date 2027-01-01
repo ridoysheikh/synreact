@@ -1,4 +1,3 @@
-import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, serve } from './pack/cjs/index.js'
@@ -73,21 +72,6 @@ function options({ outDir, platform = 'web', apiBase = '', images, site, dev = f
 
 export const buildBundle = (o: BundleOptions) => build(options(o), o.projectDir, o.rootDir)
 
-// The bundler warns when the port it is given is taken, and 0 always is.
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = net.createServer().once('error', reject)
-    probe.listen(0, () => {
-      const { port } = probe.address() as net.AddressInfo
-      probe.close(() => resolve(port))
-    })
-  })
-
 // `tracing: false` keeps the bundler's own progress lines out of the terminal.
 export const serveBundle = async (o: BundleOptions) =>
-  serve({ ...options({ ...o, dev: true }), tracing: false }, o.projectDir, o.rootDir, {
-    port: await freePort(),
-    returnHandle: true,
-    handleSignals: false,
-    logServerInfo: false,
-  })
+  serve({ ...options({ ...o, dev: true }), tracing: false }, o.projectDir, o.rootDir)

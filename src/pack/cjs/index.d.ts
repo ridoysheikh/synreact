@@ -3,8 +3,7 @@ import { serve } from "./commands/dev";
 import * as webpackCompat from "./config/webpackCompat";
 export { build };
 export { serve };
-export type { DevServerBuildContext, DevServerClientBuildContext, DevServerHandle, DevServerReadyContext, StartServerOptions, } from "./commands/dev";
-export { devServerBuildPublicationVersion } from "./commands/dev";
+export type { DevHandle } from "./commands/dev";
 /** Version of the native browser module-reference configuration contract. */
 export { moduleReferencesVersion } from "./core/moduleReferences";
 export { defineConfig } from "./defineConfig";

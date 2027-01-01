@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import http from 'node:http'
-import net from 'node:net'
+import type net from 'node:net'
 import path from 'node:path'
 import { pipeline } from 'node:stream'
 import { compressed } from './compress.ts'
@@ -53,8 +53,13 @@ type ServerOptions = {
   immutable?: boolean
   // Makes text smaller on its way.
   compress?: boolean
-  // In dev, assets and the reload socket come from the bundler. `post` answers the page's dev tools, by name.
-  dev?: { upstream: number; post: Record<string, Handler> }
+  // In dev, built files are in `files` and change in place, and the bundler takes the reload socket.
+  // `post` answers the page's dev tools, by name.
+  dev?: {
+    files: string
+    upgrade(req: http.IncomingMessage, socket: net.Socket, head: Buffer): void
+    post: Record<string, Handler>
+  }
 }
 
 export async function startServer(options: ServerOptions) {
@@ -76,17 +81,6 @@ export async function startServer(options: ServerOptions) {
     pipeline([fs.createReadStream(sent.file), ...sent.through, res], () => {})
   }
 
-  function forward(req: http.IncomingMessage, res: http.ServerResponse, upstream: number) {
-    const request = http.get({ host: 'localhost', port: upstream, path: req.url, headers: req.headers }, (up) => {
-      // The browser may have left by now, and `pipeline` throws at that.
-      if (res.destroyed) return void up.destroy()
-      // Built files keep their name when they change, so the browser has to ask each time.
-      res.writeHead(up.statusCode!, { ...up.headers, 'cache-control': 'no-cache' })
-      pipeline(up, res, () => {})
-    })
-    request.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(502).end()))
-  }
-
   function handle(handler: Handler, req: http.IncomingMessage, res: http.ServerResponse) {
     // Unhandled, a failure here would end the process.
     void (async () => handler(req, res))().catch((error) => {
@@ -105,8 +99,11 @@ export async function startServer(options: ServerOptions) {
     if (post) return sameOrigin(req) ? handle(post, req, res) : res.writeHead(403).end()
     const reads = req.method === 'GET' || req.method === 'HEAD'
     if (image && reads && pathname === imagePath) return handle(image, req, res)
-    if (dev && pathname.startsWith(publicPath)) return forward(req, res, dev.upstream)
     if (!reads) return res.writeHead(405).end()
+    if (dev && pathname.startsWith(publicPath)) {
+      const built = fileIn(path.resolve(dev.files), name)
+      return built ? send(req, res, 200, built) : res.writeHead(404).end()
+    }
     const file = fileFor(pathname)
     if (file) {
       const built = pathname.startsWith(publicPath)
@@ -125,18 +122,11 @@ export async function startServer(options: ServerOptions) {
 
   const sockets = new Set<net.Socket>()
   if (dev) {
-    server.on('upgrade', (req, socket, head) => {
-      const up = net.connect(dev.upstream, 'localhost', () => {
-        const headers = req.rawHeaders.map((v, i) => (i % 2 ? `${v}\r\n` : `${v}: `)).join('')
-        up.write(`GET ${req.url} HTTP/1.1\r\n${headers}\r\n`)
-        up.write(head)
-        socket.pipe(up).pipe(socket)
-      })
-      for (const end of [socket as net.Socket, up]) {
-        sockets.add(end)
-        end.on('error', () => end.destroy())
-        end.on('close', () => sockets.delete(end))
-      }
+    server.on('upgrade', (req, socket: net.Socket, head) => {
+      sockets.add(socket)
+      socket.on('error', () => socket.destroy())
+      socket.on('close', () => sockets.delete(socket))
+      dev.upgrade(req, socket, head)
     })
   }
 

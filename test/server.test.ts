@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
+// @ts-expect-error `ws` comes without types.
+import { WebSocketServer } from 'ws'
 import { startServer } from '../src/server.ts'
 import { tree } from './helpers/files.ts'
 
@@ -57,34 +59,47 @@ test('a missing asset is a 404, even when a route would match it', async () => {
   }
 })
 
-async function devServer(answer: http.RequestListener) {
-  const bundler = http.createServer(answer)
-  await new Promise<void>((resolve) => bundler.listen(0, 'localhost', resolve))
-  const { port } = bundler.address() as { port: number }
-  const dev = await startServer({ dir: tree({}), dev: { upstream: port, post: {} } })
-  const ask = () => fetch(`http://localhost:${dev.port}/_synreact/client.js`, { signal: AbortSignal.timeout(3000) })
-  return { ask, close: () => (dev.close(), bundler.close()) }
+type Upgrade = NonNullable<Parameters<typeof startServer>[0]['dev']>['upgrade']
+
+async function devServer(upgrade: Upgrade = (_, socket) => void socket.destroy()) {
+  const files = tree({ 'client.js': 'built', '../secret.txt': 'secret' })
+  const dev = await startServer({ dir: tree({}), dev: { files, upgrade, post: {} } })
+  const ask = (file: string, headers = {}) => fetch(`http://localhost:${dev.port}/_synreact/${file}`, { headers, signal: AbortSignal.timeout(3000) })
+  return { ask, port: dev.port, close: () => dev.close() }
 }
 
-test('in dev, the browser asks for a built file each time', async () => {
-  const { ask, close } = await devServer((_, res) => res.end('built'))
+test('in dev, the browser asks for a built file each time, and gets it again only once changed', async () => {
+  const { ask, close } = await devServer()
   try {
-    const response = await ask()
-    assert.equal(response.headers.get('cache-control'), 'no-cache')
-    assert.equal(await response.text(), 'built')
+    const first = await ask('client.js')
+    assert.deepEqual([first.headers.get('cache-control'), first.headers.get('content-type'), await first.text()], ['no-cache', 'text/javascript', 'built'])
+    assert.equal((await ask('client.js', { 'if-none-match': first.headers.get('etag')! })).status, 304)
   } finally {
     close()
   }
 })
 
-test('in dev, a built file that is cut short does not hang', async () => {
-  const { ask, close } = await devServer((_, res) => {
-    res.writeHead(200, { 'content-length': '1000' }).write('half')
-    setTimeout(() => res.destroy(), 50)
-  })
+test('in dev, a built file that is not there is a 404, and nothing outside the build is read', async () => {
+  const { ask, close } = await devServer()
   try {
-    await assert.rejects(ask().then((response) => response.text()), { name: 'TypeError' })
+    for (const file of ['gone.js', '..%2fsecret.txt']) assert.equal((await ask(file)).status, 404, file)
   } finally {
+    close()
+  }
+})
+
+test('in dev, the reload socket is handed to the bundler', async () => {
+  const sockets = new WebSocketServer({ noServer: true })
+  const { port, close } = await devServer((req, socket, head) => sockets.handleUpgrade(req, socket, head, (ws: WebSocket) => ws.send(req.url!)))
+  const socket = new WebSocket(`ws://localhost:${port}/turbopack-hmr`)
+  try {
+    const sent = await new Promise((resolve, reject) => {
+      socket.onmessage = (event) => resolve(event.data)
+      socket.onerror = reject
+    })
+    assert.equal(sent, '/turbopack-hmr')
+  } finally {
+    socket.close()
     close()
   }
 })
@@ -119,29 +134,6 @@ test('every answer has the headers of the server, and a handler can replace them
   } finally {
     other.close()
   }
-})
-
-test('stays up when the browser leaves before the bundler answers', async () => {
-  let answer = () => {}
-  let arrived = () => {}
-  const asked = new Promise<void>((resolve) => (arrived = resolve))
-  const bundler = http.createServer((_, res) => {
-    answer = () => res.end('script')
-    arrived()
-  })
-  await new Promise<void>((resolve) => bundler.listen(0, 'localhost', resolve))
-  const upstream = (bundler.address() as { port: number }).port
-  const dev = await startServer({ dir: tree({ '404.html': 'missing' }), dev: { upstream, post: {} } })
-  const request = http.get({ host: 'localhost', port: dev.port, path: '/_synreact/app.js' }).on('error', () => {})
-  await asked
-  request.destroy()
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  answer()
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  // A failure here is thrown outside any request, and ends the process.
-  assert.equal((await fetch(`http://localhost:${dev.port}/`, { method: 'PUT' })).status, 405)
-  dev.close()
-  bundler.close()
 })
 
 test('a file is sent again only once it has changed', async () => {

@@ -46,7 +46,7 @@ test('a page cannot steer the terminal', () => {
 })
 
 test('the dev tools answer the page only, and refuse what is not theirs', async () => {
-  const server = await startServer({ dir: projectDir, dev: { upstream: 1, post: devHandlers(dirs) } })
+  const server = await startServer({ dir: projectDir, dev: { files: dirs.outDir, upgrade: () => {}, post: devHandlers(dirs) } })
   const origin = `http://localhost:${server.port}`
   const post = async (name: string, body: string, headers = {}) =>
     (await fetch(`${origin}/_synreact/${name}`, { method: 'POST', body, headers })).status
@@ -57,8 +57,8 @@ test('the dev tools answer the page only, and refuse what is not theirs', async 
     assert.equal(await post('editor', '{"file":"../../../etc/hostname"}'), 404)
     assert.equal(await post('frames', 'not json'), 400)
     assert.equal(await post('frames', '[null, 3, {"file": 5}]'), 200)
-    // Not ours, so the bundler is asked, which is not there.
-    assert.equal(await post('constructor', '{}'), 502)
+    // Not ours, so it is asked for as a built file is, and those take no post.
+    assert.equal(await post('constructor', '{}'), 405)
   } finally {
     server.close()
   }

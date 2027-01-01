@@ -14,13 +14,11 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.defineConfig = exports.moduleReferencesVersion = exports.devServerBuildPublicationVersion = exports.serve = exports.build = void 0;
+exports.defineConfig = exports.moduleReferencesVersion = exports.serve = exports.build = void 0;
 const build_1 = require("./commands/build");
 Object.defineProperty(exports, "build", { enumerable: true, get: function () { return build_1.build; } });
 const dev_1 = require("./commands/dev");
 Object.defineProperty(exports, "serve", { enumerable: true, get: function () { return dev_1.serve; } });
-var dev_2 = require("./commands/dev");
-Object.defineProperty(exports, "devServerBuildPublicationVersion", { enumerable: true, get: function () { return dev_2.devServerBuildPublicationVersion; } });
 /** Version of the native browser module-reference configuration contract. */
 var moduleReferences_1 = require("./core/moduleReferences");
 Object.defineProperty(exports, "moduleReferencesVersion", { enumerable: true, get: function () { return moduleReferences_1.moduleReferencesVersion; } });

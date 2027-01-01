@@ -11,20 +11,16 @@ const damagedCache_1 = require("../utils/damagedCache");
 const cleanOutput_1 = require("../utils/cleanOutput");
 const common_1 = require("../utils/common");
 const env_1 = require("../utils/env");
-const HtmlGenerationManager_1 = require("../utils/HtmlGenerationManager");
-const htmlEntry_1 = require("../utils/htmlEntry");
 const lockfile_1 = require("../utils/lockfile");
 const normalizePath_1 = require("../utils/normalizePath");
 const runtimePluginStratety_1 = require("../utils/runtimePluginStratety");
 const target_1 = require("../utils/target");
 const taskProgress_1 = require("../utils/taskProgress");
 const validateEntry_1 = require("../utils/validateEntry");
-const browserLogs_1 = require("./browserLogs");
 const hmrSubscription_1 = require("./hmrSubscription");
 const project_1 = require("./project");
 const wsServer = new ws_1.WebSocketServer({ noServer: true });
 const projectWriteIssueKey = "project";
-const projectHtmlWriteKey = "html:project";
 exports.HMR_CLIENT_MESSAGE_MAX_BYTES = 1000000;
 /** Normalize and validate messages shared by the legacy and current HMR transports. */
 function parseHmrClientMessage(data) {
@@ -114,7 +110,6 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
     const resolvedProjectPath = projectPath || process.cwd();
     const resolvedRootPath = rootPath || projectPath || process.cwd();
     const browserToTerminal = (_b = (_a = bundleOptions.config.devServer) === null || _a === void 0 ? void 0 : _a.browserToTerminal) !== null && _b !== void 0 ? _b : false;
-    (0, htmlEntry_1.processHtmlEntry)(bundleOptions.config, resolvedProjectPath);
     (0, validateEntry_1.validateEntryPaths)(bundleOptions.config, resolvedProjectPath);
     await (0, cleanOutput_1.cleanOutput)(bundleOptions.config, resolvedProjectPath);
     const watchOptions = {
@@ -131,7 +126,6 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
     if (persistentCaching)
         (0, damagedCache_1.removeDamaged)(cacheDirectory);
     const resolvedOutputPath = (0, cleanOutput_1.getOutputPath)(bundleOptions.config, resolvedProjectPath);
-    const htmlGenerationManager = new HtmlGenerationManager_1.HtmlGenerationManager(bundleOptions.config, resolvedOutputPath, (_e = bundleOptions.config.output) === null || _e === void 0 ? void 0 : _e.publicPath);
     const shouldCreateWebpackStats = Boolean(process.env.ANALYZE) || Boolean(bundleOptions.config.stats);
     const showProgress = (_f = bundleOptions.tracing) !== null && _f !== void 0 ? _f : true;
     let project;
@@ -395,13 +389,11 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             const written = paths[index];
             if (written) {
                 writtenEndpointPaths.set(endpoint, written);
-                htmlGenerationManager.setWrittenEndpointPath(endpoint, written);
             }
         });
     }
     function setEntrypoints(entrypoints) {
         writtenEndpointPaths.clear();
-        htmlGenerationManager.setEntrypoints(entrypoints);
         updateWrittenEndpointPaths(entrypoints.apps, entrypoints.appPaths);
         updateWrittenEndpointPaths(entrypoints.libraries, entrypoints.libraryPaths);
     }
@@ -416,22 +408,12 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             throw error;
         }
     }
-    async function generateAllHtml() {
-        await trackWriteFailure(projectHtmlWriteKey, () => htmlGenerationManager.generateAll());
-        for (const key of currentWriteFailures) {
-            if (key.startsWith("html:"))
-                currentWriteFailures.delete(key);
-        }
-    }
     async function writeAllEntrypointsToDisk() {
         const result = await trackWriteFailure(projectWriteIssueKey, () => project.writeAllEntrypointsToDisk());
         currentWriteIssues.clear();
         (0, common_1.processIssues)(currentWriteIssues, projectWriteIssueKey, result, true, true);
         currentWriteIssues.delete(projectWriteIssueKey);
-        for (const key of currentWriteFailures) {
-            if (!key.startsWith("html:"))
-                currentWriteFailures.delete(key);
-        }
+        currentWriteFailures.clear();
         // All-write results contain new EndpointImpl objects. Keep the identities
         // used by subscriptions so subsequent endpoint writes update the same HTML groups.
         setEntrypoints({
@@ -439,7 +421,6 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
             apps: currentEntrypoints.apps,
             libraries: currentEntrypoints.libraries,
         });
-        await generateAllHtml();
         return result;
     }
     async function writeEntrypointToDisk(entrypoint, generateHtml = true) {
@@ -448,17 +429,12 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
         (0, common_1.processIssues)(currentWriteIssues, issueKey, result, true, true);
         currentWriteIssues.delete(issueKey);
         writtenEndpointPaths.set(entrypoint, result);
-        htmlGenerationManager.setWrittenEndpointPath(entrypoint, result);
-        if (generateHtml) {
-            await trackWriteFailure(`html:${issueKey}`, () => htmlGenerationManager.generateForEndpoint(entrypoint));
-        }
     }
     function needsProjectWrite() {
         // A project-wide failure cannot be cleared by a successful write of one endpoint.
         return (shouldCreateWebpackStats ||
             currentWriteIssues.has(projectWriteIssueKey) ||
-            currentWriteFailures.has(projectWriteIssueKey) ||
-            currentWriteFailures.has(projectHtmlWriteKey));
+            currentWriteFailures.has(projectWriteIssueKey));
     }
     async function disposeBackgroundWatchSubscriptions() {
         const subscriptions = [...backgroundWatchSubscriptions];
@@ -472,7 +448,6 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
         const failed = writes.find((result) => result.status === "rejected");
         if ((failed === null || failed === void 0 ? void 0 : failed.status) === "rejected")
             throw failed.reason;
-        await generateAllHtml();
     }
     async function flushEndpointBatch(batch) {
         await currentEntriesHandling;
@@ -709,13 +684,6 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                     const parsedData = result.value;
                     // messages
                     switch (parsedData.event) {
-                        case "browser-logs":
-                            if ((0, browserLogs_1.isBrowserLogsMessage)(parsedData)) {
-                                void (0, browserLogs_1.forwardBrowserLogs)(parsedData, browserToTerminal, project, resolvedProjectPath, resolvedOutputPath).catch((error) => {
-                                    console.error("Unable to forward browser logs", error);
-                                });
-                            }
-                            break;
                         case "client-error": // { errorCount, clientId }
                         case "client-warning": // { warningCount, clientId }
                         case "client-success": // { clientId }
@@ -819,13 +787,6 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                 return;
             const parsedData = result.value;
             switch (parsedData.event) {
-                case "browser-logs":
-                    if ((0, browserLogs_1.isBrowserLogsMessage)(parsedData)) {
-                        void (0, browserLogs_1.forwardBrowserLogs)(parsedData, browserToTerminal, project, resolvedProjectPath, resolvedOutputPath).catch((error) => {
-                            console.error("Unable to forward browser logs", error);
-                        });
-                    }
-                    break;
                 case "client-error":
                 case "client-warning":
                 case "client-success":

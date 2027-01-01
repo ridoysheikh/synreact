@@ -71,6 +71,23 @@ test('a bundler that cannot start is said in the terminal, answers 500, and is t
   }
 })
 
+test('a change to the config, which is read once, says to start again', async (t) => {
+  const said = t.mock.method(console, 'log', () => {})
+  const config = path.join(project, 'synreact.config.ts')
+  const dev = await started()
+  try {
+    // Twice, as editors save often.
+    for (let i = 0; i < 2; i++) {
+      fs.writeFileSync(config, fs.readFileSync(config))
+      await sleep(200)
+    }
+    const lines = said.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.includes('synreact.config.ts'))
+    assert.deepEqual(lines, ['synreact.config.ts changed. Start `synreact dev` again to apply it.'])
+  } finally {
+    await dev.close()
+  }
+})
+
 // A write that fails ends the process, so this one takes the whole file with it.
 test('a mistake that is already there at the first build does not end dev', async (t) => {
   const errors = t.mock.method(console, 'error', () => {})

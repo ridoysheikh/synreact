@@ -1,6 +1,7 @@
 # Config
 
 `synreact.config.ts` beside `app/`. Every field is optional, and so is the file.
+`dev` reads it when it starts.
 
 ```ts title="synreact.config.ts"
 import { defineConfig } from 'synreact/config'

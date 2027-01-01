@@ -193,9 +193,16 @@ export async function startDev(projectDir: string, port = 0, platform: Platform 
     },
   })
 
+  let toldOfConfig = false
   const watchers = [
     fs.watch(path.join(projectDir, 'app'), { recursive: true }, refresh),
-    fs.watch(projectDir, (_, name) => isProxyFile(String(name)) && refresh()),
+    fs.watch(projectDir, (_, name) => {
+      if (isProxyFile(String(name))) refresh()
+      // It is read once, when dev starts.
+      if (name !== 'synreact.config.ts' || toldOfConfig) return
+      toldOfConfig = true
+      console.log(`${name} changed. Start \`synreact dev\` again to apply it.`)
+    }),
   ]
 
   async function close() {

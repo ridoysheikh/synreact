@@ -19,6 +19,8 @@ let server: Awaited<ReturnType<typeof startServer>>
 let remote: http.Server
 let remoteOrigin: string
 const asked: string[] = []
+// What the remote answers at `/changing`.
+const changing = { status: 200, picture: Buffer.alloc(0) }
 
 before(async () => {
   fs.mkdirSync(root)
@@ -35,6 +37,7 @@ before(async () => {
   const body = await png(400)
   remote = http.createServer((req, res) => {
     asked.push(req.url!)
+    if (req.url === '/changing') return res.writeHead(changing.status).end(changing.picture)
     if (req.url === '/away') return res.writeHead(302, { location: 'http://localhost:1/x.png' }).end()
     if (req.url === '/moved') return res.writeHead(302, { location: '/ok.png' }).end()
     if (req.url === '/huge') return res.end(Buffer.alloc(21 * 1024 * 1024))
@@ -177,4 +180,44 @@ test('keeps a count of the cache that stays right when a file is made again', ()
   cache.write('other.webp', Buffer.alloc(100))
   assert.deepEqual(fs.readdirSync(small).sort(), ['other.webp', 'same.webp'])
   assert.deepEqual(fs.readdirSync(small).filter((f) => f.endsWith('.tmp')), [])
+})
+
+test('a remote picture past its day is sent as saved, and fetched again on the side', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const url = `${remoteOrigin}/changing`
+  const old = () => {
+    const before = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)
+    for (const name of fs.readdirSync(cacheDir)) fs.utimesSync(path.join(cacheDir, name), before, before)
+  }
+  const width = async () => {
+    const response = await get(url, 'full')
+    return response.status === 200 ? widthOf(response) : response.status
+  }
+  const fetches = () => asked.filter((one) => one === '/changing').length
+  const settled = () => new Promise((done) => setTimeout(done, 300))
+
+  changing.picture = await png(400)
+  assert.equal(await width(), 400)
+  changing.picture = await png(200)
+  old()
+  assert.equal(await width(), 400)
+  await settled()
+  assert.equal(await width(), 200)
+
+  // While its source fails, the saved copy stays, and the source is left alone for a minute.
+  changing.status = 500
+  old()
+  assert.equal(await width(), 200)
+  await settled()
+  const so = fetches()
+  assert.equal(await width(), 200)
+  await settled()
+  assert.equal(fetches(), so)
+
+  changing.status = 404
+  t.mock.timers.tick(61_000)
+  assert.equal(await width(), 200)
+  await settled()
+  assert.equal(await width(), 404)
 })

@@ -40,6 +40,8 @@ with `srcset`. The width and height keep the page from jumping while the image l
 
 A picture from another host is resized only when the host is in `images.remoteHosts`
 in the [config](config.md). Others are shown as they are.
+A server fetches such a picture again once its copy is a day old. It sends the saved one meanwhile, and keeps it while
+the host fails; it drops it once the host says the picture is not there.
 
 ## Limits
 

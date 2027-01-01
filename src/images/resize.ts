@@ -85,6 +85,8 @@ async function download(url: URL, hosts: string[]) {
       url = new URL(to, url)
       continue
     }
+    // Not there, unlike a source that is failing, which may answer again.
+    if (response.status === 404 || response.status === 410) throw new Refused(404)
     if (!response.ok || !response.body) throw new Refused(502)
     const chunks: Uint8Array[] = []
     let length = 0
@@ -137,6 +139,12 @@ export function diskCache(dir: string, limit: number) {
       }
       return fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()
     },
+    remove(name: string) {
+      const file = path.join(dir, name)
+      const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0
+      fs.rmSync(file, { force: true })
+      if (held !== undefined) held -= size
+    },
   }
 }
 
@@ -151,6 +159,8 @@ export function imageHandler({
   const making = new Map<string, Promise<{ tag: string; data: Buffer }>>()
   // Images that were found to be beyond resizing, so that each is looked at once.
   const left = new Set<string>()
+  // When fetching a picture again last failed.
+  const failed = new Map<string, number>()
   let toldOfCache = false
 
   // What names one version of an image, and how to get it.
@@ -179,6 +189,28 @@ export function imageHandler({
       const data = cache.read(name)
       if (data) return { tag, data }
     }
+    // Past its day, a remote picture is sent as saved, and fetched again on the side.
+    const old = maxAge === Infinity ? undefined : cache.stat(name, Infinity)
+    const data = old === undefined ? undefined : cache.read(name)
+    if (data) {
+      // A source that has just failed is left alone for a minute.
+      if (!making.has(name) && Date.now() - (failed.get(name) ?? 0) >= 60_000)
+        make(name, size, input).then(
+          () => failed.delete(name),
+          (error: Error) => {
+            if (error instanceof Refused && error.status === 404) return cache.remove(name)
+            if (failed.size >= 1000) failed.clear()
+            failed.set(name, Date.now())
+            console.warn(`${key}: the saved copy is kept (${error.message})`)
+          },
+        )
+      const tag = tagOf(name, old!)
+      return known?.includes(tag) ? { tag } : { tag, data }
+    }
+    return make(name, size, input)
+  }
+
+  function make(name: string, size: Size, input: ReturnType<typeof source>['input']) {
     let made = making.get(name)
     if (!made) {
       made = limited(async () => {

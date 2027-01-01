@@ -22,8 +22,8 @@ export function buildPackage(out = path.join(root, 'dist')) {
   execFileSync(process.execPath, [tsc, '-p', path.join(root, 'tsconfig.build.json'), '--outDir', out], { stdio: 'inherit' })
   fs.cpSync(path.join(root, 'templates'), path.join(out, 'templates'), { recursive: true })
   fs.cpSync(path.join(root, 'docs'), path.join(out, 'docs'), { recursive: true })
-  // Plain JavaScript, so tsc does not carry it.
-  fs.cpSync(path.join(root, 'src/pack'), path.join(out, 'pack'), { recursive: true })
+  // Plain JavaScript, so tsc does not carry it. A build of this repository leaves its cache beside it.
+  fs.cpSync(path.join(root, 'src/pack'), path.join(out, 'pack'), { recursive: true, filter: (file) => path.basename(file) !== '.turbopack' })
   for (const file of ['README.md', 'LICENSE']) fs.copyFileSync(path.join(root, file), path.join(out, file))
   // Types that are only declarations are not compiled, so they are copied, as `.js` imports.
   fs.writeFileSync(path.join(out, 'env.d.ts'), fs.readFileSync(path.join(root, 'src/env.d.ts'), 'utf8').replaceAll(".ts'", ".js'"))

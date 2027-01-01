@@ -30,6 +30,7 @@ test('the package has no source that Node refuses to run, and a command', () => 
   const dir = path.join(modules, 'synreact')
   const files = fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })
   assert.deepEqual(files.filter((f) => /(?<!\.d)\.tsx?$/.test(f) && !f.startsWith('templates/')), [])
+  assert.deepEqual(files.filter((f) => f.includes('.turbopack')), [])
   const info = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
   assert.equal(info.bin.synreact, './cli.js')
   assert.match(info.description, /React framework/)

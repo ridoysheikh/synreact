@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { startDev } from '../../src/dev.ts'
-import { sleep } from '../helpers/chrome.ts'
+import { sleep, until } from '../helpers/chrome.ts'
 import { project } from '../helpers/site.ts'
 
 const cache = path.join(project, '.turbopack')
@@ -68,5 +68,27 @@ test('a bundler that cannot start is said in the terminal, answers 500, and is t
   } finally {
     fs.rmSync(cache, { recursive: true, force: true })
     await dev?.close()
+  }
+})
+
+// A write that fails ends the process, so this one takes the whole file with it.
+test('a mistake that is already there at the first build does not end dev', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {})
+  const repo = path.resolve(import.meta.dirname, '../..')
+  fs.mkdirSync(path.join(repo, '.synreact'), { recursive: true })
+  const dir = fs.mkdtempSync(path.join(repo, '.synreact/mistake-'))
+  const page = path.join(dir, 'app/page.tsx')
+  fs.mkdirSync(path.dirname(page))
+  fs.writeFileSync(page, "import './nope.css'\nexport default function Page() { return <h1>broken</h1> }\n")
+  const dev = await startDev(dir)
+  const get = async () => (await fetch(`http://localhost:${dev.port}/`, { signal: AbortSignal.timeout(30000) })).text()
+  try {
+    await get()
+    assert.match(errors.mock.calls.map((call) => String(call.arguments[0])).join(), /nope\.css/)
+    fs.writeFileSync(page, 'export default function Page() { return <h1>mended</h1> }\n')
+    assert.ok(await until(async () => (await get()).includes('mended</h1>'), 20000))
+  } finally {
+    await dev.close()
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 })

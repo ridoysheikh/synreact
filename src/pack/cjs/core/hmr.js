@@ -614,11 +614,19 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                     ...((_b = entrypoints.libraries) !== null && _b !== void 0 ? _b : []),
                 ];
                 setEntrypoints(entrypoints);
-                if (shouldCreateWebpackStats) {
-                    await writeAllEntrypointsToDisk();
+                try {
+                    if (shouldCreateWebpackStats) {
+                        await writeAllEntrypointsToDisk();
+                    }
+                    else {
+                        await writeEntrypointsAndHtml(currentWatchedEntrypoints);
+                    }
                 }
-                else {
-                    await writeEntrypointsAndHtml(currentWatchedEntrypoints);
+                catch (error) {
+                    // A mistake in the project is not the end of the server: the watchers see it mended.
+                    if (!(error instanceof common_1.ModuleBuildError))
+                        throw error;
+                    console.error(error.message);
                 }
                 if (backgroundWatchersStarted) {
                     await refreshBackgroundWatchers();

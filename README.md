@@ -42,7 +42,7 @@ It needs Node 22.18 or newer (not 23.0 to 23.5).
 
 1. [Start](docs/start.md): a project, and what is in it
 2. [Routing](docs/routing.md): pages, layouts, loading, errors
-3. [Data](docs/data.md): `load`, render modes, `meta` and `staticParams`
+3. [Data](docs/data.md): `load`, `cached()`, render modes, `meta` and `staticParams`
 4. [Headers and cookies](docs/headers.md): `headers` and `cookies()`
 5. [Browser code and state](docs/state.md): hooks, `createStore` and other libraries
 6. [Proxy](docs/proxy.md): redirects and rewrites

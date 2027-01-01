@@ -10,6 +10,7 @@ What was changed:
 - The analyzer commands and their files are left out, and so are the HTML pages, the proxy, HTTPS and the
   forwarding of the browser's console, none of which SynReact uses.
 - The dev server listens on no port. SynReact serves the built files, and hands it the reload socket.
+- `find-up`, `nanoid` and `browserslist` are replaced by a few lines of Node.
 - The dev server no longer renames the process, and the messages say SynReact.
 - A build error is printed once, without the bundler's own stack, and is sent to the browser in colour.
 - Closing the dev server waits for a running build, as the engine's shutdown never returns during one.

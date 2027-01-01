@@ -7,7 +7,7 @@ exports.build = build;
 const pack_shared_1 = require("../../shared");
 const child_process_1 = require("child_process");
 const fs_1 = __importDefault(require("fs"));
-const nanoid_1 = require("nanoid");
+const crypto_1 = require("crypto");
 const path_1 = __importDefault(require("path"));
 const webpackCompat_1 = require("../config/webpackCompat");
 const project_1 = require("../core/project");
@@ -53,7 +53,7 @@ async function buildInternal(bundleOptions, projectPath, rootPath) {
                 enable: false,
             },
             dev: (_c = bundleOptions.dev) !== null && _c !== void 0 ? _c : false,
-            buildId: bundleOptions.buildId || (0, nanoid_1.nanoid)(),
+            buildId: bundleOptions.buildId || (0, crypto_1.randomUUID)(),
             tracing: showProgress,
             config: {
                 ...bundleOptions.config,

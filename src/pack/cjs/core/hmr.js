@@ -4,7 +4,7 @@ exports.FAST_REFRESH_RUNTIME_RELOAD = exports.HMR_ACTIONS_SENT_TO_BROWSER = expo
 exports.parseHmrClientMessage = parseHmrClientMessage;
 exports.createHotReloader = createHotReloader;
 const pack_shared_1 = require("../../shared");
-const nanoid_1 = require("nanoid");
+const crypto_1 = require("crypto");
 const ws_1 = require("ws");
 const cacheDirectory_1 = require("../utils/cacheDirectory");
 const damagedCache_1 = require("../utils/damagedCache");
@@ -137,7 +137,7 @@ async function createHotReloader(bundleOptions, projectPath, rootPath, onClientB
                 enable: true,
             },
             dev: true,
-            buildId: bundleOptions.buildId || (0, nanoid_1.nanoid)(),
+            buildId: bundleOptions.buildId || (0, crypto_1.randomUUID)(),
             tracing: showProgress,
             config: {
                 ...bundleOptions.config,

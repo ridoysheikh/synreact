@@ -8,7 +8,6 @@ exports.findRootLockFile = findRootLockFile;
 exports.findPackageJson = findPackageJson;
 exports.findWorkspacesRoot = findWorkspacesRoot;
 exports.findRootDir = findRootDir;
-const find_up_1 = __importDefault(require("find-up"));
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 function resolveRootPath(projectPath, rootPath) {
@@ -17,22 +16,27 @@ function resolveRootPath(projectPath, rootPath) {
         ? path_1.default.resolve(envRootPath)
         : rootPath || findRootDir(projectPath || process.cwd());
 }
+// The first of the names that is a file, in `cwd` or the closest folder above it.
+function up(names, cwd) {
+    for (let dir = path_1.default.resolve(cwd);; dir = path_1.default.dirname(dir)) {
+        const found = names.map((name) => path_1.default.join(dir, name))
+            .find((file) => fs_1.default.statSync(file, { throwIfNoEntry: false })?.isFile());
+        if (found || dir === path_1.default.dirname(dir))
+            return found;
+    }
+}
 function findRootLockFile(cwd) {
-    return find_up_1.default.sync([
+    return up([
         "pnpm-lock.yaml",
         "package-lock.json",
         "yarn.lock",
         "bun.lock",
         "bun.lockb",
-    ], {
-        cwd,
-    });
+    ], cwd);
 }
 // compatible with tnpm
 function findPackageJson(cwd) {
-    return find_up_1.default.sync(["package.json"], {
-        cwd,
-    });
+    return up(["package.json"], cwd);
 }
 function isWorkspaceRoot(pkgPath) {
     const pkgJson = fs_1.default.readFileSync(pkgPath, "utf-8");

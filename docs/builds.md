@@ -10,6 +10,8 @@ a folder to copy: sharp, which it needs for images, is inside it.
 
 Set `PORT` (default 3000) and `HOST` (default 0.0.0.0).
 
+On `SIGTERM` or `SIGINT`, as from `docker stop`, it takes no new requests, answers those it has, and exits.
+
 It prints a line for each request, once the answer is sent, with its status and the time it took. The query is left
 out, as it can carry tokens:
 

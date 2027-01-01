@@ -171,5 +171,12 @@ export async function serve(dir: string, render: Render, { images, loader, site 
     log: (req, res) => logRequest(req, res, req.url!.split('?')[0]),
   })
   console.log(`http://${host === '0.0.0.0' ? 'localhost' : host}:${server.port}`)
+  // A container's stop. As its first process Node would ignore it, and elsewhere it would cut answers off.
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.once(signal, () => {
+      server.drain(() => process.exit(0))
+      // Not for ever: a second signal ends it at once.
+      setTimeout(() => process.exit(0), loadTimeout()).unref()
+    })
   return server
 }

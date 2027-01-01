@@ -476,3 +476,19 @@ test('a stream page goes back to where the visitor had scrolled', async () => {
   await page.see(text('h1'), 'Stream from the server </script>')
   await page.see('scrollY', 700)
 })
+
+test('told to stop, it finishes what it is answering and exits', async () => {
+  const other = spawn(process.execPath, ['index.js'], { cwd: dir, env: { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' } })
+  let said = ''
+  for (const stream of [other.stdout!, other.stderr!]) stream.on('data', (d) => (said += d))
+  await until(() => /:\d+/.test(said))
+  const exited = new Promise((resolve) => other.once('exit', (code, signal) => resolve(code ?? signal)))
+  const answer = fetch(`http://127.0.0.1:${said.match(/:(\d+)/)![1]}/slow`).then((response) => response.text())
+  await sleep(300)
+  const began = performance.now()
+  other.kill('SIGTERM')
+  assert.match(await answer, /slow data/)
+  assert.equal(await exited, 0, said)
+  // Not held open by the connection the browser would have kept.
+  assert.ok(performance.now() - began < 2000)
+})

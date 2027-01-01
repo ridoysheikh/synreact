@@ -141,5 +141,11 @@ export async function startServer(options: ServerOptions) {
     server.close()
     server.closeAllConnections()
   }
-  return { port: (server.address() as { port: number }).port, close }
+  // Takes no new request, and calls back once those in hand are answered.
+  const drain = (done: () => void) => {
+    server.close(done)
+    // Else a kept connection holds the server open for seconds after its answer.
+    setInterval(() => server.closeIdleConnections(), 100).unref()
+  }
+  return { port: (server.address() as { port: number }).port, close, drain }
 }

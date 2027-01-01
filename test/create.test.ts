@@ -21,6 +21,8 @@ test('writes a small app, named after its folder', () => {
   assert.deepEqual(Object.keys(info.dependencies).sort(), ['react', 'react-dom', 'synreact'])
   assert.equal(info.scripts.dev, 'synreact dev')
   assert.match(info.dependencies.react, /^\d/)
+  // Browsers ask for it by this name, on every page.
+  assert.deepEqual([...fs.readFileSync(path.join(dir, 'public/favicon.ico')).subarray(0, 6)], [0, 0, 1, 0, 3, 0])
 })
 
 test('goes into an empty folder, and refuses one that has files', () => {

@@ -165,7 +165,7 @@ The fields are `lang`, `title`, `description`, `canonical`, `image`, `robots` (a
 `keywords`, `themeColor`, `icons` (`icon`, `apple`), `openGraph` (`type`, `siteName`, `locale`, `url`),
 `twitter` (`card`, `site`, `creator`), `alternates` (a URL for each language) and `jsonLd`.
 Objects merge by key and `jsonLd` adds up. `lang` is for `<html lang>`, in place of the one in
-[`synreact.config.ts`](config.md).
+[`synreact.config.ts`](config.md). For the tab's icon without any of this, see [Start](start.md#icon).
 
 Any component can add to the head, for what only it knows. `<Head />` takes the same fields,
 and `useMeta(meta)` is the hook. They are read in the order of rendering, so the deepest wins:

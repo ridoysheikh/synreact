@@ -19,6 +19,7 @@ my-app/
     products/[id]/     a dynamic route, with load and a loading page
     gallery/           pictures with Image
   public/              files served as they are
+    favicon.ico        the icon of the tab
   proxy.ts             optional, see Proxy
   synreact.config.ts      optional, see Config
   env.d.ts             types for images and CSS
@@ -52,6 +53,15 @@ export default function Layout({ children }: { children: ReactNode }) {
 
 `Link` moves between pages without loading the site again. A plain `<a>`
 works too, and loads the page.
+
+## Icon
+
+`public/favicon.ico` is the icon of the tab. Browsers ask for it by themselves, so every page has it, in dev, on a
+server and in an export. Put your own in its place.
+
+For a file of another name, or the icon of an iPhone's home screen, a layout or a page says so in its
+[`meta`](data.md#meta): `export const meta = { icons: { icon: '/icon.svg', apple: '/apple.png' } }`. A page left
+to the browser has these tags only once its JavaScript runs, so keep the `favicon.ico` too.
 
 ## CSS
 

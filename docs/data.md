@@ -72,6 +72,42 @@ export default function Members({ children, data }: { children: ReactNode; data:
 }
 ```
 
+## Keep what was loaded
+
+`cached(key, seconds, get)` runs `get` and keeps what it returns for `seconds`:
+
+```tsx title="app/offers/page.tsx"
+import { cached, type LoadContext, type PageProps } from 'synreact'
+
+export const load = ({ fetch }: LoadContext) =>
+  cached('offers', 60, async () => {
+    const response = await fetch('/offers')
+    if (!response.ok) throw new Error(`Offers: ${response.status}`)
+    return (await response.json()) as string[]
+  })
+
+export default function Offers({ data }: PageProps<string[]>) {
+  return (
+    <ul>
+      {data.map((offer) => (
+        <li key={offer}>{offer}</li>
+      ))}
+    </ul>
+  )
+}
+```
+
+- Once the time is up, the old value is still returned at once, and `get` runs again behind it. The next call has the
+  new one. If `get` fails then, the old value stays.
+- In a browser it is kept until the tab is closed or reloaded, so going back to a page needs no wait.
+- On a server one value serves every visitor. Never keep what belongs to one of them there. `cookies()` and stores
+  throw inside `get`, and whatever else differs must be part of the key.
+- `invalidate('products')` drops it, for after your app changes something, and `invalidate()` drops all, as after
+  signing out. In a browser that reaches its own tab; a server keeps its copy until the time is up.
+- It holds the 200 keys asked for last. Do not change what it returns, and do not pass `load`'s `signal` to `get`,
+  as others may be waiting for the same answer.
+- A component can call it too, in an effect.
+
 ## Render modes
 
 `export const render = 'static' | 'server' | 'stream' | 'browser'` says where a page is rendered.

@@ -61,6 +61,18 @@ test('the router runs no script that an address asks for', async () => {
   assert.match(page.errors.join(), /javascript:/)
 })
 
+test('what cached() got is there on the way back, until it is dropped', async () => {
+  const page = await visit('/kept')
+  await page.see(text('h1'), 'Got 1')
+  await page.run(click('a[href="/"]'))
+  await page.see(text('h1'), 'SynReact home')
+  await page.run('history.back()')
+  await page.see(text('h1'), 'Got 1')
+  await page.run(click('#drop'))
+  await page.see(text('h1'), 'Got 2')
+  assert.deepEqual(page.errors, [])
+})
+
 test('back restores the scroll position, a new page starts at the top', async () => {
   const page = await visit('/')
   await page.see(text('h1'), 'SynReact home')

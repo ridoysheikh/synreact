@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Params } from '../routes/match.ts'
 import type { AppManifest } from '../runtime/manifest.ts'
 import { builtSettings } from '../images/url.ts'
+import { provideApart } from '../runtime/cache.ts'
 import { cookiesOf, provideJar, type Jar } from '../runtime/cookies.ts'
 import { runProxy, type Proxied } from '../runtime/proxy.ts'
 import { fixedHeaders } from '../runtime/response-headers.ts'
@@ -11,8 +12,15 @@ import { serve } from '../serve.ts'
 import { builtSite } from '../settings.ts'
 import { renderPage, type Cached } from './page.tsx'
 
-const requests = new AsyncLocalStorage<Jar>()
-provideJar(() => requests.getStore())
+// `null` inside `cached()`, which has no visitor.
+const requests = new AsyncLocalStorage<Jar | null>()
+provideJar(() => {
+  const jar = requests.getStore()
+  if (jar === null)
+    throw new Error('cookies() and stores belong to one visitor, and cached() is shared by all. Read them outside it, and put what differs in its key.')
+  return jar
+})
+provideApart((work) => requests.run(null, work))
 
 // What the proxy made of a request, for a render that comes later.
 export type Visit = { jar?: Jar; proxied: Proxied }

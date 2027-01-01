@@ -492,3 +492,11 @@ test('told to stop, it finishes what it is answering and exits', async () => {
   // Not held open by the connection the browser would have kept.
   assert.ok(performance.now() - began < 2000)
 })
+
+test("cached() is got once for all visitors, and cannot read one visitor's cookies", async () => {
+  const seen = async (cookie: string) => (await get('/kept', { headers: { cookie } })).body.match(/Got (?:<!-- -->)?(\d+)/)?.[1]
+  assert.deepEqual([await seen('a=1'), await seen('a=2')], ['1', '1'])
+  const before = log.length
+  assert.equal((await get('/mistake', { headers: { cookie: 'name=Ann' } })).status, 500)
+  assert.ok(await until(() => log.slice(before).includes('cached() is shared by all')))
+})

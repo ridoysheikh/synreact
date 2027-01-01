@@ -169,6 +169,8 @@ export function Router({ app, initial, sink }: { app: AppManifest; initial?: Vie
   const navigate = useCallback(
     (href: string, { replace }: Navigate = {}) => {
       const url = new URL(href, location.href)
+      // Where to go often comes from the address, which anyone can write.
+      if (url.protocol === 'javascript:') return console.error(`Blocked a javascript: address: ${href}`)
       if (url.origin !== location.origin) return void location[replace ? 'replace' : 'assign'](url)
       positions.current.set(entry.current, scrollY)
       if (!replace) entry.current = newKey()

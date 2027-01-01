@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { after, before, test } from 'node:test'
 import { buildSite } from '../../src/build.ts'
-import { until } from '../helpers/chrome.ts'
+import { sleep, until } from '../helpers/chrome.ts'
 import { click, openSite, project, text, type Site } from '../helpers/site.ts'
 
 let out: string
@@ -51,6 +51,14 @@ test('leaves modified clicks and other origins to the browser', async () => {
   assert.equal(await page.run(press('a[href="/products/7"]', 'ctrlKey: true')), false)
   assert.equal(await page.run(press('a[href="https://example.com/"]', '')), false)
   assert.equal(await page.run(press('a[href="/products/7"]', '')), true)
+})
+
+test('the router runs no script that an address asks for', async () => {
+  const page = await visit(`/leave?to=${encodeURIComponent(' JavaScript:window.pwned=1')}`)
+  await page.run(click('#go'))
+  await sleep(200)
+  assert.equal(await page.run('window.pwned ?? null'), null)
+  assert.match(page.errors.join(), /javascript:/)
 })
 
 test('back restores the scroll position, a new page starts at the top', async () => {

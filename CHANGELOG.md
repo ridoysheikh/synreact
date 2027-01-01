@@ -2,6 +2,39 @@
 
 All notable changes, newest first. Written by scripts/release.sh from the commits.
 
+## 1.0.0 - 2027-01-01
+
+### Features
+
+- set page and image cache limits in the config (`e203ec6`)
+- add 'no cache' for pages and layouts (`747f946`)
+- send a saved remote image while it is fetched again (`cb72e2a`)
+- renew a kept page after its revalidate time (`37c665b`)
+- keep what load fetches with cached() (`0d6e28f`)
+- open dev to the local network (`57d8f8b`)
+- say when a config change needs dev restarted (`2e659a0`)
+- give the starter app a title (`ca67db8`)
+- send part of a file when asked (`96164d2`)
+
+### Fixes
+
+- keep a limited number of scroll positions (`9a666e2`)
+- answer open requests before the server stops (`d546c3b`)
+- read no cookie that was not sent (`4bd86eb`)
+- skip meta for a page that is not found (`108535d`)
+- keep the build cache out of the package (`90619a9`)
+- keep dev up when the first build has an error (`6e7b2ca`)
+- refuse the dev reload socket to other sites (`4a76e56`)
+- block javascript: addresses in the router (`9540a95`)
+
+### Performance
+
+- hold less memory in dev (`3397d83`)
+- start the bundler at the first visit in dev (`d1b6148`)
+- depend on fewer packages (`1d30c9c`)
+- read dev stack traces with node's source maps (`b18f945`)
+- serve dev from one server (`9142cdb`)
+
 ## 0.7.0 - 2026-12-31
 
 ### Features

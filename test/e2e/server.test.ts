@@ -52,6 +52,13 @@ test('renders the page, its title and its data', async () => {
   assert.match(page.body, /id="synreact-data">\{"path":"\/server","search":"","data":"server data"\}<\/script>/)
 })
 
+test('a page that is not found has its meta left alone', async () => {
+  const before = log.length
+  assert.equal((await get('/missing')).status, 404)
+  await sleep(100)
+  assert.doesNotMatch(log.slice(before), /TypeError/)
+})
+
 test('the head is merged from layouts, the page and its components', async () => {
   const home = (await get('/seo')).body
   assert.match(home, /<title data-synreact>Seo Shop<\/title>/)

@@ -105,7 +105,8 @@ async function renderProxied(
         const body = await renderToReadableStream(<Router app={app} initial={initial} sink={sink} />, { signal, onError: () => {} })
         // Components say what they want in the head as they render.
         await body.allReady
-        sink.base = routeMeta(route, { data, params: route.params })
+        // A page's `meta` reads data that a page not found never had.
+        if (!notFound) sink.base = routeMeta(route, { data, params: route.params })
         const meta = notFound ? {} : sink.all()
         const lang = langOf(meta)
         const head = headTags(meta)

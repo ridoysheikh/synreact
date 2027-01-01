@@ -56,6 +56,9 @@ let provider: () => Jar | undefined = () => undefined
 export const provideJar = (get: () => Jar | undefined) => void (provider = get)
 export const currentJar = () => provider()
 
+// `constructor` and the like are on every object.
+const named = (all: Record<string, string>, name: string) => (Object.hasOwn(all, name) ? all[name] : undefined)
+
 const removal = (name: string, options?: Pick<CookieOptions, 'path' | 'domain'>) =>
   cookieText(name, '', { ...options, maxAge: 0, expires: new Date(0) })
 
@@ -73,7 +76,7 @@ export function cookies(): Cookies {
   if (jar) {
     jar.used = true
     return {
-      get: (name) => jar.request[name],
+      get: (name) => named(jar.request, name),
       all: () => ({ ...jar.request }),
       set(name, value, options) {
         if (jar.sent) tooLate()
@@ -90,7 +93,7 @@ export function cookies(): Cookies {
   if (typeof document === 'undefined')
     return { get: () => undefined, all: () => ({}), set: nowhere('set'), delete: nowhere('delete') }
   return {
-    get: (name) => cookiesOf(document.cookie)[name],
+    get: (name) => named(cookiesOf(document.cookie), name),
     all: () => cookiesOf(document.cookie),
     set(name, value, options) {
       if (options?.httpOnly) throw new Error('A cookie can be httpOnly only when a server sets it')

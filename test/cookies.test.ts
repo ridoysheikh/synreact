@@ -18,6 +18,13 @@ test('of two cookies with one name, the one of the closest path counts', () => {
   assert.equal(cookiesOf('a=near; b=1; a=far').a, 'near')
 })
 
+test('a name that every object has is not a cookie', () => {
+  const jar: Jar = { request: cookiesOf('a=1'), response: new Headers(), state: new Map() }
+  provideJar(() => jar)
+  assert.equal(cookies().get('constructor'), undefined)
+  assert.equal(cookies().get('a'), '1')
+})
+
 test('on a server it reads the request, and what it sets goes in the response', () => {
   const jar: Jar = { request: { user: 'ann' }, response: new Headers(), state: new Map() }
   provideJar(() => jar)

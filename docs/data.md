@@ -41,6 +41,7 @@ export default function ProductPage({ data }: PageProps<Product>) {
 - The data must survive `JSON.stringify`: no dates, maps or functions.
 - Call `notFound()` or `redirect('/somewhere')` to stop with a 404 or send the visitor on.
 - Whatever else it throws shows `error.tsx`.
+- What it fetches is not kept unless you say so, with [`cached()`](caching.md#data).
 
 ## Layouts load too
 
@@ -72,42 +73,6 @@ export default function Members({ children, data }: { children: ReactNode; data:
 }
 ```
 
-## Keep what was loaded
-
-`cached(key, seconds, get)` runs `get` and keeps what it returns for `seconds`:
-
-```tsx title="app/offers/page.tsx"
-import { cached, type LoadContext, type PageProps } from 'synreact'
-
-export const load = ({ fetch }: LoadContext) =>
-  cached('offers', 60, async () => {
-    const response = await fetch('/offers')
-    if (!response.ok) throw new Error(`Offers: ${response.status}`)
-    return (await response.json()) as string[]
-  })
-
-export default function Offers({ data }: PageProps<string[]>) {
-  return (
-    <ul>
-      {data.map((offer) => (
-        <li key={offer}>{offer}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-- Once the time is up, the old value is still returned at once, and `get` runs again behind it. The next call has the
-  new one. If `get` fails then, the old value stays.
-- In a browser it is kept until the tab is closed or reloaded, so going back to a page needs no wait.
-- On a server one value serves every visitor. Never keep what belongs to one of them there. `cookies()` and stores
-  throw inside `get`, and whatever else differs must be part of the key.
-- `invalidate('products')` drops it, for after your app changes something, and `invalidate()` drops all, as after
-  signing out. In a browser that reaches its own tab; a server keeps its copy until the time is up.
-- It holds the 200 keys asked for last. Do not change what it returns, and do not pass `load`'s `signal` to `get`,
-  as others may be waiting for the same answer.
-- A component can call it too, in an effect.
-
 ## Render modes
 
 `export const render = 'static' | 'server' | 'stream' | 'browser'` says where a page is rendered.
@@ -127,10 +92,7 @@ The line has to be written exactly so, as it is read from the file.
 - A `static` page whose `load` cannot run at build time stops the export. For example, it fetches a
   path and `apiBase` is not a full URL. Make the page `server` or `browser`, or set `apiBase`.
 - In an export, `static` data is as old as the build. Use `server` or `browser` there for data that changes.
-- A server keeps a `static` page until it restarts, unless the page or a layout says `export const revalidate = 60`.
-  After that many seconds the page is still sent at once, and made again behind the visitor. One that is then not
-  found, or redirects, is dropped; one that fails is kept. If its `load` also uses `cached()`, give a time to one of
-  the two, or the page can be two times behind.
+- How long a server keeps a `static` page, and how to keep none of one, is in [Caching](caching.md).
 - `synreact export` lists each route and its mode, and shows which pages became `browser`.
 
 A page that uses `window` when it renders must be `browser`:

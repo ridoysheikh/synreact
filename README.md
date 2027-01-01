@@ -42,14 +42,15 @@ It needs Node 22.18 or newer (not 23.0 to 23.5).
 
 1. [Start](docs/start.md): a project, and what is in it
 2. [Routing](docs/routing.md): pages, layouts, loading, errors
-3. [Data](docs/data.md): `load`, `cached()`, render modes, `meta` and `staticParams`
-4. [Headers and cookies](docs/headers.md): `headers` and `cookies()`
-5. [Browser code and state](docs/state.md): hooks, `createStore` and other libraries
-6. [Proxy](docs/proxy.md): redirects and rewrites
-7. [Images](docs/images.md): the `Image` component and the optimizer
-8. [Builds](docs/builds.md): standalone and export
-9. [Apps](docs/apps.md): Android, iOS and Windows
-10. [Config](docs/config.md): `synreact.config.ts`
+3. [Data](docs/data.md): `load`, render modes, `meta` and `staticParams`
+4. [Caching](docs/caching.md): pages, `cached()`, images and `'no cache'`
+5. [Headers and cookies](docs/headers.md): `headers` and `cookies()`
+6. [Browser code and state](docs/state.md): hooks, `createStore` and other libraries
+7. [Proxy](docs/proxy.md): redirects and rewrites
+8. [Images](docs/images.md): the `Image` component and the optimizer
+9. [Builds](docs/builds.md): standalone and export
+10. [Apps](docs/apps.md): Android, iOS and Windows
+11. [Config](docs/config.md): `synreact.config.ts`
 
 The code in the guide is in [test/docs-app](test/docs-app), and a test keeps the two the same.
 

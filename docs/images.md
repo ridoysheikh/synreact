@@ -33,15 +33,14 @@ with `srcset`. The width and height keep the page from jumping while the image l
 ## Where the sizes are made
 
 - **Server build and dev:** on request, at `/_synreact/image`, then kept in a cache on disk
-  (500 MB). Two at a time at most, and up to 100 more wait, so a rush of visitors does not
+  ([how long](caching.md#images)). Two at a time at most, and up to 100 more wait, so a rush of visitors does not
   fill the memory. Past that, the server answers 503. Needs [sharp](https://sharp.pixelplumbing.com), which is installed with SynReact.
 - **Static and app builds:** at build time, for every image in the imports and in `public/`.
   There is nothing to run afterwards. Pictures from other hosts are not resized there.
 
 A picture from another host is resized only when the host is in `images.remoteHosts`
 in the [config](config.md). Others are shown as they are.
-A server fetches such a picture again once its copy is a day old. It sends the saved one meanwhile, and keeps it while
-the host fails; it drops it once the host says the picture is not there.
+A server fetches such a picture again once its copy is old. [Caching](caching.md#images) says when.
 
 ## Limits
 

@@ -178,3 +178,25 @@ test('a file is sent again only once it has changed', async () => {
     other.close()
   }
 })
+
+test('part of a file is sent when asked for, as a video player does', async () => {
+  const server = await startServer({ dir: tree({ 'clip.mp4': '0123456789', 'note.txt': 'text' }), compress: true })
+  const ask = async (range: string, file = 'clip.mp4', more = {}) => {
+    const response = await fetch(`http://localhost:${server.port}/${file}`, { headers: { range, ...more } })
+    return [response.status, response.headers.get('content-range'), response.headers.get('content-length'), await response.text()]
+  }
+  try {
+    assert.deepEqual(await ask('bytes=2-4'), [206, 'bytes 2-4/10', '3', '234'])
+    assert.deepEqual(await ask('bytes=7-'), [206, 'bytes 7-9/10', '3', '789'])
+    assert.deepEqual(await ask('bytes=-2'), [206, 'bytes 8-9/10', '2', '89'])
+    assert.deepEqual(await ask('bytes=8-99'), [206, 'bytes 8-9/10', '2', '89'])
+    assert.deepEqual(await ask('bytes=10-'), [416, 'bytes */10', '0', ''])
+    // What it cannot answer in part, it answers whole.
+    for (const range of ['bytes=4-2', 'bytes=0-1,3-4', 'chars=0-1'])
+      assert.deepEqual(await ask(range), [200, null, '10', '0123456789'], range)
+    assert.equal((await ask('bytes=0-1', 'clip.mp4', { 'if-range': 'W/"old"' }))[0], 200)
+    assert.equal((await ask('bytes=0-1', 'note.txt'))[0], 200)
+  } finally {
+    server.close()
+  }
+})

@@ -4,7 +4,7 @@ import type net from 'node:net'
 import path from 'node:path'
 import { pipeline } from 'node:stream'
 import { compressed } from './compress.ts'
-import { typeOf } from './content-types.ts'
+import { compressible, typeOf } from './content-types.ts'
 import { imagePath } from './images/url.ts'
 import { publicPath } from './paths.ts'
 import { matchRoute } from './routes/match.ts'
@@ -35,6 +35,15 @@ const has = ({ headers }: http.IncomingMessage, tag: string) =>
 // Another site's page can post here too, and must not reach the dev tools.
 const sameOrigin = ({ headers }: http.IncomingMessage) =>
   headers.origin === undefined || URL.parse(headers.origin)?.host === headers.host
+
+// `bytes=a-b`, `bytes=a-` or `bytes=-n`, as a video player asks. Safari plays nothing from a server that cannot.
+function rangeOf(header: string | undefined, size: number) {
+  const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(header ?? '') ?? []
+  if (!from && !to) return
+  if (from && to && Number(to) < Number(from)) return
+  const start = from ? Number(from) : Math.max(size - Number(to), 0)
+  return { start, end: from && to ? Math.min(Number(to), size - 1) : size - 1 }
+}
 
 type ServerOptions = {
   dir: string
@@ -76,9 +85,21 @@ export async function startServer(options: ServerOptions) {
       res.setHeader('cache-control', 'no-cache')
       if (has(req, tag)) return res.writeHead(304).end()
     }
+    const type = typeOf(file)
     const sent = compress ? compressed(req, res, file, built) : { file, through: [] }
-    res.writeHead(status, { 'content-type': typeOf(file) })
-    pipeline([fs.createReadStream(sent.file), ...sent.through, res], () => {})
+    // Text goes compressed, where a part would be of no use.
+    let range: ReturnType<typeof rangeOf>
+    if (status === 200 && !compressible(type)) {
+      const { size } = fs.statSync(file)
+      res.setHeader('accept-ranges', 'bytes')
+      // Its tag is weak, which `if-range` cannot go by.
+      if (req.method === 'GET' && !req.headers['if-range']) range = rangeOf(req.headers.range, size)
+      if (range && range.start > range.end) return res.writeHead(416, { 'content-range': `bytes */${size}`, 'content-length': 0 }).end()
+      if (range) res.setHeader('content-range', `bytes ${range.start}-${range.end}/${size}`)
+      res.setHeader('content-length', range ? range.end - range.start + 1 : size)
+    }
+    res.writeHead(range ? 206 : status, { 'content-type': type })
+    pipeline([fs.createReadStream(sent.file, range), ...sent.through, res], () => {})
   }
 
   function handle(handler: Handler, req: http.IncomingMessage, res: http.ServerResponse) {

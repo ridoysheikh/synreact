@@ -1,7 +1,7 @@
 import { codeFrameColumns } from '@babel/code-frame'
-import { AnyMap, originalPositionFor, type TraceMap } from '@jridgewell/trace-mapping'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
+import { SourceMap } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { publicPath } from '../paths.ts'
@@ -57,10 +57,10 @@ function codeAround(file: string, line: number, column: number) {
 
 // The maps are large, so they are read when an error is shown, one at a time, and not kept.
 export async function traceFrames(frames: Frame[], dirs: Dirs): Promise<Traced> {
-  const maps = new Map<string, TraceMap | undefined>()
+  const maps = new Map<string, SourceMap | undefined>()
   const mapOf = async (chunk: string) => {
     if (!maps.has(chunk))
-      maps.set(chunk, await fsp.readFile(`${chunk}.map`, 'utf8').then((text) => new AnyMap(JSON.parse(text)), () => undefined))
+      maps.set(chunk, await fsp.readFile(`${chunk}.map`, 'utf8').then((text) => new SourceMap(JSON.parse(text)), () => undefined))
     return maps.get(chunk)
   }
   async function trace(frame: Frame): Promise<TracedFrame> {
@@ -68,11 +68,12 @@ export async function traceFrames(frames: Frame[], dirs: Dirs): Promise<Traced> 
     const at = await written(frame, dirs.outDir).catch(() => undefined)
     const map = at && (await mapOf(at.chunk))
     if (!at || !map) return lost
-    const found = originalPositionFor(map, { line: at.line, column: Math.max(0, (frame.column ?? 1) - 1) })
-    if (!found.source) return lost
-    const place = { name: frame.name, line: found.line, column: found.column + 1 }
-    const file = sourceFile(found.source, dirs)
-    if (!file) return { ...place, file: found.source.replace(/^\w+:\/+/, ''), ignored: true, own: false }
+    const found = map.findEntry(at.line - 1, Math.max(0, (frame.column ?? 1) - 1))
+    // The closest entry before is given, also when it is of an earlier line.
+    if (!('originalSource' in found) || !found.originalSource || found.generatedLine !== at.line - 1) return lost
+    const place = { name: frame.name, line: found.originalLine + 1, column: found.originalColumn + 1 }
+    const file = sourceFile(found.originalSource, dirs)
+    if (!file) return { ...place, file: found.originalSource.replace(/^\w+:\/+/, ''), ignored: true, own: false }
     const own = !inside(framework, file) && ownFile(file, dirs.rootDir) !== undefined
     return { ...place, file: path.relative(dirs.projectDir, file).split(path.sep).join('/'), ignored: !own, own }
   }
